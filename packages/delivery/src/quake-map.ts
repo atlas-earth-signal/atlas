@@ -78,6 +78,8 @@ export interface QuakeMapInput {
   longitude?: number | null;
   occurredAt?: string | null;
   firstSeenAt?: string | null;
+  /** ------- 保存状態。終了時は掲載終了注記を出す。 ----------- */
+  status?: 'active' | 'resolved' | 'expired';
   metadata?: Record<string, unknown>;
 }
 
@@ -589,6 +591,18 @@ export function renderQuakeDistributionSvg(
       : '',
   );
 
+  // ------------------
+  // 終了注記：掲載終了・解除済みの分布図を現在の警報と誤読
+  // させない。タイトル帯の下に明示する。
+  // ------------------
+  if (event.status === 'resolved' || event.status === 'expired') {
+    parts.push(
+      '<rect x="10" y="100" width="612" height="40" rx="8" fill="#14532d" fill-opacity="0.92"/>',
+      '<text x="26" y="128" font-size="23" font-weight="bold" fill="#ffffff">' +
+        'この情報の掲載は終了しています</text>',
+    );
+  }
+
   // ------- 下部：震度別観測地点数バー。 -----------
   const areaOnly = points.every(p => p.isArea);
   const barY = mapH;
@@ -750,6 +764,9 @@ export function renderQuakeDistributionSvg(
         : opts.valueNote?.includes('最終報')
           ? '最終報'
           : null,
+    event.status === 'resolved' || event.status === 'expired'
+      ? '掲載終了'
+      : null,
     'ATLAS（非公式）・公式発表を確認してください',
   ]
     .filter(Boolean)

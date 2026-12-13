@@ -8,8 +8,10 @@ import {
   intensityDescriptionOf,
   isClosedCardEvent,
   isClosedEvent,
+  changeNoteOf,
   primaryMetricOf,
   subtitleOf,
+  timeLabelOf,
   summarizeRegion,
   supplementSentences,
   type EventCardInput,
@@ -44,6 +46,7 @@ export {
   normalizeIntensity,
 } from './intensity.ts';
 export {
+  changeNoteOf,
   fitSupplement,
   guidanceSentences,
   headlineOf,
@@ -53,6 +56,7 @@ export {
   primaryMetricOf,
   summarizeRegion,
   supplementSentences,
+  timeLabelOf,
   type EventCardInput,
   type PrimaryMetric,
 } from './card-content.ts';
@@ -181,36 +185,32 @@ export function renderEventCardSvg(
     // ------- 下の地域パネルが地域を担う。繰り返さない。 -----------
     subtitle = subtitle.replace(regionText, '').trim() || null;
   }
-  const status = statusLabelFor(
-    event.kind,
-    opts.transition ??
-      (isClosedCardEvent(event)
-        ? event.status === 'resolved'
-          ? 'recovered'
-          : 'expired'
-        : undefined),
-  );
+  const changeNote = changeNoteOf(event);
+  const status =
+    changeNote && changeNote.label !== '続報'
+      ? changeNote.label
+      : statusLabelFor(
+          event.kind,
+          opts.transition ??
+            (isClosedCardEvent(event)
+              ? event.status === 'resolved'
+                ? 'recovered'
+                : 'expired'
+              : undefined),
+        );
   const closedCard = isClosedCardEvent(event);
+  const targetDate =
+    typeof event.metadata?.targetDate === 'string'
+      ? event.metadata.targetDate
+      : typeof event.metadata?.validDate === 'string'
+        ? event.metadata.validDate
+        : null;
   const occurred = formatJstShort(
-    closedCard ? (event.updatedAt ?? event.occurredAt) : event.occurredAt,
+    closedCard
+      ? (event.updatedAt ?? event.occurredAt)
+      : (targetDate ?? event.occurredAt),
   );
-  const timeLabel = closedCard
-    ? event.kind === 'power-outage' || event.kind === 'telecom-outage'
-      ? '復旧'
-      : event.status === 'expired'
-        ? '終了'
-        : '解除'
-    : [
-          'quake',
-          'eew',
-          'userquake',
-          'tsunami',
-          'volcano',
-          'power-outage',
-          'telecom-outage',
-        ].includes(event.kind)
-      ? '発生'
-      : '発表';
+  const timeLabel = timeLabelOf(event);
   const when = occurred
     ? `${timeLabel} ${occurred}`
     : formatJstShort(event.firstSeenAt)
@@ -414,8 +414,11 @@ export function renderEventCardSvg(
   // 数値の実務的意味を知れるようにする。
   // ------------------
   const boxY = cursorY + 20;
-  const supplementFont = hasMap ? 27 : 31;
-  const supplementLineH = hasMap ? 38 : 46;
+  // ------------------
+  // 地図なし時は文字を大きくし、下半分の空きを内容で埋める。
+  // ------------------
+  const supplementFont = hasMap ? 27 : 36;
+  const supplementLineH = hasMap ? 38 : 54;
   const availableH = footerLineY - 18 - boxY;
   if (availableH >= 70) {
     const description = intensityDescriptionOf(event);

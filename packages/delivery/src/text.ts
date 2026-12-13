@@ -171,6 +171,30 @@ export function wrapText(
         cut = end;
       }
     }
+    // ------------------
+    // 語中改行の回避：Intl.Segmenterの語境界が改行位置の直近に
+    // あればそちらへ寄せる（漢字複合語・地名の途中切断防止）。
+    // 寄せても残行に収まる場合のみ適用する。
+    // ------------------
+    try {
+      const segmenter = new Intl.Segmenter('ja', {granularity: 'word'});
+      let best = -1;
+      for (const seg of segmenter.segment(rest)) {
+        const boundary = seg.index + seg.segment.length;
+        if (boundary > cut) break;
+        if (boundary >= cut * 0.6) best = boundary;
+      }
+      const remainingLines = maxLines - lines.length - 1;
+      if (
+        best > 0 &&
+        best < cut &&
+        textEm(rest.slice(best)) <= remainingLines * maxEm
+      ) {
+        cut = best;
+      }
+    } catch {
+      // ------- Segmenter非対応環境では従来の改行位置を使う。 -----------
+    }
     // ------- 禁則：開き括弧で改行しない。 -----------
     while (cut > 1 && '（「『'.includes(rest[cut - 1]!)) cut--;
     // ------- 禁則：閉じ句読点で改行しない。 -----------
