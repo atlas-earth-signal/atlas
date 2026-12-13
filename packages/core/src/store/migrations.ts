@@ -167,4 +167,18 @@ export const MIGRATIONS: readonly string[] = Object.freeze([
   CREATE INDEX idx_events_kind_updated ON events(kind, updated_at DESC);
   CREATE INDEX idx_events_updated ON events(updated_at DESC);
   `,
+  /* ------------------
+     v7: ダイジェストバケットキーの区切りを NUL から '|' へ。
+     Node 22 の node:sqlite は TEXT の読み戻しで NUL 以降を
+     切り捨てるため、NUL区切りのままでは保留中バケットを
+     特定できない。SQLite の replace/substr も NUL 以降を
+     扱えないので、source_id・kind・initial_sync から再構成する。
+     ------------------ */
+  `
+  UPDATE delivery_digest_items
+     SET bucket_key = CASE WHEN initial_sync = 1
+                           THEN source_id || '|__initial__'
+                           ELSE source_id || '|' || kind END
+   WHERE instr(bucket_key, char(0)) > 0;
+  `,
 ]);

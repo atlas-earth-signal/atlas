@@ -1,6 +1,9 @@
 import {describe, test} from 'node:test';
 
 import {expect} from 'expect';
+import {mkdtempSync, rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import {
   canonicalKind,
   KINDS,
@@ -13,6 +16,7 @@ import {fingerprint, contentHash} from './fingerprint.ts';
 import {decideTransition} from './lifecycle.ts';
 import {parseConfig, ConfigError} from './config.ts';
 import {Store} from './store.ts';
+import {SqliteDatabase} from './sqlite.ts';
 import type {EventInput} from './types.ts';
 
 const base: EventInput = {
@@ -374,6 +378,54 @@ describe('store', () => {
     expect(store.dueDeliveries().length).toBe(0);
     expect(store.lastDeliveryAt(event.id, 'webhook')).not.toBeNull();
     store.close();
+  });
+});
+
+describe('store migrations', () => {
+  test('v7 rewrites NUL-separated digest bucket keys', () => {
+    /* ------------------
+       NUL区切りのバケットキーは Node 22 の node:sqlite 読み戻しで
+       切り捨てられるため、再オープン時のマイグレーションで
+       '|' 区切りへ書き換わること（初回同期バケット含む）。
+       ------------------ */
+    const dir = mkdtempSync(join(tmpdir(), 'atlas-migration-'));
+    const path = join(dir, 'atlas.db');
+    try {
+      new Store(path).close();
+      const raw = new SqliteDatabase(path);
+      const insert =
+        'INSERT INTO delivery_digest_items (id, bucket_key, source_id,' +
+        ' kind, event_id, transition, severity, title, region,' +
+        ' occurred_at, initial_sync, offset_at, carried_count, status,' +
+        ' window_ends_at, digest_job_id, created_at) VALUES' +
+        " (?, ?, ?, ?, 'ev', 'new', 'medium', '題', NULL, NULL, ?, NULL," +
+        " 0, 'pending', '2026-12-12T00:01:00.000Z', NULL," +
+        " '2026-12-12T00:00:00.000Z')";
+      raw
+        .query(insert)
+        .run(
+          'd1',
+          'mlit-road\u0000road-closure',
+          'mlit-road',
+          'road-closure',
+          0,
+        );
+      raw.query(insert).run('d2', 'jma\u0000__initial__', 'jma', 'quake', 1);
+      raw.exec('DELETE FROM schema_migrations WHERE version >= 7');
+      raw.close();
+      const store = new Store(path);
+      const keys = store
+        .pendingDigestItems()
+        .map(item => item.bucketKey)
+        .sort();
+      expect(keys).toEqual(['jma|__initial__', 'mlit-road|road-closure']);
+      expect(
+        store.dueDigestBuckets(new Date('2026-12-12T00:01:00.000Z')),
+      ).toEqual(expect.arrayContaining(keys));
+      store.close();
+    } finally {
+      rmSync(dir, {recursive: true, force: true});
+    }
   });
 });
 

@@ -463,10 +463,15 @@ export class Delivery {
       return jobs;
     }
 
-    // ------- 出典×種別で集約（初回同期：出典ごと、全種別）。 -----------
+    /* ------------------
+       出典×種別で集約（初回同期：出典ごと、全種別）。区切りは
+       '|' とする: NUL区切りは Node 22 の node:sqlite が TEXT の
+       読み戻しで NUL 以降を切り捨てるため、DB保存するキーには
+       使えない（出典ID・種別はどちらも '|' を含まないスラッグ）。
+       ------------------ */
     const bucketKey = initialSync
-      ? `${event.sourceId}\u0000__initial__`
-      : `${event.sourceId}\u0000${event.kind}`;
+      ? `${event.sourceId}|__initial__`
+      : `${event.sourceId}|${event.kind}`;
     // ------------------
     // 同じイベント×遷移が既にウィンドウ内にあれば重複として数えない。
     // 呼び出し側の再試行や再起動後の再生で件数が膨らむのを防ぐ。
@@ -600,7 +605,7 @@ export class Delivery {
   /** ------- 出典の初回同期ウィンドウを閉じ、ダイジェストを今フラッシュさせる。 ----------- */
   endInitialSync(sourceId: string, now = new Date()): void {
     if (this.opts.config.deliveryInitialSync !== 'digest') return;
-    this.opts.store.closeDigestBucket(`${sourceId}\u0000__initial__`, now);
+    this.opts.store.closeDigestBucket(`${sourceId}|__initial__`, now);
   }
 
   /**
