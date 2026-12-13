@@ -411,6 +411,8 @@ describe('store migrations', () => {
           0,
         );
       raw.query(insert).run('d2', 'jma\u0000__initial__', 'jma', 'quake', 1);
+      /* ------- v7以降を巻き戻す。v8の表も落として再適用可能にする。 ----------- */
+      raw.exec('DROP TABLE IF EXISTS delivery_latency_samples');
       raw.exec('DELETE FROM schema_migrations WHERE version >= 7');
       raw.close();
       const store = new Store(path);
