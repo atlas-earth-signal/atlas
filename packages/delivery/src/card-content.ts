@@ -53,7 +53,7 @@ export function isClosedEvent(event: EventCardInput): boolean {
  * そのまま描くため含めない。
  * ------------------------------------------------------------------
  */
-export const CLOSED_CARD_KINDS: ReadonlySet<string> = new Set([
+const CLOSED_CARD_KINDS: ReadonlySet<string> = new Set([
   'eew',
   'tsunami',
   'warning',
@@ -116,7 +116,12 @@ export function changeNoteOf(event: EventCardInput): ChangeNote | null {
     },
     {
       label: '格下げ',
-      re: /(警報|注意報|警戒レベル\d|レベル\d)(から|を)(注意報|警戒レベル\d|レベル\d)?(に|へ)?(切り替え|切替|引き下げ|格下げ)|引き下げられ|格下げ/,
+      /* ------------------
+         格上げ（注意報→警報、レベル上昇の切替）や、水位等の
+         引き下げを格下げと誤認しないよう、警報・注意報・レベル
+         の文脈がある場合だけに限る。
+         ------------------ */
+      re: /(警報|注意報)(から|を)注意報?(に|へ)?(切り替え|切替|引き下げ|格下げ)|(警報|注意報|警戒レベル|レベル)[^。]{0,16}(引き下げ|格下げ)/,
       fallback:
         '警戒の段階が引き下げられました。引き続き公式発表を確認してください。',
     },

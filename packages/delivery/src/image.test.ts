@@ -807,6 +807,29 @@ describe('flash image completeness (no truncated meaning)', () => {
       body: '大雨警報から注意報に切り替えられました。引き続き注意してください。',
     };
     expect(changeNoteOf(downgrade)?.label).toBe('格下げ');
+    // --------------------------------------------------------------
+    // 格上げと、水位など警戒段階以外の引き下げは格下げではない。
+    // --------------------------------------------------------------
+    expect(
+      changeNoteOf({
+        ...partial,
+        body: '大雨注意報から警報に切り替えられました。',
+      }),
+    ).toBeNull();
+    expect(
+      changeNoteOf({
+        ...partial,
+        body: '警戒レベル3から警戒レベル4に切り替えられました。',
+      }),
+    ).toBeNull();
+    expect(
+      changeNoteOf({
+        kind: 'dam',
+        title: 'ダム放流情報',
+        body: 'ダムの水位が引き下げられました。',
+        severity: 'low',
+      }),
+    ).toBeNull();
   });
 
   test('card audit: time labels by kind', () => {

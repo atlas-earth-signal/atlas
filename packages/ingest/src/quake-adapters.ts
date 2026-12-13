@@ -333,14 +333,18 @@ export function parseWolfx(raw: string, sourceId: string): EventInput[] {
     if ((str(area.Type) ?? '').includes('警報')) warnTypeSeen = true;
     const upper = scaleCodeOf(area.Shindo1);
     const lower = scaleCodeOf(area.Shindo2);
-    const scale = lower ?? upper;
-    if (scale !== null) {
+    /* ------------------
+       Shindo1が上限・Shindo2が下限で、下限は「不明」がありうる。
+       下限不明の区域を上限値の「程度以上」（scaleTo=99）として
+       出すと予想を過大に伝えるため、震度分布には載せない
+       （警報対象地域としては warnAreas に残る）。
+       ------------------ */
+    if (lower !== null) {
       areaScales.push({
         pref: prefOfArea(capped),
         name: capped,
-        scale,
-        // ------- 下限不明で上限のみ判明する場合は「程度以上」扱い（99）。 -----------
-        scaleTo: lower === null ? 99 : upper,
+        scale: lower,
+        scaleTo: upper !== null && upper >= lower ? upper : null,
         lgFrom: null,
         lgTo: null,
       });

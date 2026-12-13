@@ -647,22 +647,27 @@ export class CompatApi {
        出すと、復旧投稿に停電中カードが付く不一致になる。
        ------------------ */
     const group = aggregateGroupOf(chosen);
-    const groupMembers = group
+    /* ------------------
+       集約の現在状態はアクティブ行だけで決める（DTOの現在集合と
+       同じ）。履歴全件を読むと保持期間に比例して重くなり、復旧済み
+       行の戸数が合計へ混ざる。アクティブが無ければ、選ばれた
+       イベント自身の終了状態（復旧／解除／終了）で描く。
+       ------------------ */
+    const activeMembers = group
       ? this.deps.store
-          .getEventsByKind(chosen.kind)
+          .getActiveEventsByKind(chosen.kind)
           .filter(
             event =>
               aggregateGroupOf(event) === group &&
               clientSeesSource(client, this.deps.policy, event.sourceId),
           )
       : [];
-    const aggregate = groupMembers.length ? groupMembers : [chosen];
-    const anyActive = aggregate.some(event => event.status === 'active');
+    const anyActive = group
+      ? activeMembers.length > 0
+      : chosen.status === 'active';
     const aggregateStatus: AtlasEvent['status'] = anyActive
       ? 'active'
-      : aggregate.some(event => event.status === 'resolved')
-        ? 'resolved'
-        : 'expired';
+      : chosen.status;
     let cardEvent: AtlasEvent = {...chosen, status: aggregateStatus};
     if (chosen.kind === 'power-outage' && group) {
       const meta = chosen.metadata ?? {};
@@ -676,15 +681,37 @@ export class CompatApi {
           title: `停電復旧 ${pref}`,
           body: pref ? `${pref}の停電は復旧しました。` : '停電は復旧しました。',
           region: pref || chosen.region,
-          metadata: {...meta, households: 0, totalHouseholds: 0},
+          metadata: {
+            ...meta,
+            households: 0,
+            totalHouseholds: 0,
+            lessThan: false,
+            restorationEstimate: undefined,
+          },
         };
       } else {
-        const total = aggregate
-          .filter(event => event.status === 'active')
-          .reduce(
-            (sum, event) => sum + (num(event.metadata?.households) ?? 0),
-            0,
-          );
+        /* ------------------
+           戸数は市区町村ごとに最新のアクティブ行だけを数える
+           （DTOのfoldGroupと同じ）。同一市区町村の重複行を全て
+           足すと二重計上になる。
+           ------------------ */
+        const newestByMunicipality = new Map<string, AtlasEvent>();
+        for (const event of [...activeMembers].sort((a, b) =>
+          String(b.updatedAt ?? b.lastSeenAt).localeCompare(
+            String(a.updatedAt ?? a.lastSeenAt),
+          ),
+        )) {
+          const key =
+            str(event.metadata?.municipality) ?? event.region ?? event.id;
+          if (!newestByMunicipality.has(key)) {
+            newestByMunicipality.set(key, event);
+          }
+        }
+        const total = [...newestByMunicipality.values()].reduce(
+          (sum, event) =>
+            sum + Math.max(0, num(event.metadata?.households) ?? 0),
+          0,
+        );
         cardEvent = {
           ...cardEvent,
           title: `停電情報 ${utility} ${pref}`,
@@ -694,7 +721,17 @@ export class CompatApi {
                 '復旧見込みは電力会社の発表を確認してください。'
               : chosen.body,
           region: pref || chosen.region,
-          metadata: {...meta, households: total, totalHouseholds: total},
+          /* ------------------
+             個別市区町村の「10軒未満」・復旧見込みを集約全体の
+             値として出さない。
+             ------------------ */
+          metadata: {
+            ...meta,
+            households: total,
+            totalHouseholds: total,
+            lessThan: false,
+            restorationEstimate: undefined,
+          },
         };
       }
     }

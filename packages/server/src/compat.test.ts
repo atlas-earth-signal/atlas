@@ -1072,6 +1072,60 @@ describe('compat event image', () => {
     store.close();
   });
 
+  test('集約停電カードの戸数は市区町村ごとに最新だけを数える', async () => {
+    const {store, app} = setup();
+    const seed = (
+      externalId: string,
+      municipality: string,
+      households: number,
+      at: Date,
+      state?: 'resolved',
+    ) =>
+      store.upsertEvent(
+        {
+          sourceId: 'power-outage',
+          externalId,
+          kind: 'power-outage',
+          title: `停電情報 関西電力 和歌山県${municipality} 約${households}軒`,
+          body: `和歌山県${municipality}で約${households}軒が停電しています。`,
+          region: `和歌山県${municipality}`,
+          occurredAt: at.toISOString(),
+          state,
+          metadata: {
+            company: 'kansai',
+            companyName: '関西電力',
+            prefecture: '和歌山県',
+            municipality,
+            households,
+          },
+        },
+        at,
+      );
+    // --------------------------------------------------------------
+    // 同一市区町村の重複行（旧行10軒・新行12軒）と別市区町村5軒、
+    // 復旧済みの別市区町村100軒。合計は12+5=17軒でなければならず、
+    // 重複行と復旧済み行を数えると127軒になってしまう。
+    // --------------------------------------------------------------
+    seed('kansai-wakayama-old', '橋本市', 10, NOW);
+    const newest = seed(
+      'kansai-wakayama-new',
+      '橋本市',
+      12,
+      new Date(NOW.getTime() + 60_000),
+    );
+    seed('kansai-wakayama-other', '田辺市', 5, NOW);
+    seed('kansai-wakayama-done', '海南市', 100, NOW, 'resolved');
+    const res = await app.handle(
+      req(`/v1/events/${newest.event.id}/image.svg`, AEGIS_TOKEN),
+    );
+    expect(res.status).toBe(200);
+    const svg = await res.text();
+    expect(svg).toContain('約17軒');
+    expect(svg).not.toContain('127');
+    expect(svg).not.toContain('停電復旧');
+    store.close();
+  });
+
   test('PNG不可環境では501 png_unavailable', async () => {
     const {store, app} = setup({ATLAS_FLASH_IMAGE_PNG: 'off'});
     seedAll(store);

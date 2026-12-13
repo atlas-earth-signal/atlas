@@ -3,9 +3,11 @@
    ============================== */
 import {describe, test} from 'node:test';
 import {expect} from 'expect';
-import {mkdtempSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
+import {copyFileSync, mkdirSync, mkdtempSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
-import {join} from 'node:path';
+import {dirname, join} from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {parseArgs} from './cli-args.ts';
 import {installMasterData} from './install-master-data.ts';
 
@@ -43,5 +45,29 @@ describe('install master data', () => {
         apply: false,
       }),
     ).toThrow();
+  });
+});
+
+describe('check-public', () => {
+  test('linked worktree .git file is not scanned as content', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'atlas-check-public-'));
+    mkdirSync(join(dir, 'scripts'));
+    copyFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), 'check-public.sh'),
+      join(dir, 'scripts', 'check-public.sh'),
+    );
+    // --------------------------------------------------------------
+    // linked worktreeの.gitはホーム配下の実パスを持つファイル。
+    // パターン文字列自体はこのテストへ書かず断片から組み立てる。
+    // --------------------------------------------------------------
+    const homePath = `/${'ho'}${'me'}/someone/repo/.git/worktrees/x`;
+    writeFileSync(join(dir, '.git'), `gitdir: ${homePath}\n`);
+    writeFileSync(join(dir, 'README.md'), 'clean\n');
+    const out = execFileSync(
+      'bash',
+      [join(dir, 'scripts', 'check-public.sh')],
+      {encoding: 'utf8'},
+    );
+    expect(out).toContain('問題ありません');
   });
 });

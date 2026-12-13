@@ -76,6 +76,24 @@ export function textEm(text: string): number {
   return sum;
 }
 
+/* ------------------
+   語境界セグメンターは生成コストが高いため1つを再利用する
+   （折り返しの行ごとに生成するとカード生成時間に響く）。
+   非対応環境では null を保持し、従来の改行位置を使う。
+   ------------------ */
+let cachedSegmenter: Intl.Segmenter | null | undefined;
+function wordSegmenter(): Intl.Segmenter {
+  if (cachedSegmenter === undefined) {
+    try {
+      cachedSegmenter = new Intl.Segmenter('ja', {granularity: 'word'});
+    } catch {
+      cachedSegmenter = null;
+    }
+  }
+  if (!cachedSegmenter) throw new Error('Intl.Segmenter unavailable');
+  return cachedSegmenter;
+}
+
 /**
  * ------------------------------------------------------------------
  * テキストを最大`maxLines`行、各`maxEm` emに折り返す。どこでも
@@ -177,7 +195,7 @@ export function wrapText(
     // 寄せても残行に収まる場合のみ適用する。
     // ------------------
     try {
-      const segmenter = new Intl.Segmenter('ja', {granularity: 'word'});
+      const segmenter = wordSegmenter();
       let best = -1;
       for (const seg of segmenter.segment(rest)) {
         const boundary = seg.index + seg.segment.length;

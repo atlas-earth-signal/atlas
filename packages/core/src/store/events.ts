@@ -115,8 +115,10 @@ function canonicalJson(value: unknown): string {
 function carryOverSeriesFields(
   input: EventInput,
   prev: AtlasEvent | null,
-): EventInput {
-  if (!prev || (input.kind !== 'eew' && input.kind !== 'quake')) return input;
+): {input: EventInput; stale: boolean} {
+  if (!prev || (input.kind !== 'eew' && input.kind !== 'quake')) {
+    return {input, stale: false};
+  }
   const prevMeta = prev.metadata ?? {};
   const meta = input.metadata ?? {};
   const numMeta = (m: Record<string, unknown>, key: string): number | null =>
@@ -154,17 +156,28 @@ function carryOverSeriesFields(
     if (prevRank > 0 && rank > 0 && rank < prevRank) stale = true;
   }
   if (stale) {
+    /* ------------------
+       内容だけでなく状態・期限・深刻度も前報を保つ。古い報の
+       state（active）で解決済み系列を再活性化し、新規として
+       再配信してはならない。
+       ------------------ */
     return {
-      ...input,
-      title: prev.title,
-      body: prev.body,
-      region: prev.region,
-      magnitude: prev.magnitude,
-      depthKm: prev.depthKm,
-      latitude: prev.latitude,
-      longitude: prev.longitude,
-      occurredAt: prev.occurredAt,
-      metadata: prevMeta,
+      stale: true,
+      input: {
+        ...input,
+        title: prev.title,
+        body: prev.body,
+        region: prev.region,
+        magnitude: prev.magnitude,
+        depthKm: prev.depthKm,
+        latitude: prev.latitude,
+        longitude: prev.longitude,
+        occurredAt: prev.occurredAt,
+        expiresAt: prev.expiresAt,
+        severity: prev.severity,
+        state: prev.status === 'active' ? 'active' : 'resolved',
+        metadata: prevMeta,
+      },
     };
   }
   /* ------------------
@@ -198,13 +211,16 @@ function carryOverSeriesFields(
     }
   }
   return {
-    ...input,
-    region: input.region ?? prev.region,
-    magnitude: input.magnitude ?? prev.magnitude,
-    depthKm: input.depthKm ?? prev.depthKm,
-    latitude: input.latitude ?? prev.latitude,
-    longitude: input.longitude ?? prev.longitude,
-    metadata: mergedMeta,
+    stale: false,
+    input: {
+      ...input,
+      region: input.region ?? prev.region,
+      magnitude: input.magnitude ?? prev.magnitude,
+      depthKm: input.depthKm ?? prev.depthKm,
+      latitude: input.latitude ?? prev.latitude,
+      longitude: input.longitude ?? prev.longitude,
+      metadata: mergedMeta,
+    },
   };
 }
 
@@ -255,12 +271,23 @@ export abstract class EventStore extends ArchiveStore {
       .query('SELECT * FROM events WHERE fingerprint = ?')
       .get(fp) as Row | null;
     const prev = existing ? toEvent(existing) : null;
-    const input = carryOverSeriesFields(rawInput, prev);
-    const hash = contentHash(input);
-    const transition = decideTransition(prev, input, hash);
+    const carried = carryOverSeriesFields(rawInput, prev);
+    const input = carried.input;
+    /* ------------------
+       古い報は内容ハッシュも前報に固定し、遷移なしとする
+       （severity/stateの表現差で更新扱いにしない）。
+       ------------------ */
+    const hash = carried.stale && prev ? prev.contentHash : contentHash(input);
+    const transition =
+      carried.stale && prev ? 'unchanged' : decideTransition(prev, input, hash);
     const severity = inferSeverity(input);
+    /* ------- 古い報では保存状態（expired含む）をそのまま保つ。 ----------- */
     const status =
-      (input.state ?? 'active') === 'resolved' ? 'resolved' : 'active';
+      carried.stale && prev
+        ? prev.status
+        : (input.state ?? 'active') === 'resolved'
+          ? 'resolved'
+          : 'active';
     if (!prev) {
       const id = randomUUID();
       this.db
@@ -440,12 +467,47 @@ export abstract class EventStore extends ArchiveStore {
       }
     };
 
+    /* ------------------
+       表示代表を現在のメンバー状態で選び直す。代表が解決した後に
+       アクティブな他メンバーが重複排除フィルタの下に隠れて一覧
+       から消えるのを防ぎ、後追い採用した高優先経路も代表にできる。
+       プライマリ（配信基準）は変えない。
+       ------------------ */
+    const refreshRepresentative = (incidentId: string): AtlasEvent[] => {
+      const members = membersOf(incidentId);
+      if (!members.length) return members;
+      const representative = [...members].sort(
+        (a, b) =>
+          Number(b.status === 'active') - Number(a.status === 'active') ||
+          incidentSourcePriority(a.sourceId) -
+            incidentSourcePriority(b.sourceId) ||
+          a.firstSeenAt.localeCompare(b.firstSeenAt) ||
+          a.id.localeCompare(b.id),
+      )[0]!;
+      const stmt = this.db.query(
+        'UPDATE events SET incident_representative = ? WHERE id = ?',
+      );
+      for (const member of members) {
+        const flag = member.id === representative.id ? 1 : 0;
+        if (member.incidentRepresentative !== (flag === 1)) {
+          stmt.run(flag, member.id);
+        }
+      }
+      return members.map(member => ({
+        ...member,
+        incidentRepresentative: member.id === representative.id,
+      }));
+    };
+
     if (event.incidentId) {
       const members = membersOf(event.incidentId);
       if (transition !== 'unchanged') {
         adoptOrphans(event.incidentId, members);
       }
-      return duplicateOfFor(members, 'existing-incident');
+      return duplicateOfFor(
+        refreshRepresentative(event.incidentId),
+        'existing-incident',
+      );
     }
     if (event.status !== 'active') {
       return {id: null, duplicateOf: null, reason: null};
@@ -519,6 +581,8 @@ export abstract class EventStore extends ArchiveStore {
       );
     }
     adoptOrphans(incidentId, all);
+    /* ------- 採用した孤立行を含めて代表を選び直す。 ----------- */
+    refreshRepresentative(incidentId);
     const grouped = {...event, incidentId};
     const info = duplicateOfFor(
       all.map(m =>
@@ -567,16 +631,19 @@ export abstract class EventStore extends ArchiveStore {
   }
 
   /* ------------------
-     種別の全イベント。集約カードの状態判定（停電の電力会社×
-     都道府県など）で、件数上限によるメンバー欠落から誤って
-     復旧判定しないために使う。
+     種別のアクティブな全イベント。集約カードの状態判定（停電の
+     電力会社×都道府県など）で、件数上限によるメンバー欠落から
+     誤って復旧判定しないために使う。履歴全件（解決済み・失効）を
+     読むと保持期間に比例して重くなり、古い行の戸数等も混ざるため、
+     現在集合であるアクティブ行だけに限る。系列の出典展開
+     （withSources）は集約判定に不要なため行わない。
      ------------------ */
-  /** ------- 指定種別の全イベント（重複メンバー含む）。 ----------- */
-  getEventsByKind(kind: string): AtlasEvent[] {
+  /** ------- 指定種別のアクティブな全イベント。 ----------- */
+  getActiveEventsByKind(kind: string): AtlasEvent[] {
     const rows = this.db
-      .query('SELECT * FROM events WHERE kind = ?')
+      .query("SELECT * FROM events WHERE kind = ? AND status = 'active'")
       .all(kind) as Row[];
-    return this.withSources(rows.map(toEvent));
+    return rows.map(toEvent);
   }
 
   getEvent(id: string): AtlasEvent | null {

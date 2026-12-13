@@ -324,20 +324,16 @@ describe('wolfx eew structure', () => {
     expect(e?.metadata?.isWarn).toBe(true);
     expect(e?.metadata?.estScale).toBe(45);
     expect(e?.metadata?.warnAreas).toEqual(['岩手県']);
+    // --------------------------------------------------------------
+    // 下限不明（Shindo2=不明）の沿岸南部は、上限4の「4程度以上」
+    // と過大表示しないよう震度分布に載せない。
+    // --------------------------------------------------------------
     expect(e?.metadata?.areaScales).toEqual([
       {
         pref: '岩手県',
         name: '岩手県沿岸北部',
         scale: 40,
         scaleTo: 45,
-        lgFrom: null,
-        lgTo: null,
-      },
-      {
-        pref: '岩手県',
-        name: '岩手県沿岸南部',
-        scale: 40,
-        scaleTo: 99,
         lgFrom: null,
         lgTo: null,
       },

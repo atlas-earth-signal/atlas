@@ -515,6 +515,103 @@ describe('EEW/quake series regression (2026-12-14 Iwate)', () => {
     store.close();
   });
 
+  test('stale report does not resurrect a resolved EEW series', () => {
+    const store = new Store(':memory:');
+    store.upsertEvent(eewInput(), at(0));
+    const final = store.upsertEvent(
+      eewInput({
+        state: 'resolved',
+        metadata: {
+          eventId: '20261214015359',
+          serial: 8,
+          isFinal: true,
+          reviewStatus: 'final',
+        },
+      }),
+      at(60),
+    );
+    expect(final.event.status).toBe('resolved');
+    // --------------------------------------------------------------
+    // 解決済み系列へ古い報（active）が遅れて届いても、新規として
+    // 再活性化・再配信してはならない。
+    // --------------------------------------------------------------
+    const stale = store.upsertEvent(
+      eewInput({
+        metadata: {
+          eventId: '20261214015359',
+          serial: 3,
+          isFinal: false,
+          reviewStatus: 'preliminary',
+        },
+      }),
+      at(120),
+    );
+    expect(stale.transition).toBe('unchanged');
+    expect(stale.event.status).toBe('resolved');
+    expect(stale.event.metadata.isFinal).toBe(true);
+    store.close();
+  });
+
+  test('representative moves to an active member when it resolves', () => {
+    const store = new Store(':memory:');
+    const p2p = store.upsertEvent(
+      {
+        sourceId: 'p2p',
+        externalId: 'p-rep',
+        kind: 'quake',
+        title: '地震情報',
+        region: '千葉県北西部',
+        magnitude: 5.0,
+        latitude: 35.6,
+        longitude: 140.1,
+        occurredAt: T0.toISOString(),
+        metadata: {},
+      },
+      at(0),
+    );
+    const usgs = store.upsertEvent(
+      {
+        sourceId: 'usgs',
+        externalId: 'u-rep',
+        kind: 'quake',
+        title: '地震情報',
+        region: '千葉県北西部',
+        magnitude: 5.1,
+        latitude: 35.6,
+        longitude: 140.1,
+        occurredAt: at(5).toISOString(),
+        metadata: {},
+      },
+      at(5),
+    );
+    expect(usgs.event.incidentId).toBe(p2p.event.id);
+    expect(store.getEvent(p2p.event.id)?.incidentRepresentative).toBe(true);
+    // --------------------------------------------------------------
+    // 代表（p2p）が解決しても、アクティブな他メンバーが重複排除
+    // フィルタの下に隠れて一覧から消えてはならない。
+    // --------------------------------------------------------------
+    store.upsertEvent(
+      {
+        sourceId: 'p2p',
+        externalId: 'p-rep',
+        kind: 'quake',
+        title: '地震情報',
+        region: '千葉県北西部',
+        magnitude: 5.0,
+        latitude: 35.6,
+        longitude: 140.1,
+        occurredAt: T0.toISOString(),
+        state: 'resolved',
+        metadata: {},
+      },
+      at(60),
+    );
+    expect(store.getEvent(usgs.event.id)?.incidentRepresentative).toBe(true);
+    const listed = store.listEvents({kind: 'quake'});
+    expect(listed.map(e => e.id)).toEqual([usgs.event.id]);
+    store.close();
+  });
+
   test('scale prompt without hypocentre merges by identical intensity points', () => {
     const store = new Store(':memory:');
     const points = [

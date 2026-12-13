@@ -66,10 +66,12 @@ if [ -f .env ]; then
   status=1
 fi
 for pat in "${patterns[@]}"; do
+  # ------- linked worktreeでは.gitがファイルのため--excludeでも除く。 -----------
   hits="$(grep -RIlE \
       --exclude-dir=node_modules \
       --exclude-dir=dist \
       --exclude-dir=.git \
+      --exclude=.git \
       --exclude=package-lock.json \
       --exclude=check-public.sh \
       "$pat" . || true)"

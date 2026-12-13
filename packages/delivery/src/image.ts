@@ -1,5 +1,6 @@
 import {valueStatusNoteJa, type AtlasEvent, type Lifecycle} from '@atlas/core';
 import {
+  changeNoteOf,
   factChips,
   finiteNumber,
   fitSupplement,
@@ -8,12 +9,11 @@ import {
   intensityDescriptionOf,
   isClosedCardEvent,
   isClosedEvent,
-  changeNoteOf,
   primaryMetricOf,
   subtitleOf,
-  timeLabelOf,
   summarizeRegion,
   supplementSentences,
+  timeLabelOf,
   type EventCardInput,
   type PrimaryMetric,
 } from './card-content.ts';
