@@ -1,0 +1,660 @@
+/* ------------------
+   イベントの保存・検索・失効とインシデントグループ化。
+   Store の基底クラス群の一部であり、単体では使わない。
+   ------------------ */
+import {randomUUID} from 'node:crypto';
+import {contentHash, fingerprint} from '../fingerprint.ts';
+import {decideTransition, isExpired} from '../lifecycle.ts';
+import {
+  INCIDENT_KINDS,
+  incidentSourcePriority,
+  isMaterialIncidentUpdate,
+  matchIncident,
+} from '../incident.ts';
+import {inferSeverity} from '../severity.ts';
+import {isKind, isSeverity} from '../types.ts';
+import type {AtlasEvent, EventInput, Lifecycle} from '../types.ts';
+import {toEvent} from './rows.ts';
+import type {ListEventsFilter, Row} from './rows.ts';
+import {clampLimit, clampOffset, placeholders} from './base.ts';
+import {ArchiveStore} from './archive.ts';
+
+/* ------------------
+   アダプタ入力の無害化。型は静的に保証されるが、外部フィード由来の
+   値がキャストで紛れ込む経路があるため、保存前に実値で検証する:
+   - sourceId/title/kind の破損はプログラミングエラーとして投げる
+   - 非有限の数値・範囲外座標・解析不能な日時は null へ倒す
+     （NaN を保存すると比較・並び順・カーソルが静かに壊れる）
+   - metadata はJSON化可能なプレーンオブジェクトだけ受け付ける
+   ------------------ */
+function sanitizeEventInput(input: EventInput): EventInput {
+  if (!input || typeof input.sourceId !== 'string' || !input.sourceId.trim()) {
+    throw new TypeError(
+      'イベントの sourceId は空でない文字列でなければなりません',
+    );
+  }
+  if (typeof input.title !== 'string' || !input.title.trim()) {
+    throw new TypeError(
+      'イベントの title は空でない文字列でなければなりません',
+    );
+  }
+  if (!isKind(input.kind)) {
+    throw new TypeError(
+      `未知のイベント種別です: ${String(input.kind)}（種別を確認してください）`,
+    );
+  }
+  const num = (v: number | null | undefined): number | null =>
+    typeof v === 'number' && Number.isFinite(v) ? v : null;
+  const latitude = num(input.latitude);
+  const longitude = num(input.longitude);
+  const inEarth =
+    latitude !== null &&
+    longitude !== null &&
+    Math.abs(latitude) <= 90 &&
+    Math.abs(longitude) <= 180;
+  const date = (v: string | null | undefined): string | null =>
+    typeof v === 'string' && Number.isFinite(Date.parse(v)) ? v : null;
+  const metadata = input.metadata ?? {};
+  if (typeof metadata !== 'object' || Array.isArray(metadata)) {
+    throw new TypeError(
+      'イベントの metadata はプレーンオブジェクトでなければなりません',
+    );
+  }
+  /* ------- 循環参照/BigIntはここで落とし、保存途中で失敗させない。 ----------- */
+  JSON.stringify(metadata);
+  return {
+    ...input,
+    severity: isSeverity(input.severity) ? input.severity : undefined,
+    state: input.state === 'resolved' ? 'resolved' : 'active',
+    magnitude: num(input.magnitude),
+    depthKm: num(input.depthKm),
+    latitude: inEarth ? latitude : null,
+    longitude: inEarth ? longitude : null,
+    occurredAt: date(input.occurredAt),
+    expiresAt: date(input.expiresAt),
+    externalId:
+      typeof input.externalId === 'string' && input.externalId
+        ? input.externalId
+        : null,
+    body: typeof input.body === 'string' ? input.body : null,
+    region: typeof input.region === 'string' ? input.region : null,
+    metadata,
+  };
+}
+
+/* ------------------
+   メタデータの安定比較用正規化。キー順の違いだけで updated_at が
+   進まないよう、再帰的にキーを並べ替えて文字列化する。
+   ------------------ */
+function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) {
+    return `[${value.map(canonicalJson).join(',')}]`;
+  }
+  if (value && typeof value === 'object') {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .filter(([, v]) => v !== undefined)
+      .sort(([a], [b]) => a.localeCompare(b));
+    return `{${entries
+      .map(([k, v]) => `${JSON.stringify(k)}:${canonicalJson(v)}`)
+      .join(',')}}`;
+  }
+  return JSON.stringify(value) ?? 'null';
+}
+
+export abstract class EventStore extends ArchiveStore {
+  /**
+   * ---------------------------------------------------------------
+   * イベントを挿入または更新し、保存済みイベント、その遷移、
+   * インシデントグループ化情報を返す。incident.duplicateOfは、この遷移が
+   * 配信済みインシデントの非実質的な重複で配信/表示を抑制すべき場合に
+   * プライマリメンバーのイベントid、それ以外はnullである。
+   *
+   * ---------------------------------------------------------------
+   */
+  upsertEvent(
+    input: EventInput,
+    now = new Date(),
+  ): {
+    event: AtlasEvent;
+    transition: Lifecycle;
+    incident: {
+      id: string | null;
+      duplicateOf: string | null;
+      reason: string | null;
+    };
+  } {
+    const clean = sanitizeEventInput(input);
+    if (!Number.isFinite(now.getTime())) {
+      throw new TypeError('now は有効な Date でなければなりません');
+    }
+    return this.transaction(() => this.upsertEventInner(clean, now));
+  }
+
+  private upsertEventInner(
+    input: EventInput,
+    now: Date,
+  ): {
+    event: AtlasEvent;
+    transition: Lifecycle;
+    incident: {
+      id: string | null;
+      duplicateOf: string | null;
+      reason: string | null;
+    };
+  } {
+    const fp = fingerprint(input);
+    const hash = contentHash(input);
+    const nowIso = now.toISOString();
+    const existing = this.db
+      .query('SELECT * FROM events WHERE fingerprint = ?')
+      .get(fp) as Row | null;
+    const prev = existing ? toEvent(existing) : null;
+    const transition = decideTransition(prev, input, hash);
+    const severity = inferSeverity(input);
+    const status =
+      (input.state ?? 'active') === 'resolved' ? 'resolved' : 'active';
+    if (!prev) {
+      const id = randomUUID();
+      this.db
+        .query(
+          `INSERT INTO events (id, fingerprint, content_hash, source_id, external_id, kind, title, body, region,
+             severity, status, magnitude, depth_km, latitude, longitude, occurred_at, expires_at, metadata,
+             first_seen_at, last_seen_at, updated_at)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        )
+        .run(
+          id,
+          fp,
+          hash,
+          input.sourceId,
+          input.externalId ?? null,
+          input.kind,
+          input.title,
+          input.body ?? null,
+          input.region ?? null,
+          severity,
+          status,
+          input.magnitude ?? null,
+          input.depthKm ?? null,
+          input.latitude ?? null,
+          input.longitude ?? null,
+          input.occurredAt ?? null,
+          input.expiresAt ?? null,
+          JSON.stringify(input.metadata ?? {}),
+          nowIso,
+          nowIso,
+          nowIso,
+        );
+    } else {
+      /* ------------------
+         updated_atは、コンテンツハッシュがカバーしないメタデータのみの
+         変更（複数種別でスナップショット値がメタデータに入る）を含む、
+         あらゆる可視変更で進む。変化のない再ポーリングは
+         last_seen_atだけを進める。電文URL・発表時刻・取得フィード名は
+         再発表のたびに変わる揮発値で、内容変更ではないため除く
+         （値は保存側で最新へ更新するが updated_at は進めない）。
+         ------------------ */
+      const metadataJson = JSON.stringify(input.metadata ?? {});
+      const stableMetadata = (meta: Record<string, unknown>): string => {
+        const {telegramUrl, sourceUpdatedAt, feed, ...rest} = meta;
+        void telegramUrl;
+        void sourceUpdatedAt;
+        void feed;
+        return canonicalJson(rest);
+      };
+      const changed =
+        transition !== 'unchanged' ||
+        prev.status !== status ||
+        stableMetadata(prev.metadata ?? {}) !==
+          stableMetadata(input.metadata ?? {});
+      this.db
+        .query(
+          `UPDATE events SET content_hash=?, kind=?, title=?, body=?, region=?, severity=?, status=?,
+             magnitude=?, depth_km=?, latitude=?, longitude=?, occurred_at=?, expires_at=?,
+             metadata=?, last_seen_at=?, updated_at=? WHERE id=?`,
+        )
+        .run(
+          hash,
+          input.kind,
+          input.title,
+          input.body ?? null,
+          input.region ?? null,
+          severity,
+          status,
+          input.magnitude ?? null,
+          input.depthKm ?? null,
+          input.latitude ?? null,
+          input.longitude ?? null,
+          input.occurredAt ?? prev.occurredAt,
+          input.expiresAt ?? null,
+          metadataJson,
+          nowIso,
+          changed ? nowIso : (prev.updatedAt ?? prev.lastSeenAt),
+          prev.id,
+        );
+    }
+    let event = toEvent(
+      this.db
+        .query('SELECT * FROM events WHERE fingerprint = ?')
+        .get(fp) as Row,
+    );
+    let incident: {
+      id: string | null;
+      duplicateOf: string | null;
+      reason: string | null;
+    } = {id: event.incidentId ?? null, duplicateOf: null, reason: null};
+    if (this.incidentDedup && INCIDENT_KINDS.includes(event.kind)) {
+      incident = this.assignIncident(event, transition, now);
+      event = toEvent(
+        this.db.query('SELECT * FROM events WHERE id = ?').get(event.id) as Row,
+      );
+      if (event.incidentId) {
+        event = {...event, sources: this.incidentSources(event.incidentId)};
+      }
+    }
+    return {event, transition, incident};
+  }
+  /**
+   * -------------------------------------------------------------
+   * 地震/EEW/津波の報告を、他経路からの同一現象の先行報告と
+   * グループ化する（保守的な照合規則はincident.ts参照）。先着が配信の
+   * プライマリに留まり、表示代表は経路優先度に従う。既存インシデント
+   * 同士は決して統合しない: 2つのインシデントに一致する報告は
+   * 最良の一致先にだけ参加する。
+   *
+   * -------------------------------------------------------------
+   */
+  private assignIncident(
+    event: AtlasEvent,
+    transition: Lifecycle,
+    now: Date,
+  ): {id: string | null; duplicateOf: string | null; reason: string | null} {
+    const membersOf = (incidentId: string): AtlasEvent[] =>
+      (
+        this.db
+          .query('SELECT * FROM events WHERE incident_id = ?')
+          .all(incidentId) as Row[]
+      ).map(toEvent);
+    const duplicateOfFor = (
+      members: AtlasEvent[],
+      reason: string | null,
+    ): {
+      id: string | null;
+      duplicateOf: string | null;
+      reason: string | null;
+    } => {
+      const primary = members.find(m => m.incidentPrimary) ?? members[0]!;
+      /* ------------------
+         プライマリが既に閉じている場合、その続報は来ないため
+         アクティブな重複メンバーの更新を抑制しない。
+         ------------------ */
+      const suppressed =
+        event.id !== primary.id &&
+        transition !== 'unchanged' &&
+        primary.status === 'active' &&
+        !isMaterialIncidentUpdate(event, primary);
+      return {
+        id: event.incidentId ?? primary.incidentId ?? primary.id,
+        duplicateOf: suppressed ? primary.id : null,
+        reason,
+      };
+    };
+
+    if (event.incidentId) {
+      return duplicateOfFor(membersOf(event.incidentId), 'existing-incident');
+    }
+    if (event.status !== 'active') {
+      return {id: null, duplicateOf: null, reason: null};
+    }
+    // ------------------------------------------------------------
+    // 候補: 同一種別、他経路、最近観測されたもの。実際の絞り込みは
+    // 照合基準（時刻/距離/マグニチュード）が行う。
+    // ------------------------------------------------------------
+    const since = new Date(now.getTime() - 7 * 86400_000).toISOString();
+    /* ------------------
+       候補上限（200件）で本命が押し出されないよう、共有id照合に
+       影響しない範囲でマグニチュード帯でもSQL側で絞る。
+       共有id一致はマグニチュード差を問わないため、EEWでは絞らない。
+       ------------------ */
+    const magnitudeFilter =
+      event.kind !== 'eew' && event.magnitude !== null
+        ? ' AND (magnitude IS NULL OR ABS(magnitude - ?) <= 1.0)'
+        : '';
+    const rows = this.db
+      .query(
+        `SELECT * FROM events WHERE kind = ? AND status = 'active'
+         AND source_id != ? AND id != ? AND last_seen_at >= ?${magnitudeFilter}
+       ORDER BY last_seen_at DESC LIMIT 200`,
+      )
+      .all(
+        event.kind,
+        event.sourceId,
+        event.id,
+        since,
+        ...(magnitudeFilter ? [event.magnitude!] : []),
+      ) as Row[];
+    let best: {candidate: AtlasEvent; score: number; reason: string} | null =
+      null;
+    for (const row of rows) {
+      const candidate = toEvent(row);
+      const match = matchIncident(event, candidate);
+      if (match.matched && (!best || match.score < best.score)) {
+        best = {candidate, score: match.score, reason: match.reason};
+      }
+    }
+    if (!best) return {id: null, duplicateOf: null, reason: null};
+
+    const incidentId = best.candidate.incidentId ?? best.candidate.id;
+    const existing = best.candidate.incidentId
+      ? membersOf(incidentId)
+      : [best.candidate];
+    const primary = existing.find(m => m.incidentPrimary) ?? best.candidate;
+    const all = [...existing.filter(m => m.id !== event.id), event];
+    /* ------------------
+       表示代表はアクティブなメンバーを優先する。解決済み代表の
+       下にアクティブな重複が隠れて一覧から消えるのを防ぐ。
+       ------------------ */
+    const representative = [...all].sort(
+      (a, b) =>
+        Number(b.status === 'active') - Number(a.status === 'active') ||
+        incidentSourcePriority(a.sourceId) -
+          incidentSourcePriority(b.sourceId) ||
+        a.firstSeenAt.localeCompare(b.firstSeenAt) ||
+        a.id.localeCompare(b.id),
+    )[0]!;
+    const stmt = this.db.query(
+      `UPDATE events SET incident_id = ?, incident_primary = ?,
+         incident_representative = ? WHERE id = ?`,
+    );
+    for (const member of all) {
+      stmt.run(
+        incidentId,
+        member.id === primary.id ? 1 : 0,
+        member.id === representative.id ? 1 : 0,
+        member.id,
+      );
+    }
+    const grouped = {...event, incidentId};
+    const info = duplicateOfFor(
+      all.map(m =>
+        m.id === primary.id
+          ? {...m, incidentPrimary: true, incidentId}
+          : {...m, incidentId},
+      ),
+      best.reason,
+    );
+    return {
+      ...info,
+      id: incidentId,
+      duplicateOf:
+        info.duplicateOf && grouped.id !== primary.id ? info.duplicateOf : null,
+    };
+  }
+
+  listEvents(filter: ListEventsFilter = {}): AtlasEvent[] {
+    const where: string[] = [];
+    const params: (string | number)[] = [];
+    if (filter.kind) {
+      where.push('kind = ?');
+      params.push(filter.kind);
+    }
+    if (filter.sourceId) {
+      where.push('source_id = ?');
+      params.push(filter.sourceId);
+    }
+    if (filter.severity) {
+      where.push('severity = ?');
+      params.push(filter.severity);
+    }
+    if (filter.status) {
+      where.push('status = ?');
+      params.push(filter.status);
+    }
+    if (!filter.includeDuplicates) {
+      where.push('(incident_id IS NULL OR incident_representative = 1)');
+    }
+    const limit = clampLimit(filter.limit, 100, 500);
+    const offset = clampOffset(filter.offset);
+    const sql = `SELECT * FROM events ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
+                 ORDER BY COALESCE(occurred_at, last_seen_at) DESC LIMIT ? OFFSET ?`;
+    const rows = this.db.query(sql).all(...params, limit, offset) as Row[];
+    return this.withSources(rows.map(toEvent));
+  }
+
+  getEvent(id: string): AtlasEvent | null {
+    const row = this.db
+      .query('SELECT * FROM events WHERE id = ?')
+      .get(id) as Row | null;
+    if (!row) return null;
+    const event = toEvent(row);
+    return event.incidentId
+      ? {...event, sources: this.incidentSources(event.incidentId)}
+      : event;
+  }
+
+  getEventByFingerprint(fp: string): AtlasEvent | null {
+    const row = this.db
+      .query('SELECT * FROM events WHERE fingerprint = ?')
+      .get(fp) as Row | null;
+    return row ? toEvent(row) : null;
+  }
+
+  /** ------- expiresAt/陳腐化によりアクティブイベントを失効と印付ける。それらを返す。 ----------- */
+  expireEvents(
+    now = new Date(),
+    staleAfterSec: number | null = null,
+  ): AtlasEvent[] {
+    /* ------------------
+       候補はSQL側で絞る（全アクティブ行の読み込み回避）。
+       expires_at が過去のものと、陳腐化上限を超えたものだけが対象。
+       ------------------ */
+    const staleCutoff =
+      staleAfterSec !== null &&
+      Number.isFinite(staleAfterSec) &&
+      staleAfterSec > 0
+        ? new Date(now.getTime() - staleAfterSec * 1000).toISOString()
+        : null;
+    /* ------------------
+       expires_at は +09:00 等のオフセット付きで保存されうるため、
+       文字列比較は48時間先までを候補とする緩い上限に留め、
+       正確な判定は isExpired（Date.parse）で行う。
+       ------------------ */
+    const expiresBound = new Date(now.getTime() + 48 * 3600_000).toISOString();
+    const rows = this.db
+      .query(
+        `SELECT * FROM events WHERE status = 'active' AND (
+         (expires_at IS NOT NULL AND expires_at <= ?)
+         OR (? IS NOT NULL AND last_seen_at < ?))`,
+      )
+      .all(expiresBound, staleCutoff, staleCutoff) as Row[];
+    const candidates = rows
+      .map(toEvent)
+      .filter(e => isExpired(e, now, staleAfterSec));
+    const stmt = this.db.query(
+      "UPDATE events SET status = 'expired', updated_at = ? " +
+        "WHERE id = ? AND status = 'active'",
+    );
+    const at = now.toISOString();
+    return this.transaction(() =>
+      candidates.flatMap(e => {
+        const res = stmt.run(at, e.id) as {changes: number};
+        return res.changes
+          ? [{...e, status: 'expired' as const, updatedAt: at}]
+          : [];
+      }),
+    );
+  }
+
+  /**
+   * ---------------------------------------------------------------
+   * アクティブ集合の閉鎖: 正常に読み取れた一覧に無い、1ソースの
+   * アクティブイベントを閉じる。閉じるのはカバーされたスコープ内の
+   * イベントのみ: `scopes` はアダプタが今回のポーリングで実際に読んだ
+   * スコープキーの一覧（イベントは自身のキーをmetadata.scopeKeyに持つ）。
+   * scopeKeyが既知だがカバーされていないイベントは決して閉じない。
+   * `complete` は閉鎖対象の全スコープを読んだことを意味し、scopeKeyの
+   * 無いイベント（スコープキー導入前に保存）を閉じてよい唯一の場合でも
+   * ある。切り詰められた読み取り（アダプタが一覧上限に到達）では
+   * 何も閉じない。
+   *
+   * lastSeenAtは変更しない（イベントを最後に実際に見た時刻である）。
+   * 閉鎖はmetadata.closureに記録される。
+   * 閉じたイベントを新しいステータスとともに返す。
+   * ---------------------------------------------------------------
+   */
+  closeMissingActiveSetEvents(opts: {
+    sourceId: string;
+    kinds: readonly string[];
+    presentFingerprints: ReadonlySet<string>;
+    scopes: readonly string[] | null;
+    complete: boolean;
+    truncated?: boolean;
+    closure: 'resolved' | 'expired';
+    now?: Date;
+  }): AtlasEvent[] {
+    return this.transaction(() => this.closeMissingInner(opts));
+  }
+
+  private closeMissingInner(opts: {
+    sourceId: string;
+    kinds: readonly string[];
+    presentFingerprints: ReadonlySet<string>;
+    scopes: readonly string[] | null;
+    complete: boolean;
+    truncated?: boolean;
+    closure: 'resolved' | 'expired';
+    now?: Date;
+  }): AtlasEvent[] {
+    if (opts.truncated || !opts.kinds.length) return [];
+    if (!opts.complete && !opts.scopes?.length) return [];
+    const now = opts.now ?? new Date();
+    /* -------------------------------------------------------------
+       スコープ指定時は対象スコープの行だけを読む。river 全観測所
+       のような大きな active set を毎ポーリング全件走査しない。
+       scopeKey の無い行は complete の場合のみ対象になる。
+       ------------------------------------------------------------- */
+    const scopes = opts.scopes?.slice(0, 500);
+    const kinds = opts.kinds.slice(0, 64);
+    const scopeFilter = scopes?.length
+      ? ` AND (json_extract(metadata, '$.scopeKey') IN (${placeholders(
+          scopes.length,
+        )})` +
+        (opts.complete
+          ? " OR json_extract(metadata, '$.scopeKey') IS NULL"
+          : '') +
+        ')'
+      : '';
+    const rows = this.db
+      .query(
+        `SELECT * FROM events WHERE source_id = ? AND status = 'active'
+         AND kind IN (${placeholders(kinds.length)})${scopeFilter}`,
+      )
+      .all(opts.sourceId, ...kinds, ...(scopes ?? [])) as Row[];
+    const covered = scopes ? new Set(scopes) : null;
+    const closed: AtlasEvent[] = [];
+    const stmt = this.db.query(
+      'UPDATE events SET status = ?, metadata = ?, updated_at = ? ' +
+        "WHERE id = ? AND status = 'active'",
+    );
+    for (const row of rows) {
+      const event = toEvent(row);
+      if (opts.presentFingerprints.has(event.fingerprint)) continue;
+      const scopeKey =
+        typeof event.metadata.scopeKey === 'string'
+          ? event.metadata.scopeKey
+          : null;
+      if (scopeKey !== null && covered !== null && !covered.has(scopeKey))
+        continue;
+      if (scopeKey === null && !opts.complete) continue;
+      const metadata = {
+        ...event.metadata,
+        closure: {
+          reason: 'active-set-absent',
+          at: now.toISOString(),
+          scopeKey,
+        },
+      };
+      const res = stmt.run(
+        opts.closure,
+        JSON.stringify(metadata),
+        now.toISOString(),
+        event.id,
+      ) as {changes: number};
+      if (!res.changes) continue;
+      closed.push({
+        ...event,
+        updatedAt: now.toISOString(),
+        status: opts.closure,
+        state: opts.closure === 'resolved' ? 'resolved' : event.state,
+        metadata,
+      });
+    }
+    return closed;
+  }
+
+  /**
+   * ----------------------------------------------------------------
+   * 電文ストリーム種別（jma-xml警報等）の陳腐化失効セーフティネット:
+   * `staleAfterSec` の間再発行も更新もされていないアクティブイベントは
+   * 失効させる。決して解決にはしない — ローリングフィードからの不在は
+   * 解除ではないため、これは置き換えられた電文が「アクティブ」として
+   * 残る期間を制限するだけである。規則はingestカタログの
+   * ソース+種別ごとである。
+   * ----------------------------------------------------------------
+   */
+  expireStaleEvents(
+    rules: readonly {
+      sourceId: string;
+      kinds: readonly string[];
+      staleAfterSec: number;
+    }[],
+    now = new Date(),
+  ): AtlasEvent[] {
+    return this.transaction(() => this.expireStaleInner(rules, now));
+  }
+
+  private expireStaleInner(
+    rules: readonly {
+      sourceId: string;
+      kinds: readonly string[];
+      staleAfterSec: number;
+    }[],
+    now: Date,
+  ): AtlasEvent[] {
+    const expired: AtlasEvent[] = [];
+    const stmt = this.db.query(
+      "UPDATE events SET status = 'expired', updated_at = ? " +
+        "WHERE id = ? AND status = 'active'",
+    );
+    for (const rule of rules) {
+      if (
+        !rule.kinds.length ||
+        !Number.isFinite(rule.staleAfterSec) ||
+        rule.staleAfterSec <= 0
+      )
+        continue;
+      const cutoff = new Date(
+        now.getTime() - rule.staleAfterSec * 1000,
+      ).toISOString();
+      const rows = this.db
+        .query(
+          `SELECT * FROM events WHERE source_id = ? AND status = 'active'
+           AND kind IN (${placeholders(Math.min(rule.kinds.length, 64))})
+           AND last_seen_at < ?`,
+        )
+        .all(rule.sourceId, ...rule.kinds.slice(0, 64), cutoff) as Row[];
+      for (const row of rows) {
+        const event = toEvent(row);
+        const res = stmt.run(now.toISOString(), event.id) as {changes: number};
+        if (res.changes) {
+          expired.push({
+            ...event,
+            status: 'expired' as const,
+            updatedAt: now.toISOString(),
+          });
+        }
+      }
+    }
+    return expired;
+  }
+}

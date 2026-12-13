@@ -1,0 +1,40 @@
+{
+  "compilerOptions": {
+    "exactOptionalPropertyTypes": false,
+    "forceConsistentCasingInFileNames": true,
+    "lib": [
+      "ES2023",
+      "DOM"
+    ],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "noEmit": true,
+    "noUncheckedIndexedAccess": true,
+    "paths": {
+      "@atlas/core": [
+        "./packages/core/src/index.ts"
+      ],
+      "@atlas/delivery": [
+        "./packages/delivery/src/index.ts"
+      ],
+      "@atlas/ingest": [
+        "./packages/ingest/src/index.ts"
+      ]
+    },
+    "skipLibCheck": true,
+    "strict": true,
+    "target": "ES2023",
+    "types": [
+      "node"
+    ],
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true
+  },
+  "include": [
+    "packages/core/src",
+    "packages/ingest/src",
+    "packages/delivery/src",
+    "packages/server/src",
+    "scripts"
+  ]
+}

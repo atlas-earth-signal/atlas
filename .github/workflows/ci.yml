@@ -1,0 +1,35 @@
+name: CI
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+on:
+  push:
+  pull_request:
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm audit --audit-level=high
+      # ------- verifyにはcheck-public（作業ツリーの秘密情報／個人情報スキャン）が含まれる -----------
+      - run: npm run verify
+  secret-history-scan:
+    # ------------------------------------------------------------------
+    # 全履歴版: コミット後に削除された秘密情報も捕捉する。
+    # 軽量なパターンスキャン（scripts/check-public.sh）。
+    # GitHub secret scanningは公開時に別途有効化する
+    # （docs/publishing.md）。
+    # ------------------------------------------------------------------
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - run: bash scripts/check-public.sh --history

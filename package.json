@@ -1,0 +1,48 @@
+{
+  "description": "ATLAS — disaster and infrastructure information aggregation and alerting (TypeScript + Node.js)",
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "expect": "^30.5.2",
+    "gts": "^7.0.0",
+    "typescript": "^5.9.3"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "license": "MIT",
+  "name": "atlas",
+  "packageManager": "npm@10.9.4",
+  "private": true,
+  "scripts": {
+    "backup": "node scripts/backup-db.ts",
+    "build": "npm run build:console && npm run build:server",
+    "build:console": "npm run build -w @atlas/console",
+    "build:server": "npm run build -w @atlas/core && npm run build -w @atlas/ingest && npm run build -w @atlas/delivery && npm run build -w @atlas/server",
+    "check-boundaries": "node scripts/check-boundaries.ts",
+    "check-public": "bash scripts/check-public.sh",
+    "dev": "npm run build:server && node packages/server/dist/main.js",
+    "dev:console": "npm run dev -w @atlas/console",
+    "embed-qa": "node scripts/embed-qa.ts",
+    "embed-qa:check": "node scripts/embed-qa.ts --check-only",
+    "fix": "gts fix",
+    "flash-qa": "node scripts/flash-qa.ts",
+    "flash-qa:check": "node scripts/flash-qa.ts --check-only",
+    "lint": "gts lint",
+    "install-master-data": "node scripts/install-master-data.ts",
+    "quake-map-qa": "node scripts/quake-map-qa.ts",
+    "restore": "node scripts/restore-db.ts",
+    "restore-drill": "node scripts/restore-drill.ts",
+    "start": "node packages/server/dist/main.js",
+    "test": "node --test \"packages/*/src/*.test.ts\" \"scripts/*.test.ts\"",
+    "typecheck": "tsc --noEmit -p tsconfig.json && npm run typecheck -w @atlas/console",
+    "verify": "npm run check-public && npm run check-boundaries && npm run lint && npm run typecheck && npm run build && npm run test"
+  },
+  "type": "module",
+  "version": "0.1.0",
+  "workspaces": [
+    "packages/*"
+  ],
+  "overrides": {
+    "tmp": "^0.2.7"
+  }
+}

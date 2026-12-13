@@ -1,0 +1,73 @@
+import {createHash} from 'node:crypto';
+import type {EventInput} from './types.ts';
+
+function sha256(text: string): string {
+  return createHash('sha256').update(text).digest('hex');
+}
+
+/**
+ * ------------------------------------------------------------------
+ * ポーリングを跨いだイベントの安定した同一性。ソース自身のexternal idを
+ * 優先し、無ければ種別+地域+発生分へフォールバックして、同一報告の
+ * 再ポーリングを重複排除する。
+ * ------------------------------------------------------------------
+ */
+export function fingerprint(input: EventInput): string {
+  if (input.externalId) return sha256(`${input.sourceId}|${input.externalId}`);
+  const minute = (input.occurredAt ?? '').slice(0, 16);
+  return sha256(
+    `${input.sourceId}|${input.kind}|${input.region ?? ''}|${minute}|${input.title}`,
+  );
+}
+
+/**
+ * ------------------------------------------------------------------
+ * 現在状態を表す集合型種別。occurredAt は事象の発生時刻ではなく
+ * 最新電文の発表時刻なので、内容が同じまま再発表されても更新には
+ * しない（発表時刻自体は保存側で最新へ進める）。
+ * ------------------------------------------------------------------
+ */
+const STATE_SNAPSHOT_KINDS = new Set([
+  'warning',
+  'forecast',
+  'outlook',
+  'marine-warning',
+  'marine-forecast',
+  'weather-info',
+  'sediment',
+  'flood',
+]);
+
+/** ------- ユーザー可視コンテンツのハッシュ。変化は「新規」ではなく「更新」を意味する。 ----------- */
+export function contentHash(input: EventInput): string {
+  // -----------------------------------------------------------------
+  // 警報現象の一覧は本文に現れない場合でも実変更として数える。
+  // 順序だけの違いは変更ではないため並べ替えてから含める。
+  // -----------------------------------------------------------------
+  const phenomena = Array.isArray(input.metadata?.phenomena)
+    ? [...input.metadata.phenomena].map(String).sort()
+    : null;
+  /* ------------------
+     非有限の数値はJSON化で null に化けて欠落と衝突するため、
+     明示的な文字列マーカーとして区別する。
+     ------------------ */
+  const num = (v: number | null | undefined): number | string | null =>
+    v === null || v === undefined ? null : Number.isFinite(v) ? v : String(v);
+  return sha256(
+    JSON.stringify([
+      input.kind,
+      input.title,
+      input.body ?? null,
+      input.region ?? null,
+      input.severity ?? null,
+      input.state ?? 'active',
+      num(input.magnitude),
+      num(input.depthKm),
+      num(input.latitude),
+      num(input.longitude),
+      STATE_SNAPSHOT_KINDS.has(input.kind) ? null : (input.occurredAt ?? null),
+      input.expiresAt ?? null,
+      phenomena,
+    ]),
+  );
+}
