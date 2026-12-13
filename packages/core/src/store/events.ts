@@ -432,6 +432,18 @@ export abstract class EventStore extends ArchiveStore {
       : event;
   }
 
+  /* ------------------
+     系列（incident）の全メンバーを返す。互換DTOのidは系列idのため、
+     画像取得口が代表報（震度点を持つ報など）を選ぶのに使う。
+     ------------------ */
+  /** ------- 系列IDに属する全イベント。無い場合は空配列。 ----------- */
+  getIncidentEvents(incidentId: string): AtlasEvent[] {
+    const rows = this.db
+      .query('SELECT * FROM events WHERE incident_id = ?')
+      .all(incidentId) as Row[];
+    return this.withSources(rows.map(toEvent));
+  }
+
   getEventByFingerprint(fp: string): AtlasEvent | null {
     const row = this.db
       .query('SELECT * FROM events WHERE fingerprint = ?')
