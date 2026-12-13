@@ -639,23 +639,90 @@ export class CompatApi {
           String(a.updatedAt ?? a.lastSeenAt),
         ),
     )[0]!;
+    /* ------------------
+       集約種別（停電は電力会社×都道府県、雷・タイル系は都道府県等）
+       のカードは、DTOと同じ集約単位の状態で描く。個別市区町村が
+       復旧済みでも他に停電中が残れば継続中とし、全て終わっていれば
+       復旧・解除として描く。個別イベントの停電中本文をそのまま
+       出すと、復旧投稿に停電中カードが付く不一致になる。
+       ------------------ */
+    const group = aggregateGroupOf(chosen);
+    const groupMembers = group
+      ? this.deps.store
+          .getEventsByKind(chosen.kind)
+          .filter(
+            event =>
+              aggregateGroupOf(event) === group &&
+              clientSeesSource(client, this.deps.policy, event.sourceId),
+          )
+      : [];
+    const aggregate = groupMembers.length ? groupMembers : [chosen];
+    const anyActive = aggregate.some(event => event.status === 'active');
+    const aggregateStatus: AtlasEvent['status'] = anyActive
+      ? 'active'
+      : aggregate.some(event => event.status === 'resolved')
+        ? 'resolved'
+        : 'expired';
+    let cardEvent: AtlasEvent = {...chosen, status: aggregateStatus};
+    if (chosen.kind === 'power-outage' && group) {
+      const meta = chosen.metadata ?? {};
+      const pref =
+        str(meta.prefName) ?? str(meta.prefecture) ?? chosen.region ?? '';
+      const utility =
+        str(meta.utilityName) ?? str(meta.companyName) ?? '電力会社';
+      if (!anyActive) {
+        cardEvent = {
+          ...cardEvent,
+          title: `停電復旧 ${pref}`,
+          body: pref ? `${pref}の停電は復旧しました。` : '停電は復旧しました。',
+          region: pref || chosen.region,
+          metadata: {...meta, households: 0, totalHouseholds: 0},
+        };
+      } else {
+        const total = aggregate
+          .filter(event => event.status === 'active')
+          .reduce(
+            (sum, event) => sum + (num(event.metadata?.households) ?? 0),
+            0,
+          );
+        cardEvent = {
+          ...cardEvent,
+          title: `停電情報 ${utility} ${pref}`,
+          body:
+            pref && total > 0
+              ? `${pref}で約${total}軒が停電しています。` +
+                '復旧見込みは電力会社の発表を確認してください。'
+              : chosen.body,
+          region: pref || chosen.region,
+          metadata: {...meta, households: total, totalHouseholds: total},
+        };
+      }
+    }
     const visible: AtlasEvent =
-      chosen.kind === 'eew' && client.eewMode === 'summary'
-        ? maskEewSummary(chosen)
+      cardEvent.kind === 'eew' && client.eewMode === 'summary'
+        ? maskEewSummary(cardEvent)
         : {
-            ...chosen,
+            ...cardEvent,
             /* ------- 見えない経路の内部idを画像へ漏らさない ----------- */
-            sources: (chosen.sources ?? []).filter(src =>
+            sources: (cardEvent.sources ?? []).filter(src =>
               clientSeesSource(client, this.deps.policy, src.sourceId),
             ),
           };
-    const svg = renderAtlasEventCardSvg(visible, sourceId => {
-      const meta = sourceMeta(sourceId);
-      return {
-        displayName: meta?.displayName ?? '情報源不明',
-        attribution: meta?.attribution ?? null,
-      };
-    });
+    const svg = renderAtlasEventCardSvg(
+      visible,
+      sourceId => {
+        const meta = sourceMeta(sourceId);
+        return {
+          displayName: meta?.displayName ?? '情報源不明',
+          attribution: meta?.attribution ?? null,
+        };
+      },
+      visible.status === 'resolved'
+        ? 'recovered'
+        : visible.status === 'expired'
+          ? 'expired'
+          : undefined,
+    );
     const headers = {
       'Cache-Control': 'no-store',
       'Content-Security-Policy': "default-src 'none'; sandbox",

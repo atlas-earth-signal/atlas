@@ -566,6 +566,19 @@ export abstract class EventStore extends ArchiveStore {
     return this.withSources(rows.map(toEvent));
   }
 
+  /* ------------------
+     種別の全イベント。集約カードの状態判定（停電の電力会社×
+     都道府県など）で、件数上限によるメンバー欠落から誤って
+     復旧判定しないために使う。
+     ------------------ */
+  /** ------- 指定種別の全イベント（重複メンバー含む）。 ----------- */
+  getEventsByKind(kind: string): AtlasEvent[] {
+    const rows = this.db
+      .query('SELECT * FROM events WHERE kind = ?')
+      .all(kind) as Row[];
+    return this.withSources(rows.map(toEvent));
+  }
+
   getEvent(id: string): AtlasEvent | null {
     const row = this.db
       .query('SELECT * FROM events WHERE id = ?')

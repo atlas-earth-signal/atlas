@@ -6,6 +6,8 @@ import {
   guidanceSentences,
   headlineOf,
   intensityDescriptionOf,
+  isClosedCardEvent,
+  isClosedEvent,
   primaryMetricOf,
   subtitleOf,
   summarizeRegion,
@@ -14,7 +16,7 @@ import {
   type PrimaryMetric,
 } from './card-content.ts';
 import {mapSvg, textColorOn} from './card-map.ts';
-import {kindLabel, severityColorOf, statusLabel} from './labels.ts';
+import {kindLabel, severityColorOf, statusLabelFor} from './labels.ts';
 import {renderQuakeDistributionSvg} from './quake-map.ts';
 import {
   cleanText,
@@ -33,6 +35,7 @@ export {
   kindLabel,
   shouldAttachFlashImage,
   statusLabel,
+  statusLabelFor,
 } from './labels.ts';
 export {
   INTENSITY_COLORS,
@@ -45,6 +48,8 @@ export {
   guidanceSentences,
   headlineOf,
   intensityDescriptionOf,
+  isClosedCardEvent,
+  isClosedEvent,
   primaryMetricOf,
   summarizeRegion,
   supplementSentences,
@@ -129,9 +134,19 @@ function dimensionOf(value: number | undefined, fallback: number): number {
  * ----------------------------------------------------------------
  */
 export function renderEventCardSvg(
-  event: EventCardInput,
+  input: EventCardInput,
   opts: EventCardOptions = {},
 ): string {
+  // ------------------
+  // 遷移が復旧・終了なら、保存状態が未設定でも終了状態として描く。
+  // 逆に保存状態が終了済みなら、遷移指定が無くても終了として描く。
+  // ------------------
+  const event: EventCardInput =
+    opts.transition === 'recovered' && !isClosedEvent(input)
+      ? {...input, status: 'resolved'}
+      : opts.transition === 'expired' && !isClosedEvent(input)
+        ? {...input, status: 'expired'}
+        : input;
   // ------------------
   // 観測点別震度のある国内地震は震度分布図形式で描く。
   // 描けない場合（分布なし・海外・位置なし）は通常カードへ戻る。
@@ -150,7 +165,10 @@ export function renderEventCardSvg(
   // ------------------
   const W = dimensionOf(opts.width, EVENT_CARD_WIDTH);
   const H = dimensionOf(opts.height, EVENT_CARD_HEIGHT);
-  const sevColor = severityColorOf(event.severity);
+  // ------- 終了状態は重要度色ではなく復旧・解除の緑で示す。 -----------
+  const sevColor = isClosedCardEvent(event)
+    ? '#27ae60'
+    : severityColorOf(event.severity);
   const lat = finiteNumber(event.latitude);
   const lon = finiteNumber(event.longitude);
   const hasMap =
@@ -163,19 +181,36 @@ export function renderEventCardSvg(
     // ------- 下の地域パネルが地域を担う。繰り返さない。 -----------
     subtitle = subtitle.replace(regionText, '').trim() || null;
   }
-  const status = statusLabel(opts.transition);
-  const occurred = formatJstShort(event.occurredAt);
-  const timeLabel = [
-    'quake',
-    'eew',
-    'userquake',
-    'tsunami',
-    'volcano',
-    'power-outage',
-    'telecom-outage',
-  ].includes(event.kind)
-    ? '発生'
-    : '発表';
+  const status = statusLabelFor(
+    event.kind,
+    opts.transition ??
+      (isClosedCardEvent(event)
+        ? event.status === 'resolved'
+          ? 'recovered'
+          : 'expired'
+        : undefined),
+  );
+  const closedCard = isClosedCardEvent(event);
+  const occurred = formatJstShort(
+    closedCard ? (event.updatedAt ?? event.occurredAt) : event.occurredAt,
+  );
+  const timeLabel = closedCard
+    ? event.kind === 'power-outage' || event.kind === 'telecom-outage'
+      ? '復旧'
+      : event.status === 'expired'
+        ? '終了'
+        : '解除'
+    : [
+          'quake',
+          'eew',
+          'userquake',
+          'tsunami',
+          'volcano',
+          'power-outage',
+          'telecom-outage',
+        ].includes(event.kind)
+      ? '発生'
+      : '発表';
   const when = occurred
     ? `${timeLabel} ${occurred}`
     : formatJstShort(event.firstSeenAt)

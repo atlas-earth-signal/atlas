@@ -1037,6 +1037,41 @@ describe('compat event image', () => {
     expect(svg).not.toContain('M5.4');
   });
 
+  test('集約停電が全て復旧済みなら復旧カードを返す', async () => {
+    const {store, app} = setup();
+    const seeded = store.upsertEvent(
+      {
+        sourceId: 'power-outage',
+        externalId: 'kansai-wakayama-hashimoto',
+        kind: 'power-outage',
+        title: '停電情報 関西電力 和歌山県橋本市 約10軒',
+        body: '和歌山県橋本市で約10軒が停電しています。',
+        region: '和歌山県橋本市',
+        occurredAt: NOW.toISOString(),
+        state: 'resolved',
+        metadata: {
+          company: 'kansai',
+          companyName: '関西電力',
+          prefecture: '和歌山県',
+          municipality: '橋本市',
+          households: 10,
+        },
+      },
+      NOW,
+    );
+    const res = await app.handle(
+      req(`/v1/events/${seeded.event.id}/image.svg`, AEGIS_TOKEN),
+    );
+    expect(res.status).toBe(200);
+    const svg = await res.text();
+    expect(svg).toContain('停電復旧');
+    expect(svg).toContain('和歌山県の停電は復旧しました');
+    expect(svg).toContain('0戸');
+    expect(svg).not.toContain('10戸');
+    expect(svg).not.toContain('停電しています');
+    store.close();
+  });
+
   test('PNG不可環境では501 png_unavailable', async () => {
     const {store, app} = setup({ATLAS_FLASH_IMAGE_PNG: 'off'});
     seedAll(store);

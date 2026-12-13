@@ -553,5 +553,34 @@ export function runFlashQaCase(qaCase: FlashQaCase): {
   const started = performance.now();
   const svg = renderEventCardSvg(qaCase.event, qaCase.options);
   const durationMs = performance.now() - started;
-  return {svg, durationMs, issues: checkFlashSvg(svg, {durationMs})};
+  const issues = checkFlashSvg(svg, {durationMs});
+  // ------------------
+  // 状態の意味検査：同じイベントを復旧・解除済みとして描いたとき、
+  // 継続中の表現（発表中・停電しています・避難してください等）が
+  // 残っていたらエラー。幾何検査だけでは状態と内容の矛盾を見逃す。
+  // ------------------
+  if (qaCase.variant === 'normal') {
+    const closedSvg = renderEventCardSvg(
+      {...qaCase.event, status: 'resolved'},
+      {...qaCase.options, transition: 'recovered'},
+    );
+    const ongoing = [
+      '発表中',
+      '停電しています',
+      '避難してください',
+      '通行止です',
+      '発生しています',
+      '復旧見込み',
+    ].filter(phrase => closedSvg.includes(phrase));
+    if (ongoing.length) {
+      issues.push({
+        code: 'closed-state-ongoing-text',
+        level: 'error',
+        message:
+          `${qaCase.kind} の終了状態カードに継続表現が残っています: ` +
+          ongoing.join(', '),
+      });
+    }
+  }
+  return {svg, durationMs, issues};
 }

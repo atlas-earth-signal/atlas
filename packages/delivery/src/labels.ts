@@ -101,6 +101,25 @@ export function statusLabel(transition: Lifecycle | undefined): string | null {
   }
 }
 
+/**
+ * ----------------------------------------------------------------
+ * 種別を踏まえた状態語。停電・通信のrecoveredは「解除」ではなく
+ * 「復旧」と読者に伝える。
+ * ----------------------------------------------------------------
+ */
+export function statusLabelFor(
+  kind: string,
+  transition: Lifecycle | undefined,
+): string | null {
+  if (
+    transition === 'recovered' &&
+    (kind === 'power-outage' || kind === 'telecom-outage')
+  ) {
+    return '復旧';
+  }
+  return statusLabel(transition);
+}
+
 /** ------- 重要度色（Discord embed の数値色）。 ----------- */
 export const SEVERITY_COLOR_NUM: Record<Severity, number> = {
   info: 0x95a5a6,

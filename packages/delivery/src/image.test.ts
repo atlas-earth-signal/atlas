@@ -188,6 +188,73 @@ describe('flash image svg', () => {
     expect(statusLabel(undefined)).toBeNull();
   });
 
+  test('resolved power outage card shows recovery, not ongoing outage', () => {
+    const svg = renderEventCardSvg({
+      kind: 'power-outage',
+      title: '停電情報 関西電力 和歌山県橋本市 約10軒',
+      body: '和歌山県橋本市で約10軒が停電しています。復旧見込みは電力会社の発表を確認してください。',
+      region: '和歌山県橋本市',
+      severity: 'low',
+      status: 'resolved',
+      occurredAt: '2026-12-13T18:37:00.000Z',
+      metadata: {households: 10, restorationEstimate: '未定'},
+    });
+    expect(svg).toContain('停電復旧');
+    expect(svg).toContain('復旧');
+    expect(svg).toContain('0戸');
+    expect(svg).toContain('停電は復旧しました');
+    expect(svg).not.toContain('10戸');
+    expect(svg).not.toContain('停電しています');
+    expect(svg).not.toContain('復旧見込み');
+  });
+
+  test('closed kinds never claim ongoing state', () => {
+    const cases: EventCardInput[] = [
+      {
+        kind: 'evacuation',
+        title: '避難指示（警戒レベル4）某市全域',
+        body: '危険な場所から全員避難してください。',
+        region: '某市',
+        severity: 'critical',
+        status: 'resolved',
+        metadata: {level: 4},
+      },
+      {
+        kind: 'warning',
+        title: '大雨警報 東京都多摩西部',
+        body: '大雨警報が発表されています。',
+        region: '東京都多摩西部',
+        severity: 'medium',
+        status: 'resolved',
+        metadata: {phenomena: ['大雨警報']},
+      },
+      {
+        kind: 'road-closure',
+        title: '国道1号 通行止',
+        body: '全面通行止です。',
+        region: '某県',
+        severity: 'medium',
+        status: 'resolved',
+      },
+      {
+        kind: 'telecom-outage',
+        title: '通信障害 ドコモ',
+        body: '通信障害が発生しています。',
+        region: '全国',
+        severity: 'medium',
+        status: 'resolved',
+      },
+    ];
+    for (const event of cases) {
+      const svg = renderEventCardSvg(event);
+      expect(svg).toMatch(/解除|復旧/);
+      expect(svg).not.toContain('発表中');
+      expect(svg).not.toContain('全員避難してください');
+      expect(svg).not.toContain('全面通行止です');
+      expect(svg).not.toContain('発生しています');
+    }
+  });
+
   test('headline derivation per kind', () => {
     expect(headlineOf(quake)).toBe('石川県能登地方');
     expect(

@@ -28,7 +28,97 @@ export interface EventCardInput {
   occurredAt?: string | null;
   /** ------- 検知時刻。occurredAt不明時に検知として表示。 ----------- */
   firstSeenAt?: string | null;
+  /**
+   * ------------------
+   * 保存状態。resolved/expiredでは、タイトル・本文・数値が
+   * 継続中の内容のまま残っていても、カードは復旧・解除・終了
+   * として描く（投稿本文との不一致防止）。
+   * ------------------
+   */
+  status?: 'active' | 'resolved' | 'expired';
+  /** ------- 最終更新時刻。復旧・解除カードの時刻表示に使う。 ----------- */
+  updatedAt?: string | null;
   metadata?: Record<string, unknown>;
+}
+
+/** ------- 復旧・解除・終了済みか。 ----------- */
+export function isClosedEvent(event: EventCardInput): boolean {
+  return event.status === 'resolved' || event.status === 'expired';
+}
+
+/**
+ * ------------------------------------------------------------------
+ * 終了状態で見出し・主指標・補足を復旧・解除へ上書きする種別。
+ * 地震・予報・報告系は保存期間切れ（expired）でも過去の事実として
+ * そのまま描くため含めない。
+ * ------------------------------------------------------------------
+ */
+export const CLOSED_CARD_KINDS: ReadonlySet<string> = new Set([
+  'eew',
+  'tsunami',
+  'warning',
+  'flood',
+  'sediment',
+  'tornado',
+  'record-rain',
+  'linear-rain',
+  'volcano',
+  'river',
+  'dam',
+  'heat',
+  'evacuation',
+  'power-outage',
+  'telecom-outage',
+  'lightning',
+  'marine-warning',
+  'road-closure',
+  'hazard-risk',
+  'traffic-anomaly',
+]);
+
+/** ------- 終了状態の上書き描画対象か。 ----------- */
+export function isClosedCardEvent(event: EventCardInput): boolean {
+  if (isClosedEvent(event) && CLOSED_CARD_KINDS.has(event.kind)) return true;
+  // ------- 保存状態がactiveでも、取消・解除が明示された報は終了として描く。 -----------
+  if (event.kind === 'eew' && event.metadata?.isCancel === true) return true;
+  if (event.kind === 'tsunami' && event.metadata?.cancelled === true)
+    return true;
+  return false;
+}
+
+/**
+ * ------------------------------------------------------------------
+ * 終了状態の読者向け文。種別ごとに「何が終わったか」を述べる。
+ * 本文が継続中の内容のまま残っている場合の置き換えに使う。
+ * ------------------------------------------------------------------
+ */
+export function closedSentenceOf(event: EventCardInput): string {
+  const region = summarizeRegion(event.region);
+  switch (event.kind) {
+    case 'power-outage':
+      return region
+        ? `${region}の停電は復旧しました。`
+        : '停電は復旧しました。';
+    case 'telecom-outage':
+      return '通信障害は復旧しました。';
+    case 'evacuation':
+      return '避難情報は解除されました。自治体の発表を確認してください。';
+    case 'road-closure':
+      return '道路規制は解除されました。';
+    case 'warning':
+    case 'marine-warning':
+      return '警報・注意報は解除されました。';
+    case 'tsunami':
+      return '津波警報・注意報は解除されました。';
+    case 'eew':
+      return event.metadata?.isCancel === true
+        ? '緊急地震速報は取り消されました。'
+        : '緊急地震速報の発表は終了しました。';
+    default:
+      return event.status === 'expired'
+        ? 'この情報の掲載は終了しました。最新情報は公式発表で確認してください。'
+        : 'この情報は解除されました。最新情報は公式発表で確認してください。';
+  }
 }
 
 /**
@@ -118,6 +208,31 @@ export function headlineOf(event: EventCardInput): string {
       .replace(/[（(][^）)]{12,}[）)]\s*$/, '')
       .trim() || rawTitle;
   const region = summarizeRegion(event.region);
+  // ------------------
+  // 終了状態では、現象名だけの見出し（停電中の事業者名など）を
+  // 復旧・解除の見出しへ置き換える。地域は副題が担う。
+  // ------------------
+  if (isClosedCardEvent(event)) {
+    switch (event.kind) {
+      case 'power-outage':
+        return '停電復旧';
+      case 'telecom-outage':
+        return '通信復旧';
+      case 'evacuation':
+        return '避難解除';
+      case 'road-closure':
+        return '規制解除';
+      case 'warning':
+        return '警報・注意報解除';
+      case 'marine-warning':
+        return '海上警報解除';
+      case 'tsunami':
+        if (/解除/.test(title)) return title;
+        return '津波解除';
+      default:
+        break;
+    }
+  }
   switch (event.kind) {
     case 'quake':
     case 'eew':
@@ -202,7 +317,7 @@ export function subtitleOf(
     !(firstArea && headline.includes(firstArea))
   )
     parts.push(region);
-  if (event.kind === 'evacuation') {
+  if (event.kind === 'evacuation' && !isClosedCardEvent(event)) {
     const counts = event.title.match(/対象は?[\d,]+世帯[^、。]*/);
     if (counts && !headline.includes(counts[0])) parts.push(counts[0]);
     else {
@@ -236,6 +351,50 @@ export interface PrimaryMetric {
  */
 export function primaryMetricOf(event: EventCardInput): PrimaryMetric | null {
   const m = event.metadata ?? {};
+  // ------------------
+  // 終了状態の主指標は、継続中の数値（停電戸数・警戒レベル・
+  // 発表中）ではなく、復旧・解除そのものを示す。地震の震度・
+  // 規模は過去の事実として残してよいため対象外。
+  // ------------------
+  if (isClosedCardEvent(event)) {
+    const green = '#27ae60';
+    switch (event.kind) {
+      case 'power-outage':
+        return {label: '停電戸数', value: '0戸', color: green};
+      case 'telecom-outage':
+        return {label: '通信状態', value: '復旧済み', color: green};
+      case 'evacuation':
+        return {label: '避難情報', value: '解除', color: green};
+      case 'road-closure':
+        return {label: '規制内容', value: '解除', color: green};
+      case 'warning':
+      case 'marine-warning':
+        return {label: '状態', value: '解除済み', color: green};
+      case 'tsunami':
+        return {label: '津波', value: '解除', color: green};
+      case 'eew':
+        return {
+          label: '緊急地震速報',
+          value: m.isCancel === true ? '取消' : '終了',
+          color: green,
+        };
+      case 'flood':
+      case 'sediment':
+      case 'hazard-risk':
+      case 'lightning':
+      case 'river':
+      case 'dam':
+      case 'heat':
+      case 'tornado':
+      case 'record-rain':
+      case 'linear-rain':
+      case 'volcano':
+      case 'traffic-anomaly':
+        return {label: '状態', value: '解除', color: green};
+      default:
+        break;
+    }
+  }
   const intensity = maxIntensityOf(event);
   if (
     intensity &&
@@ -286,7 +445,7 @@ export function primaryMetricOf(event: EventCardInput): PrimaryMetric | null {
       };
     }
   }
-  const level = levelOf(m.level);
+  const level = levelOf(m.level) ?? levelOf(m.maxLevel);
   if (
     level !== null &&
     (event.kind === 'evacuation' ||
@@ -297,7 +456,12 @@ export function primaryMetricOf(event: EventCardInput): PrimaryMetric | null {
       event.kind === 'volcano')
   ) {
     return {
-      label: event.kind === 'volcano' ? '噴火警戒レベル' : '警戒レベル',
+      label:
+        event.kind === 'volcano'
+          ? '噴火警戒レベル'
+          : event.kind === 'lightning'
+            ? '雷活動度'
+            : '警戒レベル',
       value: String(level),
       color: severityColorOf(event.severity),
     };
@@ -309,7 +473,10 @@ export function primaryMetricOf(event: EventCardInput): PrimaryMetric | null {
   if (households !== null && event.kind === 'power-outage') {
     return {
       label: '停電戸数',
-      value: `${households.toLocaleString('ja-JP')}戸`,
+      value:
+        m.lessThan === true
+          ? `${households.toLocaleString('ja-JP')}戸未満`
+          : `約${households.toLocaleString('ja-JP')}戸`,
       color: severityColorOf(event.severity),
     };
   }
@@ -515,6 +682,7 @@ export function factChips(
   }
   const level = levelOf(m.level);
   if (
+    !isClosedCardEvent(event) &&
     level !== null &&
     primary?.label !== '警戒レベル' &&
     primary?.label !== '噴火警戒レベル' &&
@@ -535,7 +703,11 @@ export function factChips(
     typeof m.restorationEstimate === 'string'
       ? cleanText(m.restorationEstimate, 40)
       : '';
-  if (restoration && event.kind === 'power-outage') {
+  if (
+    restoration &&
+    event.kind === 'power-outage' &&
+    !isClosedCardEvent(event)
+  ) {
     chips.push({label: '復旧見込み', value: restoration});
   }
   const lat = finiteNumber(event.latitude);
@@ -587,6 +759,21 @@ const OUTLOOK_KEYWORDS = [
  * ---------------------------------------------------------------
  */
 export function supplementSentences(event: EventCardInput): string[] {
+  // ------------------
+  // 終了状態では、本文が継続中の内容のまま残っていても補足に
+  // 出さない。本文自体が復旧・解除を述べている場合だけそれを使い、
+  // それ以外は状態文へ置き換える。
+  // ------------------
+  if (isClosedCardEvent(event)) {
+    const body = cleanText(event.body);
+    const closed = body
+      .split(/(?<=。)/)
+      .map(s => s.trim())
+      .filter(s =>
+        /(復旧しました|解除されました|終了しました|取り消されました)/.test(s),
+      );
+    return closed.length ? closed.slice(0, 2) : [closedSentenceOf(event)];
+  }
   if (!event.body) return [];
   // ------- 長大な本文で文分割・採点が膨らまないよう頭打ちにする。 -----------
   const raw = stripPictographs(capCodePoints(event.body, 20000)).trim();
@@ -669,6 +856,7 @@ export function supplementSentences(event: EventCardInput): string[] {
  * ----------------------------------------------------------------
  */
 export function guidanceSentences(event: EventCardInput): string[] {
+  if (isClosedCardEvent(event)) return [closedSentenceOf(event)];
   const level = levelOf(event.metadata?.level);
   switch (event.kind) {
     case 'eew':
