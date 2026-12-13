@@ -88,6 +88,106 @@ export function isClosedCardEvent(event: EventCardInput): boolean {
 
 /**
  * ------------------------------------------------------------------
+ * 一部解除・格下げ等の「閉じ様updated」の差分表現。継続中でも
+ * 対象縮小・レベル低下が明示された報は、その差分自体が読者に
+ * 伝えるべき事実であり、通常の続報として埋もれさせない。
+ * ------------------------------------------------------------------
+ */
+export interface ChangeNote {
+  /** ------- 状態ピル表示（一部解除／格下げ／縮小）。 ----------- */
+  label: string;
+  /** ------- 差分を述べる文（本文から逐語抽出、無ければ定型文）。 ----------- */
+  sentence: string;
+}
+
+/** ------- 一部解除・格下げの検出。該当なしはnull。 ----------- */
+export function changeNoteOf(event: EventCardInput): ChangeNote | null {
+  if (isClosedCardEvent(event)) return null;
+  const metaNote =
+    typeof event.metadata?.changeNote === 'string'
+      ? cleanText(event.metadata.changeNote, 120)
+      : '';
+  const text = `${event.title} ${event.body ?? ''}`;
+  const patterns: {label: string; re: RegExp; fallback: string}[] = [
+    {
+      label: '一部解除',
+      re: /一部(の地域|地域)?(で|は)?解除|解除された地域/,
+      fallback: '一部の地域で解除されました。残りの地域では継続中です。',
+    },
+    {
+      label: '格下げ',
+      re: /(警報|注意報|警戒レベル\d|レベル\d)(から|を)(注意報|警戒レベル\d|レベル\d)?(に|へ)?(切り替え|切替|引き下げ|格下げ)|引き下げられ|格下げ/,
+      fallback:
+        '警戒の段階が引き下げられました。引き続き公式発表を確認してください。',
+    },
+    {
+      label: '縮小',
+      re: /対象(地域|範囲|地区)(が|は)?(縮小|狭ま)|規制範囲(が|は)?縮小/,
+      fallback: '対象範囲は縮小しました。残りの範囲では継続中です。',
+    },
+  ];
+  for (const {label, re, fallback} of patterns) {
+    if (metaNote && re.test(metaNote)) return {label, sentence: metaNote};
+    if (!re.test(text)) continue;
+    const sentence = (event.body ?? '')
+      .split(/(?<=。)/)
+      .map(x => x.trim())
+      .find(x => re.test(x) && x.length <= 160);
+    return {label, sentence: sentence ?? fallback};
+  }
+  return metaNote ? {label: '続報', sentence: metaNote} : null;
+}
+
+/**
+ * ------------------------------------------------------------------
+ * 時刻ラベルの種別別精緻化。観測値の時刻を「発表」、予報の
+ * 対象日を「発生」と誤表示しない。対象日メタデータがある
+ * 予報系だけ「対象」とし、無い場合は発表時刻として扱う。
+ * ------------------------------------------------------------------
+ */
+export function timeLabelOf(event: EventCardInput): string {
+  if (isClosedCardEvent(event)) {
+    return event.kind === 'power-outage' || event.kind === 'telecom-outage'
+      ? '復旧'
+      : event.status === 'expired'
+        ? '終了'
+        : '解除';
+  }
+  const observed = new Set([
+    'tide',
+    'tide-info',
+    'wave',
+    'river',
+    'dam',
+    'air-quality',
+    'heat',
+    'lightning',
+    'hazard-risk',
+  ]);
+  if (observed.has(event.kind)) return '観測';
+  const forecast = new Set(['forecast', 'outlook', 'marine-forecast']);
+  if (
+    forecast.has(event.kind) &&
+    (typeof event.metadata?.targetDate === 'string' ||
+      typeof event.metadata?.validDate === 'string')
+  ) {
+    return '対象';
+  }
+  const occurred = new Set([
+    'quake',
+    'eew',
+    'userquake',
+    'tsunami',
+    'volcano',
+    'power-outage',
+    'telecom-outage',
+    'global-alert',
+  ]);
+  return occurred.has(event.kind) ? '発生' : '発表';
+}
+
+/**
+ * ------------------------------------------------------------------
  * 終了状態の読者向け文。種別ごとに「何が終わったか」を述べる。
  * 本文が継続中の内容のまま残っている場合の置き換えに使う。
  * ------------------------------------------------------------------
@@ -774,7 +874,8 @@ export function supplementSentences(event: EventCardInput): string[] {
       );
     return closed.length ? closed.slice(0, 2) : [closedSentenceOf(event)];
   }
-  if (!event.body) return [];
+  const change = changeNoteOf(event);
+  if (!event.body) return change ? [change.sentence] : [];
   // ------- 長大な本文で文分割・採点が膨らまないよう頭打ちにする。 -----------
   const raw = stripPictographs(capCodePoints(event.body, 20000)).trim();
   if (!raw) return [];
@@ -836,7 +937,32 @@ export function supplementSentences(event: EventCardInput): string[] {
   // 優先順：ボックスに全て収まらない場合、行動指針が背景の
   // 見通し文に勝つ。
   // ------------------
-  const picked = scored
+  // ------------------
+  // 長文は無言で落とさず、節境界で分割して候補に残す。
+  // ------------------
+  const expanded = scored.flatMap(s =>
+    s.sentence.length <= 200
+      ? [s]
+      : s.sentence
+          .split(/(?<=、)/)
+          .reduce<string[]>((acc, clause) => {
+            const last = acc[acc.length - 1];
+            if (last && last.length + clause.length <= 160) {
+              acc[acc.length - 1] = last + clause;
+            } else if (clause.length <= 200) {
+              acc.push(clause);
+            }
+            return acc;
+          }, [])
+          .map((part, i) => ({
+            sentence: part.endsWith('。')
+              ? part
+              : `${part.replace(/、$/, '')}。`,
+            index: s.index + i / 100,
+            score: s.score,
+          })),
+  );
+  const picked = expanded
     .filter(s => s.score > 0 && s.sentence.length <= 200)
     .sort((a, b) => b.score - a.score || a.index - b.index)
     .slice(0, 3);
@@ -844,7 +970,12 @@ export function supplementSentences(event: EventCardInput): string[] {
   // 出典順に表示：スコアは包含を決め、読み順は決めない
   // （行動が原因より先だと脈絡なく読めた）。
   // ------------------
-  return picked.sort((a, b) => a.index - b.index).map(s => s.sentence);
+  const result = picked.sort((a, b) => a.index - b.index).map(s => s.sentence);
+  // ------- 差分文は先頭に置き、重複は除く。 -----------
+  if (change && !result.some(s => s.includes(change.sentence.slice(0, 10)))) {
+    result.unshift(change.sentence);
+  }
+  return result.slice(0, 4);
 }
 
 /**
@@ -906,6 +1037,7 @@ export function fitSupplement(
 ): string[] {
   if (maxLines <= 0) return [];
   const lines: string[] = [];
+  let dropped = false;
   for (const sentence of sentences) {
     const wrapped = wrapText(sentence, maxEm, maxLines);
     const fitsWhole = !wrapped.some(l => l.endsWith('…'));
@@ -924,9 +1056,26 @@ export function fitSupplement(
       }
       if (kept) {
         lines.push(...wrapText(kept.replace(/、$/, '。'), maxEm, maxLines));
+        dropped = true;
+      } else {
+        dropped = true;
       }
     }
     // ------- そうでなければこの文を丸ごと落とし、後の短い文を試す。 -----------
+    else if (!fitsWhole || lines.length + wrapped.length > maxLines) {
+      dropped = true;
+    }
+  }
+  // ------------------
+  // 落とした文があることを無言にしない。収まる場合は注記行を足し、
+  // 満杯の場合は最終行を注記へ置き換える。
+  // ------------------
+  if (dropped && lines.length) {
+    const note = '（詳細は公式発表で確認してください）';
+    if (lines.length < maxLines) lines.push(note);
+    else if (!lines[lines.length - 1]!.includes('公式発表')) {
+      lines[lines.length - 1] = note;
+    }
   }
   return lines.slice(0, maxLines);
 }

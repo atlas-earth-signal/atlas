@@ -18,7 +18,9 @@ import {
   shouldAttachFlashImage,
   statusLabel,
   summarizeRegion,
+  changeNoteOf,
   supplementSentences,
+  timeLabelOf,
   wrapText,
   type EventCardInput,
 } from './image.ts';
@@ -786,5 +788,75 @@ describe('flash image completeness (no truncated meaning)', () => {
     });
     expect(overseas).toContain('発生地点周辺');
     expect(overseas).not.toContain('fill="url(#atlas-target-hatch)"');
+  });
+
+  test('card audit: partial lift and downgrade are surfaced', () => {
+    const partial = {
+      kind: 'warning' as const,
+      title: '大雨警報 京都府',
+      body: '京都府北部では警報が解除されました。一部の地域で解除されていますが、南部では大雨警報が継続中です。',
+      region: '京都府',
+      severity: 'high' as const,
+      occurredAt: '2026-12-14T00:00:00.000Z',
+    };
+    expect(changeNoteOf(partial)?.label).toBe('一部解除');
+    expect(supplementSentences(partial)[0]).toContain('解除');
+    expect(renderEventCardSvg(partial)).toContain('一部解除');
+    const downgrade = {
+      ...partial,
+      body: '大雨警報から注意報に切り替えられました。引き続き注意してください。',
+    };
+    expect(changeNoteOf(downgrade)?.label).toBe('格下げ');
+  });
+
+  test('card audit: time labels by kind', () => {
+    const base = {title: 'x', severity: 'low' as const};
+    expect(timeLabelOf({...base, kind: 'tide'})).toBe('観測');
+    expect(timeLabelOf({...base, kind: 'river'})).toBe('観測');
+    expect(timeLabelOf({...base, kind: 'quake'})).toBe('発生');
+    expect(timeLabelOf({...base, kind: 'warning'})).toBe('発表');
+    expect(
+      timeLabelOf({
+        ...base,
+        kind: 'forecast',
+        metadata: {targetDate: '2026-12-15T00:00:00+09:00'},
+      }),
+    ).toBe('対象');
+    expect(timeLabelOf({...base, kind: 'forecast'})).toBe('発表');
+  });
+
+  test('card audit: long supplement is not silently dropped', () => {
+    const lines = fitSupplement(
+      [
+        '対象地区の方は直ちに指定避難所へ避難してください。',
+        '夜間の移動は危険なため周囲を確認してください。',
+        '河川の水位は上昇を続けています。',
+      ],
+      20,
+      2,
+    );
+    expect(lines.join('')).toContain('公式発表で確認');
+    const long = supplementSentences({
+      kind: 'warning',
+      title: '大雨警報',
+      severity: 'high',
+      body:
+        '前線の影響で大雨となり、土砂災害の危険度が非常に高まっている地域があります。' +
+        '河川の増水や氾濫にも厳重に警戒し、危険な場所には近づかないでください。' +
+        '自治体からの避難情報にも注意してください。'.repeat(4),
+    });
+    expect(long.length).toBeGreaterThan(0);
+    expect(long.every(x => x.length <= 200)).toBe(true);
+  });
+
+  test('card audit: headline wrap avoids word-internal breaks', () => {
+    const lines = wrapText(
+      '気象警報注意報発表京都府北部丹後舞鶴綾部福知山',
+      10,
+      3,
+      true,
+    );
+    expect(lines.join('')).toContain('京都府');
+    expect(lines.some(l => l.endsWith('京都'))).toBe(false);
   });
 });
