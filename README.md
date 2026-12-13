@@ -105,6 +105,7 @@ dry-run, no credentials. Notable settings:
 | `ATLAS_DELIVERY_INITIAL_SYNC` | `digest` | first-sync backlog: `digest` \| `silent` \| `normal` |
 | `ATLAS_CWA_API_KEY` | — | credential for the CWA source; without it `cwa` waits (naming it in `ATLAS_SOURCES` without a key fails startup) |
 | `ATLAS_DMDSS_API_KEY` | — | credential for the dmdata.jp (dmdss) WebSocket source; without it `dmdss` does not connect |
+| `ATLAS_DMDSS_CLASSIFICATIONS` | `telegram.earthquake,eew.forecast,eew.warning` | dmdata.jp classifications to subscribe to (comma-separated). All six exist: `eew.forecast`, `eew.warning`, `telegram.earthquake`, `telegram.volcano`, `telegram.weather`, `telegram.scheduled`. Each needs its own contract scope — including one uncontracted classification makes socket creation fail entirely (403), so list only classifications your contract covers |
 | `ATLAS_MAP_TILES` | `on` | console map tiles (`off` = self-drawn schematic only) |
 | `ATLAS_MAP_TILE_LAYER` | `gsi-pale` | default layer: `gsi-pale` \| `gsi-std` \| `osm` \| `custom` \| `self-hosted` |
 | `ATLAS_MAP_TILE_URL` / `ATLAS_MAP_TILE_ATTRIBUTION` | — | custom tile URL template (`{z}/{x}/{y}`) + attribution |

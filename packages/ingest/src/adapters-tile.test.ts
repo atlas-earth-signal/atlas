@@ -475,8 +475,9 @@ describe('dmdss message conversion', () => {
     expect(e?.latitude).toBe(35.5);
     expect(e?.longitude).toBe(140.5);
     expect(e?.occurredAt).toBe('2026-12-12T04:00:00.000Z');
-    expect(e?.externalId).toBe('dmdss-msg-1');
-    expect(e?.metadata?.maxIntensity).toBe('5+');
+    // ------- EventIDで系列を束ねる（段階ごとに別行を作らない）。 -----------
+    expect(e?.externalId).toBe('dmdss-quake-20261212130000');
+    expect(e?.metadata?.maxIntensity).toBe('5強');
     // ------- 震度点・最大震度・津波区分・段階が正本形で構造化される。 -----------
     expect(e?.metadata?.maxScale).toBe(50);
     expect(e?.metadata?.tsunamiStatus).toBe('none');
@@ -557,6 +558,149 @@ describe('dmdss message conversion', () => {
       'dmdss-VTSE41-e2-2026-12-12T13:01:00+09:00',
     );
   });
+  test('EEW VXSE44/45 pair shares one series; forecast areas extracted', () => {
+    /* ------------------
+       2026-12-14 岩手県沿岸北部EEWの再現。dmdata headには
+       eventId/serialが無く、系列同一性・報番号・予想震度分布は
+       XML Head/Body側にある。VXSE44とVXSE45は同じEventIDの
+       同一報で、別系列にしてはならない。
+       ------------------ */
+    const eewXml = (title: string, serial: number, final: boolean) =>
+      `<?xml version="1.0" encoding="UTF-8"?>
+<Report xmlns="http://xml.kishou.go.jp/jmaxml1/">
+  <Control><Title>${title}</Title></Control>
+  <Head><Title>${title}</Title>
+    <ReportDateTime>2026-12-14T01:54:52+09:00</ReportDateTime>
+    <TargetDateTime>2026-12-14T01:53:51+09:00</TargetDateTime>
+    <EventID>20261214015359</EventID>
+    <InfoType>発表</InfoType><Serial>${serial}</Serial>
+    <Headline><Text>岩手県沿岸北部で地震　最大震度2程度${final ? '（第8報、最終）' : ''}</Text></Headline>
+  </Head>
+  <Body><Earthquake>
+    <OriginTime>2026-12-14T01:53:51+09:00</OriginTime>
+    <Hypocenter><Area><Name>岩手県沿岸北部</Name>
+      <Coordinate>+39.4+142.0-60000/</Coordinate></Area></Hypocenter>
+    <Magnitude type="Mj">4.2</Magnitude>
+  </Earthquake>
+  <Intensity><Forecast>
+    <ForecastInt><From>2</From><To>2</To></ForecastInt>
+    <Pref><Name>岩手県</Name><Code>03</Code>
+      <Area><Name>岩手県沿岸北部</Name><Code>210</Code>
+        <Category><Kind><Name>緊急地震速報（予報）</Name></Kind></Category>
+        <ForecastInt><From>2</From><To>2</To></ForecastInt>
+        <ArrivalTime>2026-12-14T01:54:10+09:00</ArrivalTime>
+      </Area>
+      <Area><Name>岩手県沿岸南部</Name><Code>211</Code>
+        <Category><Kind><Name>緊急地震速報（予報）</Name></Kind></Category>
+        <ForecastInt><From>1</From><To>2</To></ForecastInt>
+      </Area>
+    </Pref>
+  </Forecast></Intensity>
+  ${final ? '<NextAdvisory>この情報をもって、緊急地震速報：最終報とします。</NextAdvisory>' : ''}
+  </Body>
+</Report>`;
+    const message = (headType: string, xml: string, id: string) =>
+      JSON.stringify({
+        type: 'data',
+        id,
+        classification: 'eew.forecast',
+        head: {
+          type: headType,
+          author: '気象庁',
+          time: '2026-12-14T01:54:00+09:00',
+        },
+        format: 'xml',
+        body: xml,
+      });
+    const [vxse44] = parseDmdssMessage(
+      message('VXSE44', eewXml('緊急地震速報（予報）', 8, true), 'msg-a'),
+    );
+    const [vxse45] = parseDmdssMessage(
+      message('VXSE45', eewXml('緊急地震速報（地震動予報）', 8, true), 'msg-b'),
+    );
+    expect(vxse44?.kind).toBe('eew');
+    expect(vxse44?.externalId).toBe('dmdss-eew-20261214015359');
+    expect(vxse45?.externalId).toBe(vxse44?.externalId);
+    expect(vxse44?.title).toBe('緊急地震速報（予報）');
+    expect(vxse45?.title).toBe('緊急地震速報（予報）');
+    expect(vxse44?.occurredAt).toBe('2026-12-13T16:53:51.000Z');
+    expect(vxse44?.metadata?.eventId).toBe('20261214015359');
+    expect(vxse44?.metadata?.serial).toBe(8);
+    expect(vxse44?.metadata?.isFinal).toBe(true);
+    expect(vxse44?.metadata?.isWarn).toBe(false);
+    expect(vxse44?.metadata?.maxIntensity).toBe('2');
+    expect(vxse44?.metadata?.maxScale).toBe(20);
+    expect(vxse44?.metadata?.estScale).toBe(20);
+    expect(vxse44?.metadata?.announcedAt).toBe('2026-12-13T16:54:52.000Z');
+    expect(vxse44?.metadata?.sourceUpdatedAt).toBe('2026-12-13T16:54:52.000Z');
+    expect(vxse44?.metadata?.areaScales).toEqual([
+      {
+        pref: '岩手県',
+        name: '岩手県沿岸北部',
+        scale: 20,
+        scaleTo: 20,
+        lgFrom: null,
+        lgTo: null,
+      },
+      {
+        pref: '岩手県',
+        name: '岩手県沿岸南部',
+        scale: 10,
+        scaleTo: 20,
+        lgFrom: null,
+        lgTo: null,
+      },
+    ]);
+    expect(vxse44?.metadata?.areaArrivals).toEqual([
+      {pref: '岩手県', arrivalTime: '2026-12-13T16:54:10.000Z'},
+    ]);
+  });
+  test('VXSE51 scale prompt uses TargetDateTime as origin time', () => {
+    /* ------------------
+       震度速報はOriginTimeを持たない。発生時刻はTargetDateTimeで、
+       発表時刻（ReportDateTime/head.time）に落とすとp2pの発生時刻
+       とずれて同一地震と照合できない。
+       ------------------ */
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<Report xmlns="http://xml.kishou.go.jp/jmaxml1/">
+  <Control><Title>震度速報</Title></Control>
+  <Head><Title>震度速報</Title>
+    <ReportDateTime>2026-12-14T01:55:29+09:00</ReportDateTime>
+    <TargetDateTime>2026-12-14T01:53:00+09:00</TargetDateTime>
+    <EventID>20261214015351</EventID>
+    <InfoType>発表</InfoType><Serial>1</Serial>
+    <Headline><Text>１４日０１時５３分ころ、地震による強い揺れを感じました。</Text></Headline>
+  </Head>
+  <Body><Intensity><Observation><MaxInt>3</MaxInt>
+    <Pref><Name>岩手県</Name><MaxInt>3</MaxInt>
+      <Area><Name>岩手県沿岸南部</Name><MaxInt>3</MaxInt></Area>
+    </Pref>
+  </Observation></Intensity></Body>
+</Report>`;
+    const [e] = parseDmdssMessage(
+      JSON.stringify({
+        type: 'data',
+        id: 'msg-51',
+        classification: 'telegram.earthquake',
+        head: {
+          type: 'VXSE51',
+          author: '気象庁',
+          time: '2026-12-14T01:55:00+09:00',
+        },
+        format: 'xml',
+        body: xml,
+      }),
+    );
+    expect(e?.kind).toBe('quake');
+    expect(e?.externalId).toBe('dmdss-quake-20261214015351');
+    expect(e?.occurredAt).toBe('2026-12-13T16:53:00.000Z');
+    expect(e?.metadata?.issueType).toBe('ScalePrompt');
+    expect(e?.metadata?.maxScale).toBe(30);
+    expect(e?.metadata?.intensityPoints).toEqual([
+      {pref: '岩手県', addr: '岩手県沿岸南部', scale: 30, isArea: true},
+    ]);
+    expect(e?.metadata?.sourceUpdatedAt).toBe('2026-12-13T16:55:29.000Z');
+  });
   test('gzip+base64 and base64 bodies decode; broken gzip is a format error', () => {
     const gz = gzipSync(Buffer.from(VXSE_XML, 'utf8')).toString('base64');
     const [e] = parseDmdssMessage(
@@ -586,19 +730,236 @@ describe('dmdss message conversion', () => {
     ).toEqual([]);
     expect(parseDmdssMessage(JSON.stringify({type: 'data'}))).toEqual([]);
   });
+  test('volcano / weather / scheduled classifications map to kinds', () => {
+    /* ------------------
+       全区分購読時の種別判定。電文コードを正とし、地域・官署・
+       コードを経路横断照合用に保持する。集合型（警報・予報）は
+       系列externalIdで再発行を同じ行へ束ねる。
+       ------------------ */
+    const telegram = (
+      classification: string,
+      code: string,
+      title: string,
+      headline: string,
+      author = '気象庁',
+    ) =>
+      parseDmdssMessage(
+        JSON.stringify({
+          type: 'data',
+          id: `msg-${code}`,
+          classification,
+          head: {
+            type: code,
+            author,
+            time: '2026-12-14T03:00:00+09:00',
+            headline,
+          },
+          format: 'xml',
+          body:
+            '<?xml version="1.0" encoding="UTF-8"?>\n<Report>' +
+            `<Control><Title>${title}</Title></Control>` +
+            `<Head><Title>${title}</Title>` +
+            '<ReportDateTime>2026-12-14T03:00:30+09:00</ReportDateTime>' +
+            '<TargetDateTime>2026-12-15T03:00:00+09:00</TargetDateTime>' +
+            '<EventID>20261214030000</EventID><InfoType>発表</InfoType>' +
+            `<Serial>1</Serial><Headline><Text>${headline}</Text></Headline>` +
+            '</Head><Body/></Report>',
+        }),
+      )[0];
+    const volcano = telegram(
+      'telegram.volcano',
+      'VFVO53',
+      '火山名　桜島　降灰予報（定時）',
+      '【火山名　桜島　降灰予報（定時）】現在、桜島は噴火警戒レベル３です。',
+    );
+    expect(volcano?.kind).toBe('volcano');
+    expect(volcano?.region).toBe('桜島');
+    expect(volcano?.metadata?.code).toBe('VFVO53');
+    expect(volcano?.metadata?.author).toBe('気象庁');
+    const eruption = telegram(
+      'telegram.volcano',
+      'VFSV50',
+      '噴火速報',
+      '【噴火速報】桜島で噴火が発生しました。',
+    );
+    expect(eruption?.kind).toBe('volcano');
+    expect(eruption?.severity).toBe('high');
+    const warning = telegram(
+      'telegram.weather',
+      'VPWW53',
+      '気象特別警報・警報・注意報',
+      '【石川県気象警報・注意報】石川県では、大雨警報を発表しました。',
+      '金沢地方気象台',
+    );
+    expect(warning?.kind).toBe('warning');
+    expect(warning?.region).toBe('石川県');
+    expect(warning?.severity).toBe('medium');
+    expect(warning?.externalId).toBe('dmdss-VPWW53-金沢地方気象台-石川県');
+    // ------- 対象時刻（未来）ではなく発表時刻が発生時刻になる。 -----------
+    expect(warning?.occurredAt).toBe('2026-12-13T18:00:30.000Z');
+    const allClear = telegram(
+      'telegram.weather',
+      'VPWW53',
+      '気象特別警報・警報・注意報',
+      '【石川県気象警報・注意報】注意報を解除します。',
+      '金沢地方気象台',
+    );
+    expect(allClear?.externalId).toBe(warning?.externalId);
+    expect(allClear?.state).toBe('resolved');
+    expect(
+      telegram(
+        'telegram.weather',
+        'VPHW50',
+        '竜巻注意情報',
+        '【竜巻注意情報】竜巻などの激しい突風に注意してください。',
+      )?.kind,
+    ).toBe('tornado');
+    expect(
+      telegram(
+        'telegram.weather',
+        'VXWW50',
+        '土砂災害警戒情報',
+        '【石川県土砂災害警戒情報】土砂災害に警戒してください。',
+      )?.kind,
+    ).toBe('sediment');
+    expect(
+      telegram(
+        'telegram.weather',
+        'VXKO50',
+        '記録的短時間大雨情報',
+        '【記録的短時間大雨情報】記録的な大雨を観測しました。',
+      )?.kind,
+    ).toBe('record-rain');
+    expect(
+      telegram(
+        'telegram.weather',
+        'VPFT50',
+        '熱中症警戒アラート',
+        '【熱中症警戒アラート】熱中症に警戒してください。',
+      )?.kind,
+    ).toBe('heat');
+    const forecast = telegram(
+      'telegram.scheduled',
+      'VPFD50',
+      '府県天気予報',
+      '【石川県府県天気予報】曇りでしょう。',
+      '金沢地方気象台',
+    );
+    expect(forecast?.kind).toBe('forecast');
+    expect(forecast?.region).toBe('石川県');
+    expect(forecast?.externalId).toBe('dmdss-VPFD50-金沢地方気象台-石川県');
+    expect(
+      telegram(
+        'telegram.scheduled',
+        'VPFW50',
+        '週間天気予報',
+        '【石川県府県週間天気予報】曇りの日が多いでしょう。',
+        '金沢地方気象台',
+      )?.kind,
+    ).toBe('forecast');
+    expect(
+      telegram(
+        'telegram.earthquake',
+        'VYSE51',
+        '南海トラフ地震臨時情報（巨大地震警戒）',
+        '【南海トラフ地震臨時情報】巨大地震に警戒してください。',
+      )?.kind,
+    ).toBe('quake-advisory');
+  });
+  test('unknown telegrams are dropped, never delivered as EEW', () => {
+    /* ------------------
+       従来のEEWフォールバック回帰防止。判定できない電文と、
+       集約版と重複する変種コード（VPWW54-61等）は落とす。
+       ------------------ */
+    const unknown = parseDmdssMessage(
+      JSON.stringify({
+        type: 'data',
+        id: 'msg-unknown',
+        classification: 'telegram.earthquake',
+        head: {type: 'ZZZZ99', author: '気象庁', headline: '不明な情報'},
+        format: 'xml',
+        body: '<Report><Head><Title>不明な情報</Title></Head></Report>',
+      }),
+    );
+    expect(unknown).toEqual([]);
+    const duplicateVariant = parseDmdssMessage(
+      JSON.stringify({
+        type: 'data',
+        id: 'msg-vpww54',
+        classification: 'telegram.weather',
+        head: {
+          type: 'VPWW54',
+          author: '金沢地方気象台',
+          headline: '【石川県気象警報・注意報】大雨警報を発表しました。',
+        },
+        format: 'xml',
+        body:
+          '<Report><Head><Title>気象警報・注意報</Title>' +
+          '<Headline><Text>【石川県気象警報・注意報】大雨警報を発表しました。</Text></Headline>' +
+          '</Head></Report>',
+      }),
+    );
+    expect(duplicateVariant).toEqual([]);
+  });
+  test('eew.warning copy shares the eew.forecast series row', () => {
+    /* ------------------
+       eew.warning は eew.forecast の部分集合で同一VXSE43が重複
+       到着する。系列externalIdが同じため別行・別投稿にならない。
+       ------------------ */
+    const xml =
+      '<Report><Head><Title>緊急地震速報（警報）</Title>' +
+      '<ReportDateTime>2026-12-14T03:00:10+09:00</ReportDateTime>' +
+      '<EventID>20261214030000</EventID><InfoType>発表</InfoType>' +
+      '<Serial>3</Serial>' +
+      '<Headline><Text>強い揺れに警戒してください。</Text></Headline>' +
+      '</Head><Body/></Report>';
+    const message = (classification: string, id: string) =>
+      parseDmdssMessage(
+        JSON.stringify({
+          type: 'data',
+          id,
+          classification,
+          head: {type: 'VXSE43', author: '気象庁'},
+          format: 'xml',
+          body: xml,
+        }),
+      )[0];
+    const forecast = message('eew.forecast', 'msg-f');
+    const warning = message('eew.warning', 'msg-w');
+    expect(forecast?.kind).toBe('eew');
+    expect(warning?.kind).toBe('eew');
+    expect(warning?.externalId).toBe(forecast?.externalId);
+    expect(warning?.title).toBe('緊急地震速報（警報）');
+  });
 });
 
 describe('dmdss socket creation', () => {
   test('classifications default / override parsing', () => {
+    // ------- 既定は地震・津波＋EEW予報・警報（未契約区分で全体403にしない）。 -----------
     expect(parseDmdssClassifications(null)).toEqual([
       'telegram.earthquake',
       'eew.forecast',
+      'eew.warning',
+    ]);
+    // ------- 契約済みなら全6区分をenvで指定できる。 -----------
+    expect(
+      parseDmdssClassifications(
+        'eew.forecast,eew.warning,telegram.earthquake,telegram.volcano,' +
+          'telegram.weather,telegram.scheduled',
+      ),
+    ).toEqual([
+      'eew.forecast',
+      'eew.warning',
+      'telegram.earthquake',
+      'telegram.volcano',
+      'telegram.weather',
+      'telegram.scheduled',
     ]);
     expect(
       parseDmdssClassifications(' eew.forecast , telegram.weather '),
     ).toEqual(['eew.forecast', 'telegram.weather']);
     expect(buildDmdssSocketRequest()).toEqual({
-      classifications: ['telegram.earthquake', 'eew.forecast'],
+      classifications: ['telegram.earthquake', 'eew.forecast', 'eew.warning'],
       appName: 'ATLAS',
     });
   });
@@ -626,7 +987,7 @@ describe('dmdss socket creation', () => {
       ).toString(),
     ).toBe('test-key:');
     expect(JSON.parse(String(seenInit?.body))).toEqual({
-      classifications: ['telegram.earthquake', 'eew.forecast'],
+      classifications: ['telegram.earthquake', 'eew.forecast', 'eew.warning'],
       appName: 'ATLAS',
     });
   });

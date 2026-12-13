@@ -56,7 +56,7 @@ permissions.
 | p2p | on · public | quake, tsunami, eew, userquake |
 | wolfx-ws | on · public | eew |
 | wolfx-http | on · public | eew |
-| dmdss | credential · public | quake, eew (tsunami classification off by default) |
+| dmdss | credential · public | quake, eew, tsunami, quake-advisory by default (`telegram.earthquake` + `eew.forecast` + `eew.warning`); with the volcano/weather/scheduled classifications contracted and listed in `ATLAS_DMDSS_CLASSIFICATIONS` also volcano, warning, sediment, flood, tornado, record-rain, linear-rain, typhoon, weather-info, forecast, outlook, marine-warning, marine-forecast, heat, tide-info. Same-telegram copies from jma-xml are incident-deduped (code + office + region + report time) |
 | jma | on · public | forecast (Tokyo area only) |
 | jma-xml | on · public | quake, eew, tsunami, volcano, warning, sediment, flood, tornado, record-rain, linear-rain, typhoon, weather-info, forecast (nationwide, per prefecture), outlook, marine-warning, marine-forecast, quake-advisory, tide-info |
 | kawabou | on · public | river (per-station snapshot), dam (per-dam snapshot) |

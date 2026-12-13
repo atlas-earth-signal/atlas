@@ -32,12 +32,57 @@ import type {AtlasEvent, Kind, Severity} from './types.ts';
  *   マグニチュードを必須として補う。
  * 片方にマグニチュードが無い場合、時刻と距離は通常上限の半分
  * 以内でなければならない。
+ *
+ * 気象・火山・定時電文（warning/volcano/forecast等）は物理現象の
+ * 近似照合ではなく電文同一性で照合する: 同一種別・他経路で、
+ * 電文コード（metadata.code）・発表官署（metadata.author）・地域が
+ * 全て一致し、発表時刻（metadata.sourceUpdatedAt、無ければ
+ * occurredAt）が15分以内なら同一電文の別経路コピーとする。
+ * jma-xml（Atomフィード）とdmdss（dmdata WebSocket）が同じ気象庁
+ * 電文を二重に配信しないための規則で、どれか1つでも欠ければ
+ * 照合しない（重複が残る側に倒す）。
  * -----------------------------------------------------------------
  */
 export const INCIDENT_KINDS: readonly Kind[] = Object.freeze([
   'quake',
   'eew',
   'tsunami',
+  'warning',
+  'volcano',
+  'forecast',
+  'outlook',
+  'marine-warning',
+  'marine-forecast',
+  'weather-info',
+  'sediment',
+  'flood',
+  'tornado',
+  'record-rain',
+  'linear-rain',
+  'typhoon',
+  'heat',
+  'tide-info',
+  'quake-advisory',
+]);
+
+/* ------- 電文同一性で照合する種別（近似照合の閾値を持たない）。 ----------- */
+const TELEGRAM_INCIDENT_KINDS = new Set<Kind>([
+  'warning',
+  'volcano',
+  'forecast',
+  'outlook',
+  'marine-warning',
+  'marine-forecast',
+  'weather-info',
+  'sediment',
+  'flood',
+  'tornado',
+  'record-rain',
+  'linear-rain',
+  'typhoon',
+  'heat',
+  'tide-info',
+  'quake-advisory',
 ]);
 
 interface IncidentThresholds {
@@ -96,6 +141,8 @@ export interface IncidentCandidate {
   longitude: number | null;
   occurredAt: string | null;
   metadata: Record<string, unknown>;
+  /** ------- 地域（電文同一性照合用。地震系の近似照合では使わない）。 ----------- */
+  region?: string | null;
 }
 
 /**
@@ -177,6 +224,98 @@ const NO_MATCH: IncidentMatch = {
   score: Infinity,
 };
 
+/* ------- 震度点集合（都道府県・地点・震度・区域別）が完全一致するか。 ----------- */
+function sameIntensityPoints(
+  a: IncidentCandidate,
+  b: IncidentCandidate,
+): boolean {
+  const pointsOf = (c: IncidentCandidate): Set<string> | null => {
+    const raw = c.metadata?.intensityPoints;
+    if (!Array.isArray(raw) || raw.length === 0 || raw.length > 2000) {
+      return null;
+    }
+    const set = new Set<string>();
+    for (const p of raw) {
+      if (!p || typeof p !== 'object') return null;
+      const point = p as Record<string, unknown>;
+      const pref = typeof point.pref === 'string' ? point.pref : '';
+      const addr =
+        typeof point.addr === 'string'
+          ? point.addr
+          : typeof point.name === 'string'
+            ? point.name
+            : '';
+      const scale =
+        typeof point.scale === 'number' && Number.isFinite(point.scale)
+          ? point.scale
+          : null;
+      if (!pref || !addr || scale === null || scale <= 0) return null;
+      set.add(`${pref}\n${addr}\n${scale}\n${point.isArea === true ? 1 : 0}`);
+    }
+    return set;
+  };
+  const aPoints = pointsOf(a);
+  const bPoints = pointsOf(b);
+  if (!aPoints || !bPoints || aPoints.size !== bPoints.size) return false;
+  for (const key of aPoints) if (!bPoints.has(key)) return false;
+  /* ------- 最大震度も一致すること（両方判明している場合）。 ----------- */
+  const maxScaleOf = (c: IncidentCandidate): number | null => {
+    const v = c.metadata?.maxScale;
+    return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null;
+  };
+  const aMax = maxScaleOf(a);
+  const bMax = maxScaleOf(b);
+  return aMax === null || bMax === null || aMax === bMax;
+}
+
+/**
+ * ----------------------------------------------------------------
+ * 気象・火山・定時電文の同一性照合。電文コード・発表官署・地域が
+ * 全て一致し、発表時刻が15分以内の場合だけ同一電文とする。
+ * Atomフィードの更新時刻と電文のReportDateTimeは同一発表では
+ * 一致するが、経路の丸め差を吸収するため窓を持つ。集合型系列の
+ * 再発行（数時間後）は窓の外であり、既にグループ化済みの系列は
+ * incident割当の継続で重複抑制が効き続ける。
+ * ----------------------------------------------------------------
+ */
+function matchTelegramIncident(
+  a: IncidentCandidate,
+  b: IncidentCandidate,
+): IncidentMatch {
+  const text = (v: unknown): string | null =>
+    typeof v === 'string' && v.trim() ? v.trim() : null;
+  const aCode = text(a.metadata?.code) ?? text(a.metadata?.headType);
+  const bCode = text(b.metadata?.code) ?? text(b.metadata?.headType);
+  const aAuthor = text(a.metadata?.author);
+  const bAuthor = text(b.metadata?.author);
+  const aRegion = text(a.region);
+  const bRegion = text(b.region);
+  if (
+    !aCode ||
+    aCode !== bCode ||
+    !aAuthor ||
+    aAuthor !== bAuthor ||
+    !aRegion ||
+    aRegion !== bRegion
+  ) {
+    return NO_MATCH;
+  }
+  const announcedMs = (c: IncidentCandidate): number => {
+    const raw = text(c.metadata?.sourceUpdatedAt) ?? c.occurredAt;
+    return raw ? Date.parse(raw) : NaN;
+  };
+  const aMs = announcedMs(a);
+  const bMs = announcedMs(b);
+  if (!Number.isFinite(aMs) || !Number.isFinite(bMs)) return NO_MATCH;
+  const deltaSec = Math.abs(aMs - bMs) / 1000;
+  if (deltaSec > 900) return NO_MATCH;
+  return {
+    matched: true,
+    reason: `telegram code=${aCode} time=${Math.round(deltaSec)}s`,
+    score: 1 + deltaSec,
+  };
+}
+
 /** ------- 2つの報告が同一現象か判定する。純粋関数。 ----------- */
 export function matchIncident(
   a: IncidentCandidate,
@@ -184,6 +323,10 @@ export function matchIncident(
 ): IncidentMatch {
   if (!INCIDENT_KINDS.includes(a.kind) || a.kind !== b.kind) return NO_MATCH;
   if (a.sourceId === b.sourceId) return NO_MATCH;
+  // ------- 気象・火山・定時電文は電文同一性で照合する（近似照合しない）。 -----------
+  if (TELEGRAM_INCIDENT_KINDS.has(a.kind)) {
+    return matchTelegramIncident(a, b);
+  }
   const aTime = a.occurredAt ? Date.parse(a.occurredAt) : NaN;
   const bTime = b.occurredAt ? Date.parse(b.occurredAt) : NaN;
   const timeDeltaSec =
@@ -204,6 +347,22 @@ export function matchIncident(
 
   const t = INCIDENT_THRESHOLDS[a.kind]!;
   if (timeDeltaSec === null || timeDeltaSec > t.timeSec) return NO_MATCH;
+  /* ------------------
+     震度速報段階（VXSE51 / p2p ScalePrompt）は震源座標も
+     マグニチュードも持たないため、座標必須の近似照合では同一
+     地震と判定できず、経路ごとに別投稿になっていた
+     （2026-12-14実測: dmdss分とp2p分が順序逆転で2投稿）。
+     両経路とも同じJMA電文の再配信で震度点集合が完全一致する
+     場合に限り、発生時刻の近さ（上限内）と最大震度の一致を
+     条件に同一現象とする。点集合が少しでも違えば照合しない。
+     ------------------ */
+  if (a.kind === 'quake' && sameIntensityPoints(a, b)) {
+    return {
+      matched: true,
+      reason: `intensity-points time=${Math.round(timeDeltaSec)}s`,
+      score: 1 + timeDeltaSec,
+    };
+  }
   /* ------------------
      座標なし/NaN/範囲外: 決して推測しない。NaNは比較が全て
      false になるため、明示的に弾かないと素通りで一致してしまう。

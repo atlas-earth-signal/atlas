@@ -101,6 +101,113 @@ function canonicalJson(value: unknown): string {
   return JSON.stringify(value) ?? 'null';
 }
 
+/**
+ * ------------------------------------------------------------------
+ * 系列行（同一fingerprint）の更新で、続報が持たない項目を前報から
+ * 引き継ぐ。EEW・地震情報は段階ごとに持つ項目が違う（震度速報は
+ * 震度点だけ、震源情報は震源だけ、VXSE44は長周期階級を持たない
+ * 等）ため、素朴に上書きすると表示が後退する。欠落（null・空配列）
+ * は「不明になった」ではなく「この電文に無い」と解釈し、判明済み
+ * の値を残す。逆に古い報・古い段階が遅れて届いた場合は系列を
+ * 逆行させず、前報の内容をそのまま保つ。
+ * ------------------------------------------------------------------
+ */
+function carryOverSeriesFields(
+  input: EventInput,
+  prev: AtlasEvent | null,
+): EventInput {
+  if (!prev || (input.kind !== 'eew' && input.kind !== 'quake')) return input;
+  const prevMeta = prev.metadata ?? {};
+  const meta = input.metadata ?? {};
+  const numMeta = (m: Record<string, unknown>, key: string): number | null =>
+    typeof m[key] === 'number' && Number.isFinite(m[key] as number)
+      ? (m[key] as number)
+      : null;
+  /* ------- 古い報・最終報後の非最終報・古い段階は逆行させない。 ----------- */
+  let stale = false;
+  if (input.kind === 'eew') {
+    const prevSerial = numMeta(prevMeta, 'serial');
+    const serial = numMeta(meta, 'serial');
+    if (prevSerial !== null && serial !== null && serial < prevSerial) {
+      stale = true;
+    }
+    if (
+      prevMeta.isFinal === true &&
+      meta.isFinal !== true &&
+      meta.isCancel !== true
+    ) {
+      stale = true;
+    }
+  } else {
+    const stageRank: Record<string, number> = {
+      ScalePrompt: 1,
+      Destination: 2,
+      ScaleAndDestination: 3,
+      DetailScale: 3,
+    };
+    const prevRank =
+      typeof prevMeta.issueType === 'string'
+        ? (stageRank[prevMeta.issueType] ?? 0)
+        : 0;
+    const rank =
+      typeof meta.issueType === 'string' ? (stageRank[meta.issueType] ?? 0) : 0;
+    if (prevRank > 0 && rank > 0 && rank < prevRank) stale = true;
+  }
+  if (stale) {
+    return {
+      ...input,
+      title: prev.title,
+      body: prev.body,
+      region: prev.region,
+      magnitude: prev.magnitude,
+      depthKm: prev.depthKm,
+      latitude: prev.latitude,
+      longitude: prev.longitude,
+      occurredAt: prev.occurredAt,
+      metadata: prevMeta,
+    };
+  }
+  /* ------------------
+     引き継ぐのは系列の判明済み項目だけに限る。それ以外の
+     メタデータは続報の値で素直に置き換える（古い電文URL等を
+     残さない）。
+     ------------------ */
+  const carryKeys = [
+    'maxScale',
+    'maxIntensity',
+    'estScale',
+    'intensityPoints',
+    'areaScales',
+    'areaArrivals',
+    'warnAreas',
+    'tsunamiStatus',
+    'tsunamiComment',
+    'eventId',
+    'serial',
+  ];
+  const mergedMeta: Record<string, unknown> = {...meta};
+  for (const key of carryKeys) {
+    const value = mergedMeta[key];
+    if (
+      (value === null ||
+        value === undefined ||
+        (Array.isArray(value) && value.length === 0)) &&
+      prevMeta[key] !== undefined
+    ) {
+      mergedMeta[key] = prevMeta[key];
+    }
+  }
+  return {
+    ...input,
+    region: input.region ?? prev.region,
+    magnitude: input.magnitude ?? prev.magnitude,
+    depthKm: input.depthKm ?? prev.depthKm,
+    latitude: input.latitude ?? prev.latitude,
+    longitude: input.longitude ?? prev.longitude,
+    metadata: mergedMeta,
+  };
+}
+
 export abstract class EventStore extends ArchiveStore {
   /**
    * ---------------------------------------------------------------
@@ -131,7 +238,7 @@ export abstract class EventStore extends ArchiveStore {
   }
 
   private upsertEventInner(
-    input: EventInput,
+    rawInput: EventInput,
     now: Date,
   ): {
     event: AtlasEvent;
@@ -142,13 +249,14 @@ export abstract class EventStore extends ArchiveStore {
       reason: string | null;
     };
   } {
-    const fp = fingerprint(input);
-    const hash = contentHash(input);
+    const fp = fingerprint(rawInput);
     const nowIso = now.toISOString();
     const existing = this.db
       .query('SELECT * FROM events WHERE fingerprint = ?')
       .get(fp) as Row | null;
     const prev = existing ? toEvent(existing) : null;
+    const input = carryOverSeriesFields(rawInput, prev);
+    const hash = contentHash(input);
     const transition = decideTransition(prev, input, hash);
     const severity = inferSeverity(input);
     const status =
@@ -300,8 +408,44 @@ export abstract class EventStore extends ArchiveStore {
       };
     };
 
+    /* ------------------
+       インシデント形成前に届いて孤立した行の後追い採用。先着行が
+       単独では照合相手を持たずincident未割当のまま残り、後続の
+       他経路報告が別の行を起点にインシデントを作ると、先着行だけ
+       が別系列として残り続けた（2026-12-14実測: 最初のVXSE44）。
+       メンバーのいずれかと照合基準で一致する孤立行は、同じ
+       インシデントへ非プライマリとして取り込む。既存インシデント
+       同士の統合はしない。
+       ------------------ */
+    const adoptOrphans = (incidentId: string, members: AtlasEvent[]): void => {
+      const sinceOrphan = new Date(now.getTime() - 7 * 86400_000).toISOString();
+      const orphanRows = this.db
+        .query(
+          `SELECT * FROM events WHERE kind = ? AND status = 'active'
+           AND incident_id IS NULL AND last_seen_at >= ?
+         ORDER BY last_seen_at DESC LIMIT 200`,
+        )
+        .all(event.kind, sinceOrphan) as Row[];
+      const memberIds = new Set(members.map(m => m.id));
+      const stmt = this.db.query(
+        `UPDATE events SET incident_id = ?, incident_primary = 0,
+           incident_representative = 0 WHERE id = ? AND incident_id IS NULL`,
+      );
+      for (const row of orphanRows) {
+        const orphan = toEvent(row);
+        if (memberIds.has(orphan.id)) continue;
+        if (members.some(m => matchIncident(orphan, m).matched)) {
+          stmt.run(incidentId, orphan.id);
+        }
+      }
+    };
+
     if (event.incidentId) {
-      return duplicateOfFor(membersOf(event.incidentId), 'existing-incident');
+      const members = membersOf(event.incidentId);
+      if (transition !== 'unchanged') {
+        adoptOrphans(event.incidentId, members);
+      }
+      return duplicateOfFor(members, 'existing-incident');
     }
     if (event.status !== 'active') {
       return {id: null, duplicateOf: null, reason: null};
@@ -374,6 +518,7 @@ export abstract class EventStore extends ArchiveStore {
         member.id,
       );
     }
+    adoptOrphans(incidentId, all);
     const grouped = {...event, incidentId};
     const info = duplicateOfFor(
       all.map(m =>

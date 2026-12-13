@@ -375,3 +375,384 @@ describe('incident grouping in store', () => {
     off.close();
   });
 });
+
+describe('EEW/quake series regression (2026-12-14 Iwate)', () => {
+  const eewInput = (over: Partial<EventInput> = {}): EventInput => ({
+    sourceId: 'dmdss',
+    externalId: 'dmdss-eew-20261214015359',
+    kind: 'eew',
+    title: '緊急地震速報（予報）',
+    region: '岩手県沿岸北部',
+    magnitude: 3.5,
+    depthKm: 40,
+    latitude: 39.3,
+    longitude: 142.1,
+    occurredAt: T0.toISOString(),
+    metadata: {
+      eventId: '20261214015359',
+      serial: 1,
+      isFinal: false,
+      reviewStatus: 'preliminary',
+    },
+    ...over,
+  });
+
+  test('one EEW series: reports update one row, late duplicate final suppressed', () => {
+    const store = new Store(':memory:');
+    // ------- VXSE44第1報とVXSE45第1報は同一系列行の更新。 -----------
+    const first = store.upsertEvent(eewInput(), at(0));
+    const pair = store.upsertEvent(
+      eewInput({
+        metadata: {
+          eventId: '20261214015359',
+          serial: 1,
+          isFinal: false,
+          reviewStatus: 'preliminary',
+          headType: 'VXSE45',
+        },
+      }),
+      at(1),
+    );
+    expect(pair.event.id).toBe(first.event.id);
+    expect(pair.incident.duplicateOf).toBeNull();
+    // ------- wolfx-wsは同一インシデントの重複として抑制される。 -----------
+    const ws = store.upsertEvent(
+      eewInput({
+        sourceId: 'wolfx-ws',
+        externalId: '20261214015359',
+        metadata: {serial: 2, isFinal: false, reviewStatus: 'preliminary'},
+      }),
+      at(2),
+    );
+    expect(ws.event.incidentId).toBe(first.event.id);
+    expect(ws.incident.duplicateOf).toBe(first.event.id);
+    // ------- 中間報はプライマリ系列行の更新として配信される（編集追従）。 -----------
+    const mid = store.upsertEvent(
+      eewInput({
+        magnitude: 4.2,
+        metadata: {
+          eventId: '20261214015359',
+          serial: 5,
+          isFinal: false,
+          reviewStatus: 'preliminary',
+        },
+      }),
+      at(30),
+    );
+    expect(mid.event.id).toBe(first.event.id);
+    expect(mid.transition).toBe('updated');
+    expect(mid.incident.duplicateOf).toBeNull();
+    // ------- 最終報もプライマリ更新として配信される。 -----------
+    const final = store.upsertEvent(
+      eewInput({
+        magnitude: 4.2,
+        metadata: {
+          eventId: '20261214015359',
+          serial: 8,
+          isFinal: true,
+          reviewStatus: 'final',
+        },
+      }),
+      at(60),
+    );
+    expect(final.incident.duplicateOf).toBeNull();
+    // ------- 遅れて届くwolfx-http最終報は同内容の重複として抑制される。 -----------
+    const httpFinal = store.upsertEvent(
+      eewInput({
+        sourceId: 'wolfx-http',
+        externalId: '20261214015359',
+        magnitude: 4.2,
+        metadata: {serial: 8, isFinal: true, reviewStatus: 'final'},
+      }),
+      at(90),
+    );
+    expect(httpFinal.event.incidentId).toBe(first.event.id);
+    expect(httpFinal.incident.duplicateOf).toBe(first.event.id);
+    // ------- 古い報が遅れて届いても系列は逆行しない。 -----------
+    const stale = store.upsertEvent(
+      eewInput({
+        magnitude: 3.5,
+        metadata: {
+          eventId: '20261214015359',
+          serial: 3,
+          isFinal: false,
+          reviewStatus: 'preliminary',
+        },
+      }),
+      at(120),
+    );
+    expect(stale.transition).toBe('unchanged');
+    expect(stale.event.magnitude).toBe(4.2);
+    expect(stale.event.metadata.isFinal).toBe(true);
+    store.close();
+  });
+
+  test('orphan first report is adopted when incident forms later', () => {
+    const store = new Store(':memory:');
+    // ------- 先着行は照合相手が無く孤立する。 -----------
+    const orphan = store.upsertEvent(
+      eewInput({externalId: 'dmdss-msg-44', metadata: {serial: 1}}),
+      at(0),
+    );
+    expect(orphan.event.incidentId).toBeNull();
+    const second = store.upsertEvent(
+      eewInput({externalId: 'dmdss-msg-45', metadata: {serial: 1}}),
+      at(1),
+    );
+    expect(second.event.incidentId).toBeNull();
+    // ------- 他経路が2行目を起点にインシデントを作ると1行目も取り込まれる。 -----------
+    const ws = store.upsertEvent(
+      eewInput({
+        sourceId: 'wolfx-ws',
+        externalId: '20261214015359',
+        metadata: {serial: 1, isFinal: false, reviewStatus: 'preliminary'},
+      }),
+      at(2),
+    );
+    expect(ws.event.incidentId).not.toBeNull();
+    const adopted = store.getEvent(orphan.event.id);
+    expect(adopted?.incidentId).toBe(ws.event.incidentId);
+    store.close();
+  });
+
+  test('scale prompt without hypocentre merges by identical intensity points', () => {
+    const store = new Store(':memory:');
+    const points = [
+      {pref: '岩手県', addr: '岩手県沿岸南部', scale: 30, isArea: true},
+    ];
+    const dmdss = store.upsertEvent(
+      {
+        sourceId: 'dmdss',
+        externalId: 'dmdss-quake-20261214015351',
+        kind: 'quake',
+        title: '震度速報',
+        region: null,
+        magnitude: null,
+        latitude: null,
+        longitude: null,
+        occurredAt: T0.toISOString(),
+        metadata: {
+          issueType: 'ScalePrompt',
+          maxScale: 30,
+          intensityPoints: points,
+          reviewStatus: 'preliminary',
+        },
+      },
+      at(120),
+    );
+    expect(dmdss.incident.duplicateOf).toBeNull();
+    // ------- p2p震度速報（座標・マグニチュード無し、津波調査中）は重複抑制。 -----------
+    const p2p = store.upsertEvent(
+      {
+        sourceId: 'p2p',
+        externalId: 'p2p-51',
+        kind: 'quake',
+        title: '地震情報',
+        region: null,
+        magnitude: null,
+        latitude: null,
+        longitude: null,
+        occurredAt: T0.toISOString(),
+        metadata: {
+          issueType: 'ScalePrompt',
+          maxScale: 30,
+          tsunamiStatus: 'checking',
+          intensityPoints: points,
+          reviewStatus: 'preliminary',
+        },
+      },
+      at(150),
+    );
+    expect(p2p.event.incidentId).toBe(dmdss.event.id);
+    expect(p2p.incident.duplicateOf).toBe(dmdss.event.id);
+    // ------- 震度点が違う速報は統合しない。 -----------
+    const other = store.upsertEvent(
+      {
+        sourceId: 'p2p',
+        externalId: 'p2p-other',
+        kind: 'quake',
+        title: '地震情報',
+        region: null,
+        magnitude: null,
+        latitude: null,
+        longitude: null,
+        occurredAt: T0.toISOString(),
+        metadata: {
+          issueType: 'ScalePrompt',
+          maxScale: 30,
+          intensityPoints: [
+            {pref: '宮城県', addr: '宮城県北部', scale: 30, isArea: true},
+          ],
+          reviewStatus: 'preliminary',
+        },
+      },
+      at(160),
+    );
+    expect(other.event.incidentId).toBeNull();
+    // ------- 震源情報は系列行を更新し、震度点・最大震度を引き継ぐ。 -----------
+    const destination = store.upsertEvent(
+      {
+        sourceId: 'dmdss',
+        externalId: 'dmdss-quake-20261214015351',
+        kind: 'quake',
+        title: '震源に関する情報',
+        region: '岩手県沖',
+        magnitude: 4.4,
+        depthKm: 50,
+        latitude: 39.3,
+        longitude: 142.1,
+        occurredAt: T0.toISOString(),
+        metadata: {
+          issueType: 'Destination',
+          maxScale: null,
+          tsunamiStatus: 'none',
+          reviewStatus: 'preliminary',
+        },
+      },
+      at(180),
+    );
+    expect(destination.event.id).toBe(dmdss.event.id);
+    expect(destination.incident.duplicateOf).toBeNull();
+    expect(destination.event.metadata.maxScale).toBe(30);
+    expect(destination.event.metadata.intensityPoints).toEqual(points);
+    expect(destination.event.metadata.tsunamiStatus).toBe('none');
+    store.close();
+  });
+});
+
+describe('telegram incident matching (jma-xml x dmdss)', () => {
+  /* ------------------
+     気象・火山・定時電文は電文コード・発表官署・地域・発表時刻の
+     全一致でのみ同一電文とする。dmdss全区分購読でjma-xml経路と
+     同じ電文が二重配信されないための規則。
+     ------------------ */
+  const warningCandidate = (
+    over: Partial<IncidentCandidate> = {},
+  ): IncidentCandidate =>
+    candidate({
+      sourceId: 'dmdss',
+      externalId: 'dmdss-VPWW53-金沢地方気象台-石川県',
+      kind: 'warning',
+      magnitude: null,
+      latitude: null,
+      longitude: null,
+      region: '石川県',
+      metadata: {
+        code: 'VPWW53',
+        author: '金沢地方気象台',
+        sourceUpdatedAt: T0.toISOString(),
+      },
+      ...over,
+    });
+
+  test('same telegram from dmdss and jma-xml matches', () => {
+    const a = warningCandidate();
+    const b = warningCandidate({
+      sourceId: 'jma-xml',
+      externalId: 'jma-xml:VPWW53:170000',
+      metadata: {
+        code: 'VPWW53',
+        author: '金沢地方気象台',
+        sourceUpdatedAt: at(30).toISOString(),
+      },
+    });
+    expect(matchIncident(a, b).matched).toBe(true);
+  });
+
+  test('different region, code, author, or stale report never merges', () => {
+    const a = warningCandidate();
+    const base = {
+      sourceId: 'jma-xml',
+      externalId: 'jma-xml:VPWW53:150000',
+    };
+    expect(
+      matchIncident(a, warningCandidate({...base, region: '新潟県'})).matched,
+    ).toBe(false);
+    expect(
+      matchIncident(
+        a,
+        warningCandidate({
+          ...base,
+          metadata: {
+            code: 'VPFJ50',
+            author: '金沢地方気象台',
+            sourceUpdatedAt: T0.toISOString(),
+          },
+        }),
+      ).matched,
+    ).toBe(false);
+    expect(
+      matchIncident(
+        a,
+        warningCandidate({
+          ...base,
+          metadata: {
+            code: 'VPWW53',
+            author: '新潟地方気象台',
+            sourceUpdatedAt: T0.toISOString(),
+          },
+        }),
+      ).matched,
+    ).toBe(false);
+    // ------- 15分を超えた再発行は同一電文として束ねない。 -----------
+    expect(
+      matchIncident(
+        a,
+        warningCandidate({
+          ...base,
+          occurredAt: at(3600).toISOString(),
+          metadata: {
+            code: 'VPWW53',
+            author: '金沢地方気象台',
+            sourceUpdatedAt: at(3600).toISOString(),
+          },
+        }),
+      ).matched,
+    ).toBe(false);
+    // ------- コード・官署・地域の欠落では推測しない。 -----------
+    expect(
+      matchIncident(a, warningCandidate({...base, region: null, metadata: {}}))
+        .matched,
+    ).toBe(false);
+    // ------- 同一経路同士は統合しない。 -----------
+    expect(matchIncident(a, warningCandidate()).matched).toBe(false);
+  });
+
+  test('store suppresses the second route copy of a warning telegram', () => {
+    const store = new Store(':memory:');
+    const input = (over: Partial<EventInput>): EventInput => ({
+      sourceId: 'dmdss',
+      externalId: 'dmdss-VPWW53-金沢地方気象台-石川県',
+      kind: 'warning',
+      title: '気象特別警報・警報・注意報',
+      region: '石川県',
+      severity: 'medium',
+      occurredAt: T0.toISOString(),
+      metadata: {
+        code: 'VPWW53',
+        author: '金沢地方気象台',
+        sourceUpdatedAt: T0.toISOString(),
+      },
+      ...over,
+    });
+    const first = store.upsertEvent(input({}), at(0));
+    expect(first.incident.duplicateOf).toBeNull();
+    const second = store.upsertEvent(
+      input({
+        sourceId: 'jma-xml',
+        externalId: 'jma-xml:VPWW53:170000',
+        title: '石川県気象警報・注意報',
+        occurredAt: at(60).toISOString(),
+        metadata: {
+          code: 'VPWW53',
+          author: '金沢地方気象台',
+          sourceUpdatedAt: at(30).toISOString(),
+        },
+      }),
+      at(120),
+    );
+    expect(second.incident.duplicateOf).toBe(first.event.id);
+    expect(store.listEvents({kind: 'warning'}).length).toBe(1);
+    store.close();
+  });
+});

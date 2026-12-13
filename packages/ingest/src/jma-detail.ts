@@ -1,5 +1,6 @@
 import type {EventInput, Kind} from '@atlas/core';
 import {
+  arr,
   BoundedCache,
   capText,
   decodeHtmlEntities,
@@ -72,7 +73,46 @@ export interface JmaDetail {
   volcanoName: string | null;
   latitude: number | null;
   longitude: number | null;
+  /** ------- 降灰予報の構造化詳細（時間帯別の降灰範囲等）。無ければ null。 ----------- */
+  ashfall: VolcanoAshfallInfo | null;
 }
+
+/** ------- 降灰予報の時間帯ごとの降灰範囲（atlasbot の同名型と同形）。 ----------- */
+export interface VolcanoAshfallWindow {
+  /** ------- 予報の開始時刻（ISO 8601 原表記）。 ----------- */
+  startTime: string;
+  /** ------- 予報の終了時刻（ISO 8601 原表記）。 ----------- */
+  endTime: string;
+  /** ------- 降灰範囲ポリゴン（頂点列、10進数度）。 ----------- */
+  polygon: {lat: number; lon: number}[];
+  /** ------- 降灰の方向（16方位の漢字表記）。無ければ null。 ----------- */
+  direction: string | null;
+  /** ------- 降灰の到達距離（km）。無ければ null。 ----------- */
+  distanceKm: number | null;
+  /** ------- その時間帯・範囲の対象市町村（都道府県名つき）。 ----------- */
+  areas: string[];
+}
+
+/** ------- 降灰予報の構造化詳細（atlasbot の同名型と同形）。 ----------- */
+export interface VolcanoAshfallInfo {
+  /** ------- 時間帯ごとの降灰範囲。 ----------- */
+  windows: VolcanoAshfallWindow[];
+  /** ------- 小さな噴石の到達距離（km、全時間帯の最大）。無ければ null。 ----------- */
+  ejectaDistanceKm: number | null;
+  /** ------- 小さな噴石の大きさ（cm、全時間帯の最大）。無ければ null。 ----------- */
+  ejectaSizeCm: number | null;
+}
+
+// ------------------------------------------------------------------
+// 保持上限。降灰予報の対象市町村は実測で最大16件（桜島）だが、
+// 大規模噴火ではさらに増えるため火山電文は64件まで保持する。
+// 他種別は従来どおり12件で切り、既存イベントの内容ハッシュを
+// 不必要に変えない（再投稿の誘発を避ける）。
+// ------------------------------------------------------------------
+const AREAS_CAP = 12;
+const VOLCANO_AREAS_CAP = 64;
+const ASHFALL_WINDOWS_CAP = 12;
+const ASHFALL_POLYGON_POINTS_CAP = 512;
 
 // ------- 電文 URL は不変だがフィードの窓は進むため、LRU で上限を保つ。 -----------
 const detailCache = new BoundedCache<JmaDetail>(JMA_DETAIL_CACHE_MAX);
@@ -144,6 +184,120 @@ function shortOrNull(text: string | undefined): string | null {
 
 const INACTIVE_KIND = /^(なし|発表なし|警報・注意報は発表されていません)$/;
 
+/**
+ * ------------------------------------------------------------------
+ * 降灰ポリゴン "+32.9636+131.2400/+32.9672+131.2600/…" を頂点列へ。
+ * 座標は10進数度（度分表記の Coordinate とは別形式）。読めない
+ * 頂点は捨て、上限を超えた分は切り捨てる。
+ * ------------------------------------------------------------------
+ */
+function parseAshfallPolygon(
+  raw: string | undefined,
+): {lat: number; lon: number}[] {
+  if (!raw) return [];
+  const points: {lat: number; lon: number}[] = [];
+  for (const part of raw.split('/')) {
+    const m = part.trim().match(/^([+-]\d+(?:\.\d+)?)([+-]\d+(?:\.\d+)?)$/);
+    if (!m) continue;
+    const lat = latitudeOrNull(Number(m[1]));
+    const lon = longitudeOrNull(Number(m[2]));
+    if (lat === null || lon === null) continue;
+    points.push({lat, lon});
+    if (points.length >= ASHFALL_POLYGON_POINTS_CAP) break;
+  }
+  return points;
+}
+
+/** ------- 数値要素のテキストを範囲内の数値へ。読めなければ null。 ----------- */
+function numberOrNull(
+  text: string | undefined,
+  min: number,
+  max: number,
+): number | null {
+  if (text === undefined || text.trim() === '') return null;
+  return numInRange(Number(text), min, max);
+}
+
+/**
+ * ------------------------------------------------------------------
+ * 降灰予報（Body > AshInfos > AshInfo）の構造化解析。時間帯ごとに
+ * 「降灰」項目（ポリゴン・方向・到達距離・対象市町村）と
+ * 「小さな噴石の落下」項目（大きさ・到達距離）が並ぶ。噴石は
+ * 全時間帯の最大値を代表値にする。AshInfo が無い電文では null。
+ * ------------------------------------------------------------------
+ */
+function parseAshfall(xml: string): VolcanoAshfallInfo | null {
+  const windows: VolcanoAshfallWindow[] = [];
+  let ejectaDistanceKm: number | null = null;
+  let ejectaSizeCm: number | null = null;
+  for (const ashInfo of xml.matchAll(
+    /<(?:\w+:)?AshInfo(?:\s[^>]*)?>([\s\S]*?)<\/(?:\w+:)?AshInfo>/g,
+  )) {
+    const block = ashInfo[1]!;
+    const startTime = tagTexts(block, 'StartTime')[0];
+    const endTime = tagTexts(block, 'EndTime')[0];
+    for (const item of block.matchAll(
+      /<(?:\w+:)?Item>([\s\S]*?)<\/(?:\w+:)?Item>/g,
+    )) {
+      const itemBlock = item[1]!;
+      const name = tagTexts(section(itemBlock, 'Kind'), 'Name')[0];
+      if (name === '小さな噴石の落下') {
+        const distance = numberOrNull(
+          tagTexts(itemBlock, 'Distance')[0],
+          0,
+          200,
+        );
+        if (
+          distance !== null &&
+          (ejectaDistanceKm === null || distance > ejectaDistanceKm)
+        ) {
+          ejectaDistanceKm = distance;
+        }
+        const size = numberOrNull(tagTexts(itemBlock, 'Size')[0], 0, 100);
+        if (size !== null && (ejectaSizeCm === null || size > ejectaSizeCm)) {
+          ejectaSizeCm = size;
+        }
+        continue;
+      }
+      if (name !== '降灰') continue;
+      if (
+        !startTime ||
+        !endTime ||
+        !/^\d{4}-\d{2}-\d{2}T/.test(startTime) ||
+        !/^\d{4}-\d{2}-\d{2}T/.test(endTime) ||
+        windows.length >= ASHFALL_WINDOWS_CAP
+      ) {
+        continue;
+      }
+      const direction = tagTexts(itemBlock, 'PlumeDirection')[0];
+      const areas: string[] = [];
+      for (const area of tagTexts(section(itemBlock, 'Areas'), 'Name')) {
+        if (!areas.includes(area) && areas.length < VOLCANO_AREAS_CAP) {
+          areas.push(capText(area, 100));
+        }
+      }
+      // ----------------------------------------------------------------
+      // 1時間帯に離れた小ポリゴンが複数付くことがある（実測: 桜島
+      // 2026-12-14 09時窓は165点＋5点＋7点）。型は1ポリゴンのため
+      // 最大の主範囲だけを保持し、連結して偽の塗りを作らない。
+      // ----------------------------------------------------------------
+      const polygon = tagTexts(itemBlock, 'Polygon')
+        .map(parseAshfallPolygon)
+        .sort((a, b) => b.length - a.length)[0];
+      windows.push({
+        startTime: capText(startTime, 40),
+        endTime: capText(endTime, 40),
+        polygon: polygon ?? [],
+        direction: direction ? capText(direction, 20) : null,
+        distanceKm: numberOrNull(tagTexts(itemBlock, 'Distance')[0], 0, 2000),
+        areas,
+      });
+    }
+  }
+  if (!windows.length && ejectaDistanceKm === null) return null;
+  return {windows, ejectaDistanceKm, ejectaSizeCm};
+}
+
 /** ------- 気象庁詳細XMLを解析する。現象名らしい項目だけを拾う。 ----------- */
 export function parseJmaDetail(xml: string): JmaDetail {
   const headline = section(xml, 'Headline');
@@ -173,6 +327,14 @@ export function parseJmaDetail(xml: string): JmaDetail {
   // ----------------------------------------------------------------
   const phenomena: string[] = [];
   const areas: string[] = [];
+  // ----------------------------------------------------------------
+  // 火山名そのものは対象地域ではない。降灰予報の先頭項目
+  // 「降灰予報（定時）」の Areas（codeType="火山名"）が火山名を
+  // 持つため、そのまま集めると detailAreas の先頭に火山名が混入し、
+  // 対象市町村の件数が1件多く数えられる。codeType で除外し、
+  // 火山名の解決（題名から読めない場合の代替）にも使う。
+  // ----------------------------------------------------------------
+  const volcanoAreaNames: string[] = [];
   for (const item of xml.matchAll(
     /<(?:\w+:)?Item>([\s\S]*?)<\/(?:\w+:)?Item>/g,
   )) {
@@ -190,12 +352,19 @@ export function parseJmaDetail(xml: string): JmaDetail {
     if (!phenomena.includes(name) && phenomena.length < 32) {
       phenomena.push(capText(name, 100));
     }
-    for (const area of tagTexts(section(block, 'Areas'), 'Name').slice(
-      0,
-      100,
+    for (const areasBlock of block.matchAll(
+      /<(?:\w+:)?Areas(\s[^>]*)?>([\s\S]*?)<\/(?:\w+:)?Areas>/g,
     )) {
-      if (!areas.includes(area) && areas.length < 64)
-        areas.push(capText(area, 100));
+      const isVolcanoName = /codeType="火山名"/.test(areasBlock[1] ?? '');
+      for (const area of tagTexts(areasBlock[2]!, 'Name').slice(0, 100)) {
+        if (isVolcanoName) {
+          if (!volcanoAreaNames.includes(area)) {
+            volcanoAreaNames.push(capText(area, 100));
+          }
+        } else if (!areas.includes(area) && areas.length < VOLCANO_AREAS_CAP) {
+          areas.push(capText(area, 100));
+        }
+      }
     }
   }
 
@@ -237,8 +406,19 @@ export function parseJmaDetail(xml: string): JmaDetail {
       ? volcanoLevelRaw
       : null;
   const titleText = tagTexts(xml, 'Title').join(' ');
-  const volcanoName = titleText.match(/火山名[　\s]+(\S+?)[　\s]/)?.[1] ?? null;
+  const volcanoName =
+    titleText.match(/火山名[　\s]+(\S+?)[　\s]/)?.[1] ??
+    volcanoAreaNames[0] ??
+    null;
   const coord = parseJmaCoordinate(tagTexts(xml, 'Coordinate')[0] ?? null);
+  const ashfall = parseAshfall(xml);
+  // ----------------------------------------------------------------
+  // codeType の無い電文でも火山名が地域へ混入しないよう、解決した
+  // 火山名と同名の地域は落とす。保持上限は火山電文（降灰予報・
+  // 噴火警報等で対象市町村が12件を超える）だけ広げる。
+  // ----------------------------------------------------------------
+  const targetAreas = areas.filter(area => area !== volcanoName);
+  const areasCap = ashfall || volcanoName ? VOLCANO_AREAS_CAP : AREAS_CAP;
 
   return {
     headlineText,
@@ -247,7 +427,7 @@ export function parseJmaDetail(xml: string): JmaDetail {
       ? phenomena
       : [...possibility.entries()].map(([t, c]) => `${t}${c}`)
     ).slice(0, 8),
-    areas: areas.slice(0, 12),
+    areas: targetAreas.slice(0, areasCap),
     weather,
     wind: shortOrNull(tagTexts(xml, 'Wind')[0]),
     wave: shortOrNull(tagTexts(xml, 'Wave')[0]),
@@ -258,6 +438,7 @@ export function parseJmaDetail(xml: string): JmaDetail {
     volcanoName,
     latitude: coord?.latitude ?? null,
     longitude: coord?.longitude ?? null,
+    ashfall,
   };
 }
 
@@ -341,6 +522,8 @@ export function applyJmaDetail(
           volcanoLevelLabel: detail.volcanoLevelLabel,
         }
       : {}),
+    // ------- 降灰予報の構造化詳細。互換DTOがそのまま ashfall へ運ぶ。 -----------
+    ...(detail.ashfall ? {ashfall: detail.ashfall} : {}),
   };
   return {
     ...event,
@@ -353,6 +536,69 @@ export function applyJmaDetail(
     longitude: event.longitude ?? detail.longitude,
     metadata,
   };
+}
+
+/**
+ * ------------------------------------------------------------------
+ * 生ペイロードに埋め込まれた降灰予報の構造化詳細を検証する。
+ * 形が崩れた時間帯は捨て、残らなければ null（降灰なしとして扱う）。
+ * 上限・範囲は parseAshfall と同じにそろえる。
+ * ------------------------------------------------------------------
+ */
+function validateAshfall(value: unknown): VolcanoAshfallInfo | null {
+  const a = obj(value);
+  const windows: VolcanoAshfallWindow[] = [];
+  for (const raw of arr(a.windows).slice(0, ASHFALL_WINDOWS_CAP)) {
+    const w = obj(raw);
+    const startTime = typeof w.startTime === 'string' ? w.startTime : '';
+    const endTime = typeof w.endTime === 'string' ? w.endTime : '';
+    if (
+      !/^\d{4}-\d{2}-\d{2}T/.test(startTime) ||
+      !/^\d{4}-\d{2}-\d{2}T/.test(endTime)
+    ) {
+      continue;
+    }
+    const polygon: {lat: number; lon: number}[] = [];
+    for (const rawPoint of arr(w.polygon).slice(
+      0,
+      ASHFALL_POLYGON_POINTS_CAP,
+    )) {
+      const p = obj(rawPoint);
+      const lat = latitudeOrNull(typeof p.lat === 'number' ? p.lat : null);
+      const lon = longitudeOrNull(typeof p.lon === 'number' ? p.lon : null);
+      if (lat !== null && lon !== null) polygon.push({lat, lon});
+    }
+    windows.push({
+      startTime: capText(startTime, 40),
+      endTime: capText(endTime, 40),
+      polygon,
+      direction:
+        typeof w.direction === 'string' && w.direction.trim()
+          ? capText(w.direction, 20)
+          : null,
+      distanceKm: numInRange(
+        typeof w.distanceKm === 'number' ? w.distanceKm : null,
+        0,
+        2000,
+      ),
+      areas: arr(w.areas)
+        .filter((item): item is string => typeof item === 'string')
+        .slice(0, VOLCANO_AREAS_CAP)
+        .map(item => capText(item, 100)),
+    });
+  }
+  const ejectaDistanceKm = numInRange(
+    typeof a.ejectaDistanceKm === 'number' ? a.ejectaDistanceKm : null,
+    0,
+    200,
+  );
+  const ejectaSizeCm = numInRange(
+    typeof a.ejectaSizeCm === 'number' ? a.ejectaSizeCm : null,
+    0,
+    100,
+  );
+  if (!windows.length && ejectaDistanceKm === null) return null;
+  return {windows, ejectaDistanceKm, ejectaSizeCm};
 }
 
 /**
@@ -376,11 +622,17 @@ export function validateJmaDetail(value: unknown): JmaDetail | null {
   if (!('phenomena' in d) && !('headlineText' in d) && !('bodyText' in d)) {
     return null;
   }
+  const ashfall = validateAshfall(d.ashfall);
+  const volcanoName = textOrNull(d.volcanoName, 100);
   return {
     headlineText: textOrNull(d.headlineText, 900),
     bodyText: textOrNull(d.bodyText, 900),
     phenomena: stringList(d.phenomena, 8),
-    areas: stringList(d.areas, 12),
+    // ------- 火山電文だけ対象市町村の保持上限を広げる（parse 側と同条件）。 -----------
+    areas: stringList(
+      d.areas,
+      ashfall || volcanoName ? VOLCANO_AREAS_CAP : AREAS_CAP,
+    ).filter(area => area !== volcanoName),
     weather: stringList(d.weather, 4),
     wind: textOrNull(d.wind, 60),
     wave: textOrNull(d.wave, 60),
@@ -400,12 +652,13 @@ export function validateJmaDetail(value: unknown): JmaDetail | null {
       5,
     ),
     volcanoLevelLabel: textOrNull(d.volcanoLevelLabel, 100),
-    volcanoName: textOrNull(d.volcanoName, 100),
+    volcanoName,
     latitude: latitudeOrNull(
       typeof d.latitude === 'number' ? d.latitude : null,
     ),
     longitude: longitudeOrNull(
       typeof d.longitude === 'number' ? d.longitude : null,
     ),
+    ashfall,
   };
 }

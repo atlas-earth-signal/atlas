@@ -19,6 +19,16 @@ import {
 } from './jma-detail.ts';
 import type {JmaDetail} from './jma-detail.ts';
 import {arr, isoOrNull, mapLimit, obj, xmlTagText} from './shared.ts';
+import {
+  applyTsunamiDetail,
+  canonicalTsunamiTelegramUrl,
+  isNewTsunamiTelegramCode,
+  parseTsunamiDetail,
+  tsunamiDetailCacheGet,
+  tsunamiDetailCacheSet,
+  validateTsunamiDetail,
+} from './tsunami.ts';
+import type {TsunamiDetail} from './tsunami.ts';
 
 /**
  * ------------------------------------------------------------------
@@ -302,6 +312,12 @@ export function parseJmaXmlFeed(raw: string, feedName: string): EventInput[] {
   }
   const out: EventInput[] = [];
   const seen = new Set<string>();
+  // --------------------------------------------------------------
+  // 津波新旧電文（VTSE41/42・VTSE51/53）の同一発表は正規形 URL
+  // で束ね、情報量の多い新電文（b）を優先する。並行配信期間中は
+  // 同一バッチに両方が並ぶため、汎用の重複判定より先に処理する。
+  // --------------------------------------------------------------
+  const tsunamiPairIndex = new Map<string, {index: number; isNew: boolean}>();
   for (const m of [...raw.matchAll(/<entry>([\s\S]*?)<\/entry>/g)].slice(
     0,
     2000,
@@ -319,13 +335,31 @@ export function parseJmaXmlFeed(raw: string, feedName: string): EventInput[] {
     if (!kind) continue;
     const content = xmlTagText(block, 'content');
     const author = xmlTagText(block, 'name');
-    // ----------------------------------------------------------
-    // 同一バッチ内の同じ kind+author+headline は重複変種
-    // （例: 全般海上警報 H29/R08 の組）。最初を保持する。
-    // ----------------------------------------------------------
-    const dedupeKey = `${kind}|${author ?? ''}|${content ?? title}`;
-    if (seen.has(dedupeKey)) continue;
-    seen.add(dedupeKey);
+    const isTsunamiPair =
+      kind === 'tsunami' &&
+      (code === 'VTSE41' ||
+        code === 'VTSE42' ||
+        code === 'VTSE51' ||
+        code === 'VTSE53');
+    const tsunamiPairKey = isTsunamiPair
+      ? canonicalTsunamiTelegramUrl(id)
+      : null;
+    const keptPair = tsunamiPairKey
+      ? tsunamiPairIndex.get(tsunamiPairKey)
+      : undefined;
+    // ------- 保持済みが新電文、または今回が現行電文なら劣化コピーを捨てる。 -----------
+    if (keptPair && (keptPair.isNew || !isNewTsunamiTelegramCode(code))) {
+      continue;
+    }
+    if (!isTsunamiPair) {
+      // ----------------------------------------------------------
+      // 同一バッチ内の同じ kind+author+headline は重複変種
+      // （例: 全般海上警報 H29/R08 の組）。最初を保持する。
+      // ----------------------------------------------------------
+      const dedupeKey = `${kind}|${author ?? ''}|${content ?? title}`;
+      if (seen.has(dedupeKey)) continue;
+      seen.add(dedupeKey);
+    }
     let headline = content?.match(/^【([^】]+)】/)?.[1] ?? null;
     // ------------------------------------------------------------
     // 降灰予報の見出しは「火山名　桜島　降灰予報（定時）」の形。
@@ -342,12 +376,17 @@ export function parseJmaXmlFeed(raw: string, feedName: string): EventInput[] {
       /^(注意報|警報|警報・注意報|特別警報・警報・注意報)を解除/.test(
         afterHeadline,
       );
-    out.push({
+    const event: EventInput = {
       sourceId: 'jma-xml',
+      // ------------------------------------------------------------
+      // 津波新電文の externalId は現行コードへ寄せた正規形 URL と
+      // し、新旧どちらの形式で届いても同一発表が同じ行へ入る。
+      // 現行電文の externalId は従来どおり変わらない。
+      // ------------------------------------------------------------
       externalId:
         JMA_SET_KINDS.has(kind) && code && areaCode
           ? `jma-xml:${code}:${areaCode}`
-          : id,
+          : (tsunamiPairKey ?? id),
       kind,
       title: headline ?? title,
       // ----------------------------------------------------------
@@ -382,7 +421,25 @@ export function parseJmaXmlFeed(raw: string, feedName: string): EventInput[] {
             : null,
         sourceUpdatedAt: normalizeJstTimestamp(xmlTagText(block, 'updated')),
       },
-    });
+    };
+    if (tsunamiPairKey) {
+      if (keptPair) {
+        // ------- 現行電文を先に保持していた場合は新電文で置き換える。 -----------
+        out[keptPair.index] = event;
+        tsunamiPairIndex.set(tsunamiPairKey, {
+          index: keptPair.index,
+          isNew: true,
+        });
+      } else {
+        tsunamiPairIndex.set(tsunamiPairKey, {
+          index: out.length,
+          isNew: isNewTsunamiTelegramCode(code),
+        });
+        out.push(event);
+      }
+    } else {
+      out.push(event);
+    }
   }
   // ------- 履歴ウィンドウの再生を防ぐため系列ごとに最新だけ残す。 -----------
   return collapseJmaSetSeries(out);
@@ -488,14 +545,77 @@ export const jmaXmlAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
       ([url, detail]) =>
         `<!-- atlas-jma-detail:${url} -->\n${JSON.stringify(detail)}`,
     );
+    // --------------------------------------------------------------
+    // 津波電文（VTSE41/42・VTSE51/53）の詳細XML。予報区ごとの
+    // 警報レベル・予想高さ・到達時刻と、新電文の市町村名・補足
+    // 説明は Atom 見出しに無いため詳細文書から読む。津波電文は
+    // 件数が少ないので上限は小さく保ち、失敗しても見出しのみで
+    // イベント化する（次回ポーリングで再試行）。
+    // --------------------------------------------------------------
+    const tsunamiDetails = new Map<string, TsunamiDetail>();
+    const tsunamiToFetch: string[] = [];
+    for (const e of events) {
+      if (e.kind !== 'tsunami') continue;
+      const code = e.metadata?.code;
+      if (
+        code !== 'VTSE41' &&
+        code !== 'VTSE42' &&
+        code !== 'VTSE51' &&
+        code !== 'VTSE53'
+      ) {
+        continue;
+      }
+      const url = e.metadata?.telegramUrl;
+      if (
+        typeof url !== 'string' ||
+        !url.startsWith('https://www.data.jma.go.jp/') ||
+        tsunamiDetails.has(url) ||
+        tsunamiToFetch.includes(url)
+      ) {
+        continue;
+      }
+      const cached = tsunamiDetailCacheGet(url);
+      if (cached) tsunamiDetails.set(url, cached);
+      else if (tsunamiToFetch.length < 20) tsunamiToFetch.push(url);
+    }
+    await mapLimit(tsunamiToFetch, JMA_DETAIL_CONCURRENCY, async url => {
+      try {
+        const {body} = await fetchText(ctx, url, {}, 10_000);
+        const detail = parseTsunamiDetail(body);
+        tsunamiDetailCacheSet(url, detail);
+        tsunamiDetails.set(url, detail);
+      } catch {
+        /* ------- 今回のポーリングは見出しのみのイベント。次回再試行 ----------- */
+      }
+    });
+    const tsunamiParts = [...tsunamiDetails.entries()].map(
+      ([url, detail]) =>
+        `<!-- atlas-jma-tsunami:${url} -->\n${JSON.stringify(detail)}`,
+    );
     return {
-      body: [feedRaw, ...detailParts].join('\n'),
+      body: [feedRaw, ...detailParts, ...tsunamiParts].join('\n'),
       contentType: 'application/atom+xml',
     };
   },
   parse(raw) {
+    // ------- 津波詳細マーカーを先に切り離し、残りを従来どおり処理する。 -----------
+    const tsunamiDetails = new Map<string, TsunamiDetail>();
+    const tsunamiChunks = raw.split(/<!-- atlas-jma-tsunami:(\S+) -->\n?/);
+    const rawWithoutTsunami = tsunamiChunks[0]!;
+    for (let i = 1; i + 1 < tsunamiChunks.length; i += 2) {
+      try {
+        const detail = validateTsunamiDetail(
+          JSON.parse(tsunamiChunks[i + 1]!.split('\n')[0]!),
+        );
+        if (detail) tsunamiDetails.set(tsunamiChunks[i]!, detail);
+      } catch {
+        /* ------- 不正な形式の summary。見出しのみ ----------- */
+      }
+    }
     const details = new Map<string, JmaDetail>();
-    const chunks = raw.split(/<!-- atlas-jma-detail:(\S+) -->\n?/);
+    const chunks = rawWithoutTsunami.split(
+      /<!-- atlas-jma-detail:(\S+) -->\n?/,
+    );
     const feedRaw = chunks[0]!;
     for (let i = 1; i + 1 < chunks.length; i += 2) {
       try {
@@ -520,11 +640,47 @@ export const jmaXmlAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
       // ------- 同じ系列が複数フィードに出ても最新電文1件に集約する。 -----------
       out = collapseJmaSetSeries(out);
     }
-    if (!details.size) return out;
+    // --------------------------------------------------------------
+    // フィード跨ぎで新旧両形式が届いた場合も、同一 externalId
+    // （正規形 URL）では新電文（b）を優先して1件に絞る。
+    // --------------------------------------------------------------
+    const tsunamiByExternalId = new Map<string, number>();
+    const deduped: EventInput[] = [];
+    for (const e of out) {
+      const code = e.metadata?.code;
+      const isPair =
+        e.kind === 'tsunami' &&
+        typeof e.externalId === 'string' &&
+        (code === 'VTSE41' ||
+          code === 'VTSE42' ||
+          code === 'VTSE51' ||
+          code === 'VTSE53');
+      if (!isPair) {
+        deduped.push(e);
+        continue;
+      }
+      const index = tsunamiByExternalId.get(e.externalId as string);
+      if (index === undefined) {
+        tsunamiByExternalId.set(e.externalId as string, deduped.length);
+        deduped.push(e);
+      } else if (
+        isNewTsunamiTelegramCode(code as string) &&
+        !isNewTsunamiTelegramCode(deduped[index]!.metadata?.code as string)
+      ) {
+        deduped[index] = e;
+      }
+    }
+    out = deduped;
+    if (!details.size && !tsunamiDetails.size) return out;
     return out.map(e => {
       const url = e.metadata?.telegramUrl;
       const detail = typeof url === 'string' ? details.get(url) : undefined;
-      return detail ? applyJmaDetail(e, detail) : e;
+      const withDetail = detail ? applyJmaDetail(e, detail) : e;
+      const tsunamiDetail =
+        typeof url === 'string' ? tsunamiDetails.get(url) : undefined;
+      return tsunamiDetail
+        ? applyTsunamiDetail(withDetail, tsunamiDetail)
+        : withDetail;
     });
   },
 });

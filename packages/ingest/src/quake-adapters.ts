@@ -36,6 +36,7 @@ import {
   magnitudeOrNull,
   mapLimit,
   obj,
+  PREFECTURE_NAMES,
   xmlTagText,
 } from './shared.ts';
 import type {Obj} from './shared.ts';
@@ -170,7 +171,19 @@ export const p2pAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
       const eq = obj(it.earthquake);
       const hypo = obj(eq.hypocenter);
       const region = str(hypo.name);
-      const magnitude = magnitudeOrNull(num(hypo.magnitude));
+      /* ------------------
+         p2pの-1は「不明」のセンチネル（震度速報段階の
+         magnitude/depth/maxScale）。実値として保存すると
+         インシデント照合のマグニチュード帯や表示が壊れるため
+         nullへ倒す。
+         ------------------ */
+      const magnitudeRaw = num(hypo.magnitude);
+      const magnitude =
+        magnitudeRaw !== null && magnitudeRaw <= -1
+          ? null
+          : magnitudeOrNull(magnitudeRaw);
+      const depthRaw = num(hypo.depth);
+      const maxScaleRaw = num(eq.maxScale);
       const label = P2P_TITLE[code] ?? '地震情報';
       const count = num(it.count);
       const parts = [
@@ -212,7 +225,8 @@ export const p2pAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
           body: bodyParts.length ? bodyParts.join('') : null,
           region,
           magnitude,
-          depthKm: depthOrNull(num(hypo.depth)),
+          depthKm:
+            depthRaw !== null && depthRaw < 0 ? null : depthOrNull(depthRaw),
           latitude: latitudeOrNull(num(hypo.latitude)),
           longitude: longitudeOrNull(num(hypo.longitude)),
           // ------- 発生時刻はearthquake.time（it.timeは発表時刻）。 -----------
@@ -221,7 +235,8 @@ export const p2pAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
           ),
           metadata: {
             code,
-            maxScale: num(eq.maxScale),
+            maxScale:
+              maxScaleRaw !== null && maxScaleRaw > 0 ? maxScaleRaw : null,
             // ------- 観測点別震度と津波区分（分布図・embed・公開DTO用）。 -----------
             ...(intensityPoints.length ? {intensityPoints} : {}),
             ...(tsunamiStatus ? {tsunamiStatus} : {}),
@@ -264,14 +279,79 @@ export function parseWolfx(raw: string, sourceId: string): EventInput[] {
   const maxIntensity =
     str(it.MaxIntensity) ??
     (typeof it.MaxIntensity === 'number' ? String(it.MaxIntensity) : null);
+  /* ------------------
+     WarnAreaは細分区域ごとの予想震度（Shindo1=上限、Shindo2=下限
+     または不明）と到達予想時刻（Time）、警報/予報の別（Type）を
+     持つ。従来はChiiki名だけを残し震度を捨てていたため、wolfx
+     経路では予想震度分布を描けなかった。警報対象区域のみが載る
+     ため、予報級（警報基準未満）では空になる点は変わらない
+     （分布の正本はdmdss電文のForecast側）。
+     ------------------ */
+  const scaleCodeOf = (v: unknown): number | null => {
+    const label = str(v) ?? (typeof v === 'number' ? String(v) : null);
+    if (!label) return null;
+    const table: Record<string, number> = {
+      '1': 10,
+      '2': 20,
+      '3': 30,
+      '4': 40,
+      '5弱': 45,
+      '5-': 45,
+      '5強': 50,
+      '5+': 50,
+      '6弱': 55,
+      '6-': 55,
+      '6強': 60,
+      '6+': 60,
+      '7': 70,
+    };
+    return table[label.trim()] ?? null;
+  };
+  const prefOfArea = (name: string): string =>
+    PREFECTURE_NAMES.find(
+      pref =>
+        name.startsWith(pref) ||
+        name.startsWith(pref.replace(/(県|府|都)$/, '')),
+    ) ?? '';
+  const areaScales: {
+    pref: string;
+    name: string;
+    scale: number;
+    scaleTo: number | null;
+    lgFrom: null;
+    lgTo: null;
+  }[] = [];
+  const areaArrivals: {pref: string; arrivalTime: string}[] = [];
+  const warnAreaNames: string[] = [];
+  let warnTypeSeen = false;
+  for (const rawArea of arr(it.WarnArea).slice(0, 200)) {
+    const area = obj(rawArea);
+    const name = str(area.Chiiki) ?? str(area.Name) ?? str(rawArea);
+    if (!name) continue;
+    const capped = capText(name, 100);
+    warnAreaNames.push(capped);
+    if ((str(area.Type) ?? '').includes('警報')) warnTypeSeen = true;
+    const upper = scaleCodeOf(area.Shindo1);
+    const lower = scaleCodeOf(area.Shindo2);
+    const scale = lower ?? upper;
+    if (scale !== null) {
+      areaScales.push({
+        pref: prefOfArea(capped),
+        name: capped,
+        scale,
+        // ------- 下限不明で上限のみ判明する場合は「程度以上」扱い（99）。 -----------
+        scaleTo: lower === null ? 99 : upper,
+        lgFrom: null,
+        lgTo: null,
+      });
+    }
+    const arrival = normalizeJstTimestamp(str(area.Time));
+    if (arrival) {
+      areaArrivals.push({pref: prefOfArea(capped), arrivalTime: arrival});
+    }
+  }
   const warnAreas = [
-    ...new Set(
-      arr(it.WarnArea)
-        .slice(0, 200)
-        .map(a => str(obj(a).Chiiki) ?? str(obj(a).Name) ?? str(a))
-        .filter((a): a is string => a !== null)
-        .map(a => capText(a, 100)),
-    ),
+    ...new Set(warnAreaNames.map(name => prefOfArea(name) || name)),
   ];
   const bodyParts = [
     region
@@ -301,11 +381,18 @@ export function parseWolfx(raw: string, sourceId: string): EventInput[] {
       occurredAt: normalizeJstTimestamp(str(it.OriginTime)),
       metadata: {
         maxIntensity: maxIntensity ? capText(maxIntensity, 20) : null,
+        estScale: scaleCodeOf(it.MaxIntensity),
         isFinal: it.isFinal === true,
-        isWarn: it.isWarn === true,
+        isWarn: it.isWarn === true || warnTypeSeen,
         isCancel: it.isCancel === true,
-        serial: num(it.Serial) ?? str(it.Serial),
+        serial:
+          num(it.Serial) ??
+          (str(it.Serial) && Number.isInteger(Number(str(it.Serial)))
+            ? Number(str(it.Serial))
+            : null),
         warnAreas,
+        ...(areaScales.length ? {areaScales} : {}),
+        ...(areaArrivals.length ? {areaArrivals} : {}),
         reviewStatus: it.isFinal === true ? 'final' : 'preliminary',
         sourceUpdatedAt: normalizeJstTimestamp(str(it.AnnouncedTime)),
         announcedAt: normalizeJstTimestamp(str(it.AnnouncedTime)),

@@ -609,7 +609,19 @@ export function compatEventDto(
         cancel: bool(meta.isCancel) ?? bool(meta.cancel) ?? released,
         isFinal: bool(meta.isFinal) ?? false,
         hypocenter: event.region ?? '不明',
-        prefs: strList(meta.warnAreas),
+        /* ------------------
+           対象都道府県は警報対象（warnAreas）を優先し、予報級で
+           空の場合は予想震度分布（areaScales）の都道府県で補う。
+           ------------------ */
+        prefs: strList(meta.warnAreas).length
+          ? strList(meta.warnAreas)
+          : [
+              ...new Set(
+                arr(meta.areaScales)
+                  .map(raw => str(obj(raw).pref))
+                  .filter((p): p is string => p !== null),
+              ),
+            ],
       };
       if (client.eewMode === 'summary') {
         /* ------------------
@@ -651,7 +663,8 @@ export function compatEventDto(
             pref: str(a.pref) ?? '',
             name: str(a.name) ?? '',
             scale: scaleCode(a.scale) ?? num(a.scale) ?? estScale,
-            scaleTo: num(a.scaleTo) ?? 99,
+            /* ------- 上限不明（null）と「程度以上」（99）を区別して渡す。 ----------- */
+            scaleTo: a.scaleTo === null ? null : (num(a.scaleTo) ?? 99),
             lgFrom: num(a.lgFrom),
             lgTo: num(a.lgTo),
           };
@@ -660,7 +673,10 @@ export function compatEventDto(
           const a = obj(raw);
           return {
             pref: str(a.pref) ?? '',
-            arrivalTime: str(a.arrivalTime) ?? '',
+            /* ------- 到達予想時刻は契約のJSTテキスト形式で渡す。 ----------- */
+            arrivalTime: str(a.arrivalTime)
+              ? jstText(str(a.arrivalTime), updatedAt)
+              : '',
           };
         }),
         lgForecast:
@@ -690,6 +706,21 @@ export function compatEventDto(
             maxHeightLabel: str(a.maxHeightLabel),
             maxHeightValue: num(a.maxHeightValue),
             arrivalLabel: str(a.arrivalLabel),
+            // --------------------------------------------------
+            // 津波新電文（VTSE42/53）由来の追加項目。現行電文
+            // 由来では code/kindName/arrivalTime のみ入り、
+            // areaDetail は null、cities は空になる。
+            // --------------------------------------------------
+            code: str(a.code),
+            kindName: str(a.kindName),
+            arrivalTime: str(a.arrivalTime),
+            areaDetail: str(a.areaDetail),
+            cities: arr(a.cities)
+              .map(rawCity => {
+                const c = obj(rawCity);
+                return {name: str(c.name) ?? '', code: str(c.code)};
+              })
+              .filter(c => c.name !== ''),
           };
         })
         .filter(a => a.name !== '');
@@ -708,6 +739,11 @@ export function compatEventDto(
                   maxHeightLabel: null,
                   maxHeightValue: null,
                   arrivalLabel: null,
+                  code: null,
+                  kindName: null,
+                  arrivalTime: null,
+                  areaDetail: null,
+                  cities: [],
                 },
               ]
             : [],

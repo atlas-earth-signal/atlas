@@ -1889,3 +1889,55 @@ describe('web client compat fixes', () => {
     store.close();
   });
 });
+
+/* ------- 津波新電文（VTSE42/53）の市町村名・補足説明のDTO出力 ----------- */
+describe('compat tsunami areas (VTSE42/53)', () => {
+  test('areas に cities / areaDetail / arrivalTime が通る', async () => {
+    const {store, app} = setup();
+    store.upsertEvent(
+      {
+        sourceId: 'jma-xml',
+        externalId:
+          'https://www.data.jma.go.jp/developer/xml/data/20110311144959_0_VTSE41_010000.xml',
+        kind: 'tsunami',
+        title: '大津波警報・津波警報・津波注意報・津波予報',
+        region: '気象庁',
+        occurredAt: NOW.toISOString(),
+        metadata: {
+          code: 'VTSE42',
+          grade: 'MajorWarning',
+          cancelled: false,
+          areas: [
+            {
+              name: '愛知県外海',
+              code: '390',
+              grade: 'Warning',
+              kindName: '津波警報',
+              kindCode: '51',
+              lastKindName: '津波なし',
+              maxHeightLabel: '高い',
+              maxHeightValue: null,
+              arrivalTime: '2011-03-11T15:30:00+09:00',
+              arrivalLabel: '15:30',
+              areaDetail: '伊良湖岬から東の太平洋沿岸',
+              cities: [{name: '豊橋市（太平洋沿岸）', code: '2320151'}],
+            },
+          ],
+        },
+      },
+      NOW,
+    );
+    const events = await eventsOf(app, '/v1/events?kind=tsunami', AEGIS_TOKEN);
+    expect(events).toHaveLength(1);
+    expect(events[0]?.grade).toBe('MajorWarning');
+    const areas = events[0]?.areas as Record<string, unknown>[];
+    expect(areas).toHaveLength(1);
+    expect(areas[0]?.name).toBe('愛知県外海');
+    expect(areas[0]?.areaDetail).toBe('伊良湖岬から東の太平洋沿岸');
+    expect(areas[0]?.arrivalTime).toBe('2011-03-11T15:30:00+09:00');
+    expect(areas[0]?.cities).toEqual([
+      {name: '豊橋市（太平洋沿岸）', code: '2320151'},
+    ]);
+    store.close();
+  });
+});

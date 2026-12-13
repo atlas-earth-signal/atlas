@@ -33,6 +33,7 @@ export type {TileMaxLevel} from './tile-adapters.ts';
 export {
   buildDmdssSocketRequest,
   decodeDmdssBody,
+  DMDSS_ALL_CLASSIFICATIONS,
   DMDSS_API_BASE,
   DMDSS_CLASSIFICATIONS_KEY,
   DMDSS_CREDENTIAL_KEY,
