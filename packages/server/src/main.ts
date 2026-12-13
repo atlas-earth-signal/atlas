@@ -215,7 +215,12 @@ async function main(): Promise<void> {
         {eventId: event.id, transition, error: safeErrorMessage(err)},
       );
     }
-    recordLatency(event, transition);
+    /* ------------------
+       初期同期（起動直後の遡及取得）は配信の遅れではないため
+       実測に含めない。再起動のたびに古い情報源時刻のサンプルで
+       集計が汚れるのを防ぐ。
+       ------------------ */
+    if (!ctx?.initialSync) recordLatency(event, transition);
     /* ------------------
        互換API・公開SSEへの配信は個別に隔離する。片方の例外で
        もう片方や後段処理を止めない。
