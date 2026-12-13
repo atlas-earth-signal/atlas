@@ -1126,6 +1126,106 @@ describe('compat event image', () => {
     store.close();
   });
 
+  test('停電集約DTOに市区町村別差分（新たに／増加／復旧）が付く', async () => {
+    const {store, app} = setup();
+    const seed = (
+      externalId: string,
+      municipality: string,
+      households: number,
+      at: Date,
+    ) =>
+      store.upsertEvent(
+        {
+          sourceId: 'power-outage',
+          externalId,
+          kind: 'power-outage',
+          title: `停電情報 関西電力 和歌山県${municipality} 約${households}軒`,
+          region: `和歌山県${municipality}`,
+          occurredAt: at.toISOString(),
+          metadata: {
+            company: 'kansai',
+            companyName: '関西電力',
+            prefecture: '和歌山県',
+            prefectureCode: '30',
+            municipality,
+            households,
+            scopeKey: 'kansai:30',
+          },
+        },
+        at,
+      );
+    seed('kansai-wakayama-hashimoto', '橋本市', 10, NOW);
+    const hashimotoSeed = seed(
+      'kansai-wakayama-hashimoto',
+      '橋本市',
+      25,
+      new Date(NOW.getTime() + 600_000),
+    );
+    seed(
+      'kansai-wakayama-tanabe',
+      '田辺市',
+      5,
+      new Date(NOW.getTime() + 600_000),
+    );
+    const events = await eventsOf(
+      app,
+      '/v1/events?kind=power-outage',
+      AEGIS_TOKEN,
+    );
+    const dto = events.find(e => e.kind === 'power-outage')!;
+    const munis = dto.municipalities as Record<string, unknown>[];
+    const hashimoto = munis.find(m => m.name === '橋本市')!;
+    expect(hashimoto).toMatchObject({
+      households: 25,
+      status: 'ongoing',
+      change: 'increased',
+      previousHouseholds: 10,
+      deltaHouseholds: 15,
+    });
+    const tanabe = munis.find(m => m.name === '田辺市')!;
+    expect(tanabe).toMatchObject({change: 'new', deltaHouseholds: 5});
+
+    /* ------------------
+       部分復旧のライブフレームでは、復旧した市区町村が
+       集約DTOから消えずに復旧差分として残る。
+       ------------------ */
+    const closed = store.closeMissingActiveSetEvents({
+      sourceId: 'power-outage',
+      kinds: ['power-outage'],
+      presentFingerprints: new Set([hashimotoSeed.event.fingerprint]),
+      scopes: ['kansai:30'],
+      complete: false,
+      closure: 'resolved',
+      now: new Date(NOW.getTime() + 1200_000),
+    });
+    expect(closed).toHaveLength(1);
+    const res = await app.handle(req('/v1/stream', AEGIS_TOKEN));
+    const reader = res.body!.getReader();
+    const decoder = new TextDecoder();
+    let text = '';
+    const pump = (async () => {
+      for (;;) {
+        const {value, done} = await reader.read();
+        if (done) break;
+        text += decoder.decode(value, {stream: true});
+      }
+    })();
+    try {
+      app.compat.publishTransition(closed[0]!, 'recovered');
+      for (let i = 0; i < 100 && !text.includes('"change":"recovered"'); i++) {
+        await new Promise(r => setTimeout(r, 10));
+      }
+      expect(text).toContain('田辺市');
+      expect(text).toContain('"change":"recovered"');
+      expect(text).toContain('"previousHouseholds":5');
+      expect(text).toContain('"totalHouseholds":25');
+    } finally {
+      await reader.cancel();
+      await pump;
+      store.close();
+    }
+  });
+
   test('PNG不可環境では501 png_unavailable', async () => {
     const {store, app} = setup({ATLAS_FLASH_IMAGE_PNG: 'off'});
     seedAll(store);

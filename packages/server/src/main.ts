@@ -151,6 +151,50 @@ async function main(): Promise<void> {
         config.enabledSources.includes(a.id),
       )
     : IMPLEMENTED_ADAPTERS.filter(a => !OPT_IN_SOURCE_IDS.includes(a.id));
+  /* ------------------
+     配信時間の実測サンプルを記録する。情報源時刻は発生／発表時刻
+     （occurredAt、無ければメタデータの発表・報告時刻）、検知時刻は
+     内容変更時刻、判定時刻は配信エンキュー完了時点とする。
+     互換API送出時刻は実際のSSE送出時にcompat側が後付けするため、
+     ここではnullで記録し、publishTransitionより前に置く。
+     計測失敗で配信を止めない。
+     ------------------ */
+  const recordLatency = (
+    event: Parameters<typeof delivery.enqueue>[0],
+    transition: Parameters<typeof delivery.enqueue>[1],
+  ): void => {
+    try {
+      const meta = event.metadata ?? {};
+      const metaTime = (key: string): string | null =>
+        typeof meta[key] === 'string' && meta[key] !== ''
+          ? (meta[key] as string)
+          : null;
+      const now = new Date();
+      store.recordLatencySample(
+        {
+          eventId: event.id,
+          sourceId: event.sourceId,
+          kind: event.kind,
+          transition,
+          sourceAt:
+            event.occurredAt ??
+            metaTime('reportedAt') ??
+            metaTime('announcedAt') ??
+            metaTime('reportDatetime'),
+          detectedAt: event.updatedAt ?? now.toISOString(),
+          decidedAt: now.toISOString(),
+          compatSentAt: null,
+        },
+        now,
+      );
+    } catch (err) {
+      logger.warn('配信時間の実測記録に失敗しました', {
+        eventId: event.id,
+        transition,
+        error: safeErrorMessage(err),
+      });
+    }
+  };
   onTransition = (event, transition, ctx) => {
     // --------------------------------------------------------------
     // 配信エンキュー失敗でソースを失敗扱いにしてはならない（取得は成功し
@@ -171,6 +215,7 @@ async function main(): Promise<void> {
         {eventId: event.id, transition, error: safeErrorMessage(err)},
       );
     }
+    recordLatency(event, transition);
     /* ------------------
        互換API・公開SSEへの配信は個別に隔離する。片方の例外で
        もう片方や後段処理を止めない。
@@ -324,6 +369,7 @@ async function main(): Promise<void> {
         // 内部ソース／EEW-offは、期限切れ通知を含め、公開ストリームに
         // 決して現れない。
         // -----------------------------------------------------
+        recordLatency(event, 'expired');
         /* ------------------
            1件の失敗で残りの期限切れ通知を失わないよう、
            イベント単位・配信先単位で隔離する（DB上は既に

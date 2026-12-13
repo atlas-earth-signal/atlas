@@ -151,6 +151,14 @@ taiwan-admin / marine-areas / aegis-boundaries。
   フレームは約1.5秒束ねて最終状態の1フレームで送る。同一
   ポーリングで複数市区町村が同時に遷移しても、ほぼ同一内容の
   フレームが連続して重複投稿になることはない。
+- 停電の `municipalities[]` には市区町村ごとの差分が付く:
+  `status`（`ongoing` / `recovered`）、`change`（`new` 新たに /
+  `ongoing` 継続 / `increased` 増加 / `decreased` 減少 /
+  `recovered` 復旧 / `unknown` 前回値なし）、`previousHouseholds`、
+  `deltaHouseholds`。部分復旧のライブフレームでは復旧した市区町村も
+  `households: 0`・`change: "recovered"` で残り、集約合計には
+  0戸として寄与する。REST／リプレイの現在集合には復旧済み
+  市区町村は含まれない。
 - 河川・ダムの名称は上流の現在値ファイルに含まれない（コードのみ）。
   運用者が `ATLAS_MASTER_DIR/kawabou-names.json` に
   `{stations:{<観測所コード>:{stationName,riverName,systemName}},

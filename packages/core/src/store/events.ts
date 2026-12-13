@@ -322,6 +322,40 @@ export abstract class EventStore extends ArchiveStore {
         );
     } else {
       /* ------------------
+         停電は市区町村別差分（新たに／継続／増加／復旧）の判定材料と
+         して、前回の戸数と状態をメタデータへ保持する。戸数・状態が
+         変わった時だけ前回値を差し替え、変化のない再ポーリングでは
+         直近の差分をそのまま持ち越す。previous*自体は内容変更では
+         ないため、下のstableMetadataから除く。
+         ------------------ */
+      let effectiveInput = input;
+      if (input.kind === 'power-outage' && !carried.stale) {
+        const prevMeta = prev.metadata ?? {};
+        const prevHouseholds =
+          typeof prevMeta.households === 'number' ? prevMeta.households : null;
+        const curMeta = input.metadata ?? {};
+        const curHouseholds =
+          typeof curMeta.households === 'number' ? curMeta.households : null;
+        const diffChanged =
+          prevHouseholds !== curHouseholds || prev.status !== status;
+        effectiveInput = {
+          ...input,
+          metadata: {
+            ...curMeta,
+            previousHouseholds: diffChanged
+              ? prevHouseholds
+              : typeof prevMeta.previousHouseholds === 'number'
+                ? prevMeta.previousHouseholds
+                : null,
+            previousStatus: diffChanged
+              ? prev.status
+              : typeof prevMeta.previousStatus === 'string'
+                ? prevMeta.previousStatus
+                : null,
+          },
+        };
+      }
+      /* ------------------
          updated_atは、コンテンツハッシュがカバーしないメタデータのみの
          変更（複数種別でスナップショット値がメタデータに入る）を含む、
          あらゆる可視変更で進む。変化のない再ポーリングは
@@ -329,19 +363,28 @@ export abstract class EventStore extends ArchiveStore {
          再発表のたびに変わる揮発値で、内容変更ではないため除く
          （値は保存側で最新へ更新するが updated_at は進めない）。
          ------------------ */
-      const metadataJson = JSON.stringify(input.metadata ?? {});
+      const metadataJson = JSON.stringify(effectiveInput.metadata ?? {});
       const stableMetadata = (meta: Record<string, unknown>): string => {
-        const {telegramUrl, sourceUpdatedAt, feed, ...rest} = meta;
+        const {
+          telegramUrl,
+          sourceUpdatedAt,
+          feed,
+          previousHouseholds,
+          previousStatus,
+          ...rest
+        } = meta;
         void telegramUrl;
         void sourceUpdatedAt;
         void feed;
+        void previousHouseholds;
+        void previousStatus;
         return canonicalJson(rest);
       };
       const changed =
         transition !== 'unchanged' ||
         prev.status !== status ||
         stableMetadata(prev.metadata ?? {}) !==
-          stableMetadata(input.metadata ?? {});
+          stableMetadata(effectiveInput.metadata ?? {});
       this.db
         .query(
           `UPDATE events SET content_hash=?, kind=?, title=?, body=?, region=?, severity=?, status=?,
@@ -805,6 +848,19 @@ export abstract class EventStore extends ArchiveStore {
       if (scopeKey === null && !opts.complete) continue;
       const metadata = {
         ...event.metadata,
+        /* ------------------
+           停電の復旧差分: 閉鎖直前の戸数と状態を前回値として残す。
+           現在戸数はメタデータに残るが、DTO側は復旧として0戸で出す。
+           ------------------ */
+        ...(event.kind === 'power-outage'
+          ? {
+              previousHouseholds:
+                typeof event.metadata.households === 'number'
+                  ? event.metadata.households
+                  : null,
+              previousStatus: event.status,
+            }
+          : {}),
         closure: {
           reason: 'active-set-absent',
           at: now.toISOString(),

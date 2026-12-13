@@ -136,12 +136,20 @@ DBオープン失敗も、取得・配信を始める前に検出して終了す
 | 手段 | 用途 |
 |---|---|
 | `GET /healthz` | 死活確認のみ（内部状態は一切返さない）。LB/監視のヘルスチェック用 |
-| `GET /api/v1/ops/status`（operator） | 運用状態サマリ: 情報源の障害・陳腐化、集約/承認の滞留、直近配信失敗、DBサイズ、時計/TZ。`status: ok/degraded` と日本語 `warnings[]` |
+| `GET /api/v1/ops/status`（operator） | 運用状態サマリ: 情報源の障害・陳腐化、集約/承認の滞留、直近配信失敗、配信時間の実測（`deliveryLatency`、直近7日・種別ごと）、DBサイズ、時計/TZ。`status: ok/degraded` と日本語 `warnings[]` |
 | `GET /api/v1/sources`（管理DTO） | 情報源ごとの最終成功・連続失敗・エラー分類・次回実行・サーキットブレーカー |
 | `GET /api/v1/deliveries`（operator） | 配信ジョブ一覧（payloadは既定で省略、`?includePayload=1` で取得） |
 | `GET /api/v1/delivery-decisions`（operator） | 集約・繰り越し・抑制等の判定監査 |
 | ログ（JSON lines） | `ingest failed` / `delivery failed permanently` / 10分ごとの劣化サマリ警告など |
 
+- 配信時間の実測: 遷移ごとに情報源時刻（発生／発表）・検知時刻・
+  配信判定時刻・互換APIのSSE送出時刻を `delivery_latency_samples`
+  へ記録する。`ops/status` の `deliveryLatency.kinds[]` が種別ごとに
+  件数と各段階の中央値・95パーセンタイル・最大（秒、情報源時刻起点）
+  を返す。情報源時刻が無い・検知より未来（予報の対象時刻等）・
+  7日を超えるサンプルは `excluded` として集計から除く。互換APIへ
+  送出されなかった遷移（リスナー不在・重複抑制等）は送出段階の
+  件数に入らない。サンプルの保持期間はイベント保持期間と共有する。
 - 情報源の取得失敗は「イベント無し」ではなく障害として記録される
   （既存イベントを解決・失効させたり復旧通知を出したりしない）。
   連続5回失敗でサーキットブレーカーが15分開く。

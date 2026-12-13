@@ -312,6 +312,10 @@ export abstract class MiscStore extends ApprovalStore {
       this.db
         .query('DELETE FROM delivery_decisions WHERE created_at < ?')
         .run(cutoff);
+      // ------- 配信時間の実測サンプルもイベント保持期間を共有する。 -----------
+      this.db
+        .query('DELETE FROM delivery_latency_samples WHERE created_at < ?')
+        .run(cutoff);
       this.db
         .query(
           "DELETE FROM approval_requests WHERE status != 'pending' AND created_at < ?",

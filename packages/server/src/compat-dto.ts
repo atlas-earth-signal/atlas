@@ -432,6 +432,66 @@ export interface CompatDtoOptions {
   live?: boolean;
   kawabouNames?: KawabouNames | null;
 }
+/* ------------------
+   停電の市区町村別差分。storeが保持する前回戸数・前回状態から、
+   新たに（new）／継続（ongoing）／増加（increased）／減少
+   （decreased）／復旧（recovered）を判定する。前回値が無く
+   初検知でもない既存行は unknown とし、推測で新たにしない。
+   ------------------ */
+function outageChangeOf(event: AtlasEvent): {
+  status: 'ongoing' | 'recovered';
+  change:
+    'new' | 'ongoing' | 'increased' | 'decreased' | 'recovered' | 'unknown';
+  previousHouseholds: number | null;
+  deltaHouseholds: number | null;
+} {
+  const meta = event.metadata ?? {};
+  const households = num(meta.households);
+  const previousHouseholds = num(meta.previousHouseholds);
+  const previousStatus = str(meta.previousStatus);
+  if (event.status !== 'active') {
+    const previous = previousHouseholds ?? households;
+    return {
+      status: 'recovered',
+      change: 'recovered',
+      previousHouseholds: previous,
+      deltaHouseholds: previous === null ? null : -previous,
+    };
+  }
+  const firstSeen = event.firstSeenAt === (event.updatedAt ?? event.lastSeenAt);
+  if (previousStatus !== null && previousStatus !== 'active') {
+    return {
+      status: 'ongoing',
+      change: 'new',
+      previousHouseholds,
+      deltaHouseholds:
+        households === null ? null : households - (previousHouseholds ?? 0),
+    };
+  }
+  if (previousHouseholds === null) {
+    return {
+      status: 'ongoing',
+      change: firstSeen ? 'new' : 'unknown',
+      previousHouseholds: null,
+      deltaHouseholds: firstSeen ? households : null,
+    };
+  }
+  const delta = households === null ? null : households - previousHouseholds;
+  return {
+    status: 'ongoing',
+    change:
+      delta === null
+        ? 'unknown'
+        : delta > 0
+          ? 'increased'
+          : delta < 0
+            ? 'decreased'
+            : 'ongoing',
+    previousHouseholds,
+    deltaHouseholds: delta,
+  };
+}
+
 /** ------- イベント1件を互換クライアント向けDTOへ変換する。見せない場合はnull。 ----------- */
 export function compatEventDto(
   event: AtlasEvent,
@@ -1376,6 +1436,38 @@ export function compatEventDto(
           ? null
           : `${lessThan ? '約' : ''}${households}戸${lessThan ? '未満' : ''}`);
       const muniName = str(meta.municipality) ?? event.region ?? '不明';
+      const change = outageChangeOf(event);
+      /* ------------------
+         市区町村ごとに状態と差分を付ける。復旧した市区町村は
+         households=0 とし、前回戸数と差分で復旧が分かるようにする
+         （集約DTOの合計にも0として寄与する）。メタデータに
+         市区町村一覧を持つ形式では前回値が市区町村単位で無いため、
+         復旧以外は unknown とする。
+         ------------------ */
+      const municipalities = arr(meta.municipalities).length
+        ? arr(meta.municipalities).map(raw => {
+            const muni = obj(raw);
+            return {
+              ...muni,
+              status: released ? 'recovered' : 'ongoing',
+              change: released ? 'recovered' : 'unknown',
+              previousHouseholds: null,
+              deltaHouseholds: null,
+            };
+          })
+        : [
+            {
+              name: muniName,
+              households: released ? 0 : households,
+              householdsLabel: released ? '0戸' : label,
+              lessThan: released ? false : lessThan,
+              districts: arr(meta.districts),
+              status: change.status,
+              change: change.change,
+              previousHouseholds: change.previousHouseholds,
+              deltaHouseholds: change.deltaHouseholds,
+            },
+          ];
       return {
         ...base,
         utilityId: str(meta.utilityId) ?? str(meta.company),
@@ -1384,17 +1476,7 @@ export function compatEventDto(
         prefName:
           str(meta.prefName) ?? str(meta.prefecture) ?? event.region ?? '不明',
         prefCode: str(meta.prefCode) ?? str(meta.prefectureCode),
-        municipalities: arr(meta.municipalities).length
-          ? arr(meta.municipalities)
-          : [
-              {
-                name: muniName,
-                households,
-                householdsLabel: label,
-                lessThan,
-                districts: arr(meta.districts),
-              },
-            ],
+        municipalities,
         status: released ? 'recovered' : 'ongoing',
         totalHouseholds: num(meta.totalHouseholds) ?? households,
         totalHouseholdsLabel: str(meta.totalHouseholdsLabel) ?? label,
