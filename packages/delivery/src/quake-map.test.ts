@@ -12,6 +12,7 @@ import {
   municipalityRegions,
   prefectureAtPoint,
   prefectureBorderSegments,
+  prefectureWithinBounds,
   regionRepresentativePoint,
   regionScalesOf,
   renderQuakeDistributionSvg,
@@ -272,5 +273,41 @@ describe('quake intensity distribution map', () => {
     expect(prefectureAtPoint(127.68, 26.21)).toBe('沖縄県');
     // ------- 海上はnull（強調を捏造しない）。 -----------
     expect(prefectureAtPoint(142.0, 38.5)).toBeNull();
+  });
+
+  test('prefecture within bounds uses land area inside the bounds', () => {
+    // ------- zoom 8タイル8/219/106（奄美諸島西部を含む範囲）。 -----------
+    expect(
+      prefectureWithinBounds(
+        127.96875,
+        28.304380682962773,
+        129.375,
+        29.535229562948455,
+      ),
+    ).toBe('鹿児島県');
+    // ------- その西隣8/218/106は範囲内に陸地が無くnull。 -----------
+    expect(
+      prefectureWithinBounds(
+        126.5625,
+        28.304380682962773,
+        127.96875,
+        29.535229562948455,
+      ),
+    ).toBeNull();
+    // ------------------
+    // 8/219/107は沖縄県の島嶼も少し含むが、範囲内の陸地は
+    // 鹿児島県（奄美諸島）が広いため鹿児島県を採る。
+    // ------------------
+    expect(
+      prefectureWithinBounds(
+        127.96875,
+        27.05912578437406,
+        129.375,
+        28.304380682962773,
+      ),
+    ).toBe('鹿児島県');
+    // ------- 不正な範囲は都道府県を捏造せずnull。 -----------
+    expect(prefectureWithinBounds(129.375, 28.3, 127.96875, 29.5)).toBeNull();
+    expect(prefectureWithinBounds(Number.NaN, 28.3, 129.375, 29.5)).toBeNull();
   });
 });

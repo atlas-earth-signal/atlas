@@ -16,6 +16,7 @@ import {
   type Kind,
 } from '@atlas/core';
 import {SOURCES} from '@atlas/ingest';
+import {prefectureWithinBounds} from '@atlas/delivery';
 import type {PublicPolicy} from './public-policy.ts';
 
 /** ------- 互換APIが名乗るバージョン文字列。クライアントの互換判定に使われるため勝手に変えない。 ----------- */
@@ -168,6 +169,54 @@ function prefCodeOf(prefName: string | null): string {
   const idx = JP_PREFECTURES.findIndex(p => p.name === prefName);
   return idx >= 0 ? String(idx + 1).padStart(2, '0') : '';
 }
+/* ------- タイル範囲内の陸地による都道府県判定 ----------- */
+/* ------------------
+   タイル中心が海上だと中心判定では都道府県が決まらず、集約単位が
+   「不明」になってスナップショットごとに再投稿される。中心で
+   決まる既存の帰属は変えず、決まらない場合だけ、タイル範囲内に
+   ある陸地（市区町村ポリゴン、国土数値情報N03由来）で最も広い
+   都道府県へ帰属させる。範囲内に陸地が無ければ不明のままにする。
+   タイル座標はmetadata.tileの{x, y, zoom}（Webメルカトル、
+   キキクル／雷ナウキャストはzoom 8）から範囲を復元する。
+   ------------------ */
+const tilePrefectureCache = new Map<string, string | null>();
+
+function tilePrefectureOf(event: AtlasEvent): string | null {
+  const tile = obj(event.metadata.tile);
+  const x = num(tile.x);
+  const y = num(tile.y);
+  const zoom = num(tile.zoom);
+  if (
+    x === null ||
+    y === null ||
+    zoom === null ||
+    !Number.isInteger(x) ||
+    !Number.isInteger(y) ||
+    !Number.isInteger(zoom) ||
+    zoom < 0 ||
+    zoom > 22
+  ) {
+    return null;
+  }
+  const n = 2 ** zoom;
+  if (x < 0 || x >= n || y < 0 || y >= n) return null;
+  const cacheKey = `${zoom}/${x}/${y}`;
+  const cached = tilePrefectureCache.get(cacheKey);
+  if (cached !== undefined) return cached;
+  const latitudeAt = (tileY: number): number =>
+    (Math.atan(Math.sinh(Math.PI - (2 * Math.PI * tileY) / n)) * 180) / Math.PI;
+  const pref = prefectureWithinBounds(
+    (x / n) * 360 - 180,
+    latitudeAt(y + 1),
+    ((x + 1) / n) * 360 - 180,
+    latitudeAt(y),
+  );
+  // ------- 任意座標でキャッシュが際限なく増えないよう上限で捨てる。 -----------
+  if (tilePrefectureCache.size >= 1024) tilePrefectureCache.clear();
+  tilePrefectureCache.set(cacheKey, pref);
+  return pref;
+}
+
 function prefNameOf(event: AtlasEvent): string | null {
   const meta = event.metadata;
   const named = str(meta.prefName) ?? str(meta.prefecture);
@@ -176,9 +225,10 @@ function prefNameOf(event: AtlasEvent): string | null {
     return event.region;
   }
   if (event.latitude !== null && event.longitude !== null) {
-    return prefectureAt(event.latitude, event.longitude);
+    const byCenter = prefectureAt(event.latitude, event.longitude);
+    if (byCenter) return byCenter;
   }
-  return null;
+  return tilePrefectureOf(event);
 }
 function sourceUrlOf(event: AtlasEvent): string | null {
   const meta = event.metadata;

@@ -306,6 +306,155 @@ export function prefectureAtPoint(lon: number, lat: number): string | null {
   return null;
 }
 
+/* ------- 範囲内陸地による都道府県判定 ----------- */
+
+/**
+ * ------------------------------------------------------------------
+ * リングを経緯度bboxで切り取り、残った部分の面積（度^2）を返す。
+ * Sutherland–Hodgman法で4辺へ順に切り取るため、範囲の縁を
+ * またぐ島嶼・沿岸も、範囲内にある分だけを数える。
+ * ------------------------------------------------------------------
+ */
+function clippedRingArea(
+  ring: [number, number][],
+  minLon: number,
+  minLat: number,
+  maxLon: number,
+  maxLat: number,
+): number {
+  let points = ring;
+  const edges: {
+    inside: (point: [number, number]) => boolean;
+    intersect: (
+      from: [number, number],
+      to: [number, number],
+    ) => [number, number];
+  }[] = [
+    {
+      inside: point => point[0] >= minLon,
+      intersect: (from, to) => {
+        const t = (minLon - from[0]) / (to[0] - from[0]);
+        return [minLon, from[1] + t * (to[1] - from[1])];
+      },
+    },
+    {
+      inside: point => point[0] <= maxLon,
+      intersect: (from, to) => {
+        const t = (maxLon - from[0]) / (to[0] - from[0]);
+        return [maxLon, from[1] + t * (to[1] - from[1])];
+      },
+    },
+    {
+      inside: point => point[1] >= minLat,
+      intersect: (from, to) => {
+        const t = (minLat - from[1]) / (to[1] - from[1]);
+        return [from[0] + t * (to[0] - from[0]), minLat];
+      },
+    },
+    {
+      inside: point => point[1] <= maxLat,
+      intersect: (from, to) => {
+        const t = (maxLat - from[1]) / (to[1] - from[1]);
+        return [from[0] + t * (to[0] - from[0]), maxLat];
+      },
+    },
+  ];
+  for (const edge of edges) {
+    if (!points.length) return 0;
+    const clipped: [number, number][] = [];
+    let from = points[points.length - 1]!;
+    let fromInside = edge.inside(from);
+    for (const to of points) {
+      const toInside = edge.inside(to);
+      if (toInside) {
+        if (!fromInside) clipped.push(edge.intersect(from, to));
+        clipped.push(to);
+      } else if (fromInside) {
+        clipped.push(edge.intersect(from, to));
+      }
+      from = to;
+      fromInside = toInside;
+    }
+    points = clipped;
+  }
+  let twiceArea = 0;
+  for (let i = 0; i < points.length; i++) {
+    const [x1, y1] = points[i]!;
+    const [x2, y2] = points[(i + 1) % points.length]!;
+    twiceArea += x1 * y2 - x2 * y1;
+  }
+  return Math.abs(twiceArea) / 2;
+}
+
+/**
+ * ------------------------------------------------------------------
+ * 経緯度bbox内にある陸地が最も広い都道府県名（市区町村
+ * ポリゴンで判定）。中心が海上のタイルでも、範囲内に島嶼や
+ * 沿岸があればその都道府県へ帰属できる。範囲内に陸地が
+ * 無ければnullを返し、都道府県を捏造しない。
+ *
+ * 面積は度^2の近似で、同一範囲内での都道府県間の比較にだけ
+ * 使う。穴リングも面積へ含める近似だが、穴は通常その
+ * 市区町村と同じ都道府県に囲まれるため、最大の都道府県の
+ * 選択は実質的に変わらない。同面積では市区町村データの
+ * 並びで先の都道府県を採り、結果を決定的にする。
+ * ------------------------------------------------------------------
+ */
+export function prefectureWithinBounds(
+  minLon: number,
+  minLat: number,
+  maxLon: number,
+  maxLat: number,
+): string | null {
+  if (
+    ![minLon, minLat, maxLon, maxLat].every(Number.isFinite) ||
+    minLon < -180 ||
+    maxLon > 180 ||
+    minLat < -90 ||
+    maxLat > 90 ||
+    minLon >= maxLon ||
+    minLat >= maxLat
+  ) {
+    return null;
+  }
+  const areaByPref = new Map<string, number>();
+  for (const shape of base().all) {
+    if (
+      shape.bbox[0] > maxLon ||
+      shape.bbox[2] < minLon ||
+      shape.bbox[1] > maxLat ||
+      shape.bbox[3] < minLat
+    ) {
+      continue;
+    }
+    let area = 0;
+    for (let r = 0; r < shape.rings.length; r++) {
+      const ringBbox = shape.ringBboxes[r]!;
+      if (
+        ringBbox[0] > maxLon ||
+        ringBbox[2] < minLon ||
+        ringBbox[1] > maxLat ||
+        ringBbox[3] < minLat
+      ) {
+        continue;
+      }
+      area += clippedRingArea(shape.rings[r]!, minLon, minLat, maxLon, maxLat);
+    }
+    if (area > 0) {
+      areaByPref.set(shape.pref, (areaByPref.get(shape.pref) ?? 0) + area);
+    }
+  }
+  let best: string | null = null;
+  let bestArea = 0;
+  for (const [pref, area] of areaByPref) {
+    if (area > bestArea) {
+      bestArea = area;
+      best = pref;
+    }
+  }
+  return best;
+}
+
 const representativeCache = new Map<string, [number, number] | null>();
 
 /**

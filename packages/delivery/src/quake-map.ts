@@ -36,6 +36,7 @@ export {
   municipalityRegions,
   prefectureAtPoint,
   prefectureBorderSegments,
+  prefectureWithinBounds,
   regionRepresentativePoint,
   regionScalesOf,
   type JapanMunicipalityShape,

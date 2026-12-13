@@ -12,8 +12,15 @@ import {mkdtempSync, writeFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {Store, createLogger, parseConfig, type EventInput} from '@atlas/core';
+import {
+  Store,
+  createLogger,
+  parseConfig,
+  type AtlasEvent,
+  type EventInput,
+} from '@atlas/core';
 import {createApp} from './app.ts';
+import {aggregateGroupOf} from './compat-dto.ts';
 import {FORECAST_CAPITALS} from './compat.ts';
 
 const silent = createLogger('test', () => {});
@@ -643,6 +650,99 @@ async function eventsOf(
   const body = (await res.json()) as {events: Record<string, unknown>[]};
   return body.events;
 }
+
+/* ------- タイル集約の都道府県判定 ----------- */
+describe('compat tile aggregation prefecture', () => {
+  /* ------------------
+     キキクル／雷ナウキャストのタイルはzoom 8（Webメルカトル）。
+     イベント座標はタイル中心で、九州南方海上のタイルは中心が
+     海上のため中心判定では都道府県が決まらない。
+     ------------------ */
+  function tileEvent(
+    x: number,
+    y: number,
+    overrides: Partial<AtlasEvent> = {},
+  ): AtlasEvent {
+    const n = 2 ** 8;
+    return {
+      id: `tile-${x}-${y}`,
+      fingerprint: `tile-${x}-${y}`,
+      contentHash: `tile-${x}-${y}`,
+      status: 'active',
+      firstSeenAt: NOW.toISOString(),
+      lastSeenAt: NOW.toISOString(),
+      sourceId: 'jma-risk',
+      externalId: `risk-land-frame-${x}-${y}`,
+      kind: 'sediment',
+      title: 'キキクル 土砂災害 注意',
+      body: null,
+      region: null,
+      severity: 'low',
+      state: 'active',
+      magnitude: null,
+      depthKm: null,
+      latitude:
+        (Math.atan(Math.sinh(Math.PI - (2 * Math.PI * (y + 0.5)) / n)) * 180) /
+        Math.PI,
+      longitude: ((x + 0.5) / n) * 360 - 180,
+      occurredAt: NOW.toISOString(),
+      expiresAt: null,
+      metadata: {level: 2, element: 'land', tile: {x, y, zoom: 8}},
+      ...overrides,
+    };
+  }
+
+  test('sea-centred tiles resolve from land inside the tile', () => {
+    // ------- 奄美諸島等を含む3枚は範囲内の陸地で鹿児島県になる。 -----------
+    for (const [x, y] of [
+      [219, 106],
+      [220, 105],
+      [220, 106],
+    ] as const) {
+      expect(aggregateGroupOf(tileEvent(x, y))).toBe('sediment-tile:鹿児島県');
+    }
+    // ------- 同じタイル判定は洪水・雷の集約単位にも効く。 -----------
+    expect(
+      aggregateGroupOf(
+        tileEvent(220, 106, {
+          kind: 'flood',
+          metadata: {
+            level: 2,
+            element: 'inund',
+            tile: {x: 220, y: 106, zoom: 8},
+          },
+        }),
+      ),
+    ).toBe('flood-tile:鹿児島県:inund');
+    expect(
+      aggregateGroupOf(
+        tileEvent(219, 106, {
+          sourceId: 'jma-nowcast',
+          kind: 'lightning',
+          metadata: {
+            level: 2,
+            element: 'thns',
+            tile: {x: 219, y: 106, zoom: 8},
+          },
+        }),
+      ),
+    ).toBe('lightning:鹿児島県');
+  });
+
+  test('tile without land stays unknown', () => {
+    // ------- 奄美諸島の西隣は範囲内にも陸地が無く、不明のまま。 -----------
+    expect(aggregateGroupOf(tileEvent(218, 106))).toBe('sediment-tile:不明');
+  });
+
+  test('centre-resolved prefecture is not overridden by tile land', () => {
+    // ------- 中心で決まる既存の帰属は範囲判定で上書きしない。 -----------
+    expect(
+      aggregateGroupOf(
+        tileEvent(220, 106, {latitude: 35.68, longitude: 139.69}),
+      ),
+    ).toBe('sediment-tile:東京都');
+  });
+});
 
 describe('compat DTO contract', () => {
   test('all 27 web-client kinds pass client validation; envelope complete', async () => {
