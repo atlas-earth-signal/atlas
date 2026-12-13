@@ -53,6 +53,36 @@ export interface PublicPolicy {
   maskEvent(event: AtlasEvent): AtlasEvent | null;
 }
 
+/* ------------------
+   EEW summaryマスク。表示に必要なものを残し、データペイロード
+   （本文・マグニチュード・深さ・座標・内部id）を落とす。
+   公開面と互換クライアント面（eewMode=summary）で共用する。
+   ------------------ */
+/** ------- EEWをsummary表示用にマスクする。 ----------- */
+export function maskEewSummary(event: AtlasEvent): AtlasEvent {
+  return {
+    ...event,
+    title: `緊急地震速報${event.region ? ` ${event.region}` : ''}`,
+    body: null,
+    magnitude: null,
+    depthKm: null,
+    latitude: null,
+    longitude: null,
+    externalId: null,
+    metadata: {},
+    /* ------------------
+           経路横断の内部情報も落とす。maskEventの利用先はDTO以外
+           （bot返信・画像描画）にもあり、内部ソースidや事象idを
+           残すとそちらから漏れる。
+           ------------------ */
+    fingerprint: '',
+    incidentId: null,
+    incidentPrimary: false,
+    incidentRepresentative: false,
+    sources: [],
+  };
+}
+
 /** ------- 設定から公開面ポリシーを決める。どの情報源を無認証で見せるかの単一の判定元。 ----------- */
 export function resolvePublicPolicy(
   config: Pick<AtlasConfig, 'publicSources' | 'internalSources' | 'publicEew'>,
@@ -73,28 +103,7 @@ export function resolvePublicPolicy(
       if (!isPublicSource(event.sourceId)) return null;
       if (event.kind !== 'eew' || config.publicEew === 'full') return event;
       if (config.publicEew === 'off') return null;
-      // ------- summary: 表示に必要なものを残し、データペイロードを落とす。 -----------
-      return {
-        ...event,
-        title: `緊急地震速報${event.region ? ` ${event.region}` : ''}`,
-        body: null,
-        magnitude: null,
-        depthKm: null,
-        latitude: null,
-        longitude: null,
-        externalId: null,
-        metadata: {},
-        /* ------------------
-           経路横断の内部情報も落とす。maskEventの利用先はDTO以外
-           （bot返信・画像描画）にもあり、内部ソースidや事象idを
-           残すとそちらから漏れる。
-           ------------------ */
-        fingerprint: '',
-        incidentId: null,
-        incidentPrimary: false,
-        incidentRepresentative: false,
-        sources: [],
-      };
+      return maskEewSummary(event);
     },
   };
 }

@@ -26,8 +26,9 @@ import {
   type Logger,
   type Store,
 } from '@atlas/core';
-import {SOURCES} from '@atlas/ingest';
-import type {PublicPolicy} from './public-policy.ts';
+import {SOURCES, sourceMeta} from '@atlas/ingest';
+import {renderAtlasEventCardSvg, tryRenderSvgPng} from '@atlas/delivery';
+import {maskEewSummary, type PublicPolicy} from './public-policy.ts';
 import {redactSensitiveText, safeErrorMessage} from './redact.ts';
 import {SseFrameQueue} from './sse-stream.ts';
 
@@ -507,7 +508,8 @@ export class CompatApi {
       req.method === 'HEAD' ||
       path === '/v1/stream' ||
       res.status === 304 ||
-      !res.body
+      !res.body ||
+      (res.headers.get('content-type') ?? '').startsWith('image/')
     ) {
       return res;
     }
@@ -547,7 +549,9 @@ export class CompatApi {
       }
       return compatJson({ok: true, version: COMPAT_VERSION});
     }
+    const imageMatch = path.match(/^\/v1\/events\/([^/]+)\/image\.(png|svg)$/);
     const isCompatPath =
+      imageMatch !== null ||
       path === '/v1/events' ||
       path === '/v1/status' ||
       path === '/v1/stream' ||
@@ -570,6 +574,16 @@ export class CompatApi {
       });
     }
     const {client} = auth;
+    if (imageMatch) {
+      let eventId: string;
+      try {
+        eventId = decodeURIComponent(imageMatch[1]!);
+      } catch {
+        /* ------- 不正なパーセントエンコーディングは未処理例外にしない ----------- */
+        return compatError('not_found', 404);
+      }
+      return this.handleEventImage(eventId, imageMatch[2]!, client);
+    }
     if (path === '/v1/events') return this.handleEvents(url, client);
     if (path === '/v1/status') return this.handleStatus(client);
     if (path === '/v1/stream') return this.handleStream(client);
@@ -582,6 +596,86 @@ export class CompatApi {
       return compatJson({error: 'unknown_master_dataset'}, 404);
     }
     return this.handleMaster(req, name, client);
+  }
+
+  /* ------- GET /v1/events/<id>/image.(png|svg) ----------- */
+  /* ------------------
+     ATLAS速報カード画像。idは互換DTOのid（系列id優先）でも
+     イベントidでもよい。面ポリシーはDTOと同じ: クライアントに
+     見えないソースとeewMode=offのEEWは存在しないものとして404、
+     eewMode=summaryのEEWはマスク済みで描画する。PNG生成不可
+     （任意依存・フォント無し）は501で、クライアントは自前描画へ
+     フォールバックできる。
+     ------------------ */
+  private async handleEventImage(
+    id: string,
+    format: string,
+    client: CompatClientView,
+  ): Promise<Response> {
+    const direct = this.deps.store.getEvent(id);
+    const members = this.deps.store.getIncidentEvents(direct?.incidentId ?? id);
+    const candidates = (members.length ? members : direct ? [direct] : [])
+      .filter(event =>
+        clientSeesSource(client, this.deps.policy, event.sourceId),
+      )
+      .filter(event => event.kind !== 'eew' || client.eewMode !== 'off');
+    if (!candidates.length) return compatError('not_found', 404);
+    /* ------------------
+       代表報の選定: 系列代表を優先し、次に観測点別震度を持つ報
+       （震度分布図になる）、次に新しい報。直接指定されたイベントが
+       系列外ならそのまま使う。
+       ------------------ */
+    const score = (event: AtlasEvent): number =>
+      (event.incidentRepresentative ? 4 : 0) +
+      (Array.isArray(event.metadata?.intensityPoints) &&
+      event.metadata.intensityPoints.length
+        ? 2
+        : 0) +
+      (direct && event.id === direct.id ? 1 : 0);
+    const chosen = [...candidates].sort(
+      (a, b) =>
+        score(b) - score(a) ||
+        String(b.updatedAt ?? b.lastSeenAt).localeCompare(
+          String(a.updatedAt ?? a.lastSeenAt),
+        ),
+    )[0]!;
+    const visible: AtlasEvent =
+      chosen.kind === 'eew' && client.eewMode === 'summary'
+        ? maskEewSummary(chosen)
+        : {
+            ...chosen,
+            /* ------- 見えない経路の内部idを画像へ漏らさない ----------- */
+            sources: (chosen.sources ?? []).filter(src =>
+              clientSeesSource(client, this.deps.policy, src.sourceId),
+            ),
+          };
+    const svg = renderAtlasEventCardSvg(visible, sourceId => {
+      const meta = sourceMeta(sourceId);
+      return {
+        displayName: meta?.displayName ?? '情報源不明',
+        attribution: meta?.attribution ?? null,
+      };
+    });
+    const headers = {
+      'Cache-Control': 'no-store',
+      'Content-Security-Policy': "default-src 'none'; sandbox",
+      'X-Content-Type-Options': 'nosniff',
+    };
+    if (format === 'svg') {
+      return new Response(svg, {
+        headers: {'Content-Type': 'image/svg+xml; charset=utf-8', ...headers},
+      });
+    }
+    const png =
+      this.deps.config.flashImagePng === 'auto'
+        ? await tryRenderSvgPng(svg, {
+            fontPath: this.deps.config.flashFontPath,
+          })
+        : null;
+    if (!png) return compatError('png_unavailable', 501);
+    return new Response(png as BodyInit, {
+      headers: {'Content-Type': 'image/png', ...headers},
+    });
   }
 
   /* ------- GET /v1/events ----------- */

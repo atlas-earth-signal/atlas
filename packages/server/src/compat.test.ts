@@ -993,6 +993,64 @@ describe('compat auth, policy, EEW', () => {
   });
 });
 
+/* ------- 互換API速報カード画像 ----------- */
+describe('compat event image', () => {
+  test('認証必須で、見えるイベントのSVGを返す', async () => {
+    const {store, app} = setup();
+    seedAll(store);
+    const events = await eventsOf(app, '/v1/events?kind=quake', AEGIS_TOKEN);
+    const id = String(events[0]!.id);
+    const noAuth = await app.handle(req(`/v1/events/${id}/image.svg`));
+    expect(noAuth.status).toBe(401);
+    const res = await app.handle(
+      req(`/v1/events/${id}/image.svg`, AEGIS_TOKEN),
+    );
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toContain('image/svg+xml');
+    const svg = await res.text();
+    expect(svg).toContain('<svg');
+    expect(svg).toContain('千葉県北西部');
+  });
+
+  test('見えないソースと未知idは404、EEW summaryはマスクされる', async () => {
+    const {store, app} = setup();
+    seedAll(store);
+    const unknown = await app.handle(
+      req('/v1/events/no-such-id/image.svg', AEGIS_TOKEN),
+    );
+    expect(unknown.status).toBe(404);
+    /* ------- 避難（opt-in）はweb-clientに見えない ----------- */
+    const evac = await eventsOf(app, '/v1/events?kind=evacuation', AEGIS_TOKEN);
+    if (evac.length) {
+      const res = await app.handle(
+        req(`/v1/events/${String(evac[0]!.id)}/image.svg`, WEB_TOKEN),
+      );
+      expect(res.status).toBe(404);
+    }
+    /* ------- EEWはweb-client（summary）で規模・座標が出ない ----------- */
+    const eews = await eventsOf(app, '/v1/events?kind=eew', AEGIS_TOKEN);
+    const res = await app.handle(
+      req(`/v1/events/${String(eews[0]!.id)}/image.svg`, WEB_TOKEN),
+    );
+    expect(res.status).toBe(200);
+    const svg = await res.text();
+    expect(svg).not.toContain('M5.4');
+  });
+
+  test('PNG不可環境では501 png_unavailable', async () => {
+    const {store, app} = setup({ATLAS_FLASH_IMAGE_PNG: 'off'});
+    seedAll(store);
+    const events = await eventsOf(app, '/v1/events?kind=quake', AEGIS_TOKEN);
+    const res = await app.handle(
+      req(`/v1/events/${String(events[0]!.id)}/image.png`, AEGIS_TOKEN),
+    );
+    expect(res.status).toBe(501);
+    expect(((await res.json()) as {error: string}).error).toBe(
+      'png_unavailable',
+    );
+  });
+});
+
 describe('compat SSE', () => {
   test('large replay is delivered before ready as the reader pulls', async () => {
     const {store, app} = setup();

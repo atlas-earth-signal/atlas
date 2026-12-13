@@ -15,6 +15,7 @@
 |---|---|
 | `GET /health` | 死活確認（無認証）。`{ok, version}` のみ |
 | `GET /v1/events` | 現在集合。`kind` / `source` / `since`（ISO または epoch ms、`updatedAt >= since`）/ `limit`（既定50、上限20000へクランプ）/ `cursor`。応答 `{events, nextCursor, truncated}`、新しい順。kind 未指定の一般取得はスナップショット種別（river/dam/tide/road-closure）を含まない（名前に `aegis` を含むボットクライアントは、シード・回収のため例外として含める）。スナップショットの現在値は kind 指定で取得する |
+| `GET /v1/events/<id>/image.png` / `image.svg` | ATLAS速報カード画像。idは互換DTOのid（系列id優先）またはイベントid。面ポリシーはDTOと同じ（見えないソース・EEW offは404、EEW summaryはマスク描画）。PNG生成不可（任意依存・フォント無し）は501 `png_unavailable` で、クライアントは自前描画へフォールバックする |
 | `GET /v1/status` | `{ok, version, eewDelivery, eewMode, counts, sources}`。counts は全34種別＋total。スナップショット種別はSQL件数、それ以外は現在集合（上限25,000件）の集計 |
 | `GET /v1/stream` | SSE。接続時に現在集合をリプレイ（river/dam/tide/road-closure は除外。現在値は REST が正）して `event: ready`、以後は遷移を `event: <kind>` で配信。ハートビートはコメントフレーム |
 | `GET /v1/master` | マスター索引（そのクライアントに見えるデータセットのみ） |
