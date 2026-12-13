@@ -6,7 +6,7 @@
 
 ## 1. 起動と停止
 
-前提: [Node.js](https://nodejs.org) 22 以上（本番想定は Node 24）と
+前提: [Node.js](https://nodejs.org) 22 以上（本番・CI想定は Node 22）と
 npm がインストールされていること。SQLite は Node 標準の
 `node:sqlite` を使うため、別途 DB サーバーは不要。
 

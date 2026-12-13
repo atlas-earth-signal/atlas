@@ -7,8 +7,8 @@ change ledger. History lives in git.
 
 ## Decisions
 
-- TypeScript + Node.js everywhere (Node >= 22, production assumption
-  Node 24), npm workspaces, `tsc` build + `node` execution. Tests run
+- TypeScript + Node.js everywhere (Node >= 22, production and CI assumption
+  Node 22), npm workspaces, `tsc` build + `node` execution. Tests run
   on the standard `node:test` runner.
 - SQLite (`node:sqlite`, the Node standard library) is the only
   datastore. No PostgreSQL / Redis / Celery. Scheduling and the

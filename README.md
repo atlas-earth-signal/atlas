@@ -40,8 +40,8 @@ process, and npm workspaces.
 
 ## Quick start
 
-Requires [Node.js](https://nodejs.org) 22 or newer (Node 24 is the
-production assumption; `engines` in `package.json`) with npm, and
+Requires [Node.js](https://nodejs.org) 22 or newer (Node 22 is the
+production and CI assumption; `engines` in `package.json`) with npm, and
 outbound network access to the enabled sources. A CJK font is optional (only for PNG flash images;
 SVG is used without one). No other services are needed — state is a
 single SQLite file.
@@ -234,7 +234,7 @@ Third-party software licences are listed in
 
 ```sh
 npm run verify   # check-public + boundaries + lint + typecheck + build + tests
-npm test         # node:test suite (532 tests / 43 files at last count)
+npm test         # node:test suite (533 tests / 43 files at last count)
 npm run lint     # gts lint (Google TypeScript Style Guide)
 npm run fix      # gts fix
 npm run flash-qa # flash-image sample matrix + layout checks (see DESIGN.md)
@@ -248,7 +248,7 @@ All root scripts (`npm run <name>`; pass arguments after `--`):
 | Script | Purpose |
 |---|---|
 | `dev` / `dev:console` | start server (development) / console dev server |
-| `build` / `build:console` | tsc build + console build / console only |
+| `build` / `build:console` / `build:server` | tsc build + console build / console only / server packages only |
 | `start` | run the built server with Node |
 | `typecheck` | `tsc --noEmit` (server packages + console) |
 | `test` | `node:test` suite |

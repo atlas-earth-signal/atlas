@@ -1,6 +1,6 @@
 # Contributing
 
-ATLAS は TypeScript + Node.js（Node >= 22、本番想定は Node 24）の
+ATLAS は TypeScript + Node.js（Node >= 22、本番・CI想定は Node 22）の
 npm workspaces モノレポです。パッケージ構成と依存方向は
 [DESIGN.md](DESIGN.md) を参照してください。
 
