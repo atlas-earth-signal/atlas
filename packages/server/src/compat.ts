@@ -414,6 +414,7 @@ export class CompatApi {
               `event: ${event.kind}\ndata: ` +
                 `${JSON.stringify(stripRowid(dto))}\n\n`,
             );
+            this.markLatencySent(event, transition);
           } catch {
             this.listeners.delete(listener);
           }
@@ -428,9 +429,23 @@ export class CompatApi {
           `event: ${event.kind}\ndata: ` +
             `${JSON.stringify(stripRowid(dto))}\n\n`,
         );
+        this.markLatencySent(event, transition);
       } catch {
         this.listeners.delete(listener);
       }
+    }
+  }
+
+  /* ------------------
+     配信時間の実測: SSEフレームを実際に送出した時刻を記録する。
+     計測の失敗で配信を壊さない。複数リスナーへの送出では
+     最初の送出時刻が保持される（store側で上書きしない）。
+     ------------------ */
+  private markLatencySent(event: AtlasEvent, transition: Lifecycle): void {
+    try {
+      this.deps.store.markLatencyCompatSent(event.id, transition, this.now());
+    } catch {
+      /* ------- 計測失敗は配信に影響させない ----------- */
     }
   }
 
@@ -451,6 +466,19 @@ export class CompatApi {
         limit: MAX_LIMIT,
       });
       const members = items.filter(e => aggregateGroupOf(e) === group);
+      /* ------------------
+         停電の部分復旧: 復旧した市区町村は現在集合から外れるため、
+         そのままでは集約DTOから消えるだけで復旧と分からない。
+         遷移の起点イベントが現在集合に無ければ畳み込みへ加え、
+         municipalitiesに復旧差分として残す（合計は0戸寄与）。
+         ------------------ */
+      if (
+        event.kind === 'power-outage' &&
+        event.status !== 'active' &&
+        !members.some(e => e.id === event.id)
+      ) {
+        members.push(event as (typeof members)[number]);
+      }
       if (members.length) {
         return foldGroup(group, members, client, this.deps.policy, {
           live: true,

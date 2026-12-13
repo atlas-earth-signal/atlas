@@ -6,7 +6,10 @@ import type {
   DeliveryDecision,
   DeliveryDecisionKind,
   DeliveryJob,
+  DeliveryLatencySample,
   DigestItem,
+  KindLatencyStats,
+  LatencyStageStats,
   PendingDigestBucket,
   Severity,
 } from '../types.ts';
@@ -500,5 +503,162 @@ export abstract class DeliveryStore extends EventStore {
       pendingDigestBuckets: pending.b as number,
       decisions,
     };
+  }
+
+  /* ------- 配信時間の実測 ----------- */
+
+  /**
+   * ------------------------------------------------------------------
+   * 遷移1件の実測サンプルを記録する。compatSentAtは送出前に記録する
+   * ため通常nullで、実際のSSE送出時にmarkLatencyCompatSentが埋める。
+   * 計測失敗で配信を止めないよう、呼び出し側で例外を隔離すること。
+   * ------------------------------------------------------------------
+   */
+  recordLatencySample(
+    s: Omit<DeliveryLatencySample, 'id' | 'createdAt'>,
+    now = new Date(),
+  ): DeliveryLatencySample {
+    const sample: DeliveryLatencySample = {
+      ...s,
+      id: randomUUID(),
+      createdAt: now.toISOString(),
+    };
+    this.db
+      .query(
+        `INSERT INTO delivery_latency_samples (id, event_id, source_id, kind, transition,
+           source_at, detected_at, decided_at, compat_sent_at, created_at)
+         VALUES (?,?,?,?,?,?,?,?,?,?)`,
+      )
+      .run(
+        sample.id,
+        sample.eventId,
+        sample.sourceId,
+        sample.kind,
+        sample.transition,
+        sample.sourceAt,
+        sample.detectedAt,
+        sample.decidedAt,
+        sample.compatSentAt,
+        sample.createdAt,
+      );
+    return sample;
+  }
+
+  /* ------------------
+     互換APIのSSE送出時刻を、同じイベント・遷移の最新サンプルへ
+     後付けする。集約フレームは合流待ちの後に送出されるため、
+     記録時点では送出時刻が未定である。既に送出時刻がある場合は
+     最初の送出を保持し、上書きしない。対象が無ければ何もしない。
+     ------------------ */
+  markLatencyCompatSent(
+    eventId: string,
+    transition: string,
+    at = new Date(),
+  ): void {
+    this.db
+      .query(
+        `UPDATE delivery_latency_samples SET compat_sent_at = ?
+         WHERE id = (
+           SELECT id FROM delivery_latency_samples
+           WHERE event_id = ? AND transition = ? AND compat_sent_at IS NULL
+           ORDER BY created_at DESC, rowid DESC LIMIT 1
+         )`,
+      )
+      .run(at.toISOString(), eventId, transition);
+  }
+
+  /**
+   * ------------------------------------------------------------------
+   * 種別ごとの配信時間集計。sinceIso以降のサンプルが対象で、
+   * 情報源時刻が無いもの、検知より未来のもの（予報の対象時刻等）、
+   * 7日を超えるもの（発生から大きく遅れた続報・履歴補完）は
+   * excludedとして数え、所要時間の集計からは除く。段階ごとの
+   * 所要時間は情報源時刻を起点とする。
+   * ------------------------------------------------------------------
+   */
+  latencyStats(
+    sinceIso: string,
+    limit = 100_000,
+  ): {since: string; kinds: KindLatencyStats[]} {
+    const rows = this.db
+      .query(
+        `SELECT kind, source_at, detected_at, decided_at, compat_sent_at
+         FROM delivery_latency_samples WHERE created_at >= ?
+         ORDER BY created_at DESC, rowid DESC LIMIT ?`,
+      )
+      .all(sinceIso, clampLimit(limit, 100_000, 500_000)) as Row[];
+    const maxLatencyMs = 7 * 86400_000;
+    interface Acc {
+      samples: number;
+      excluded: number;
+      detection: number[];
+      decision: number[];
+      compat: number[];
+    }
+    const byKind = new Map<string, Acc>();
+    for (const r of rows) {
+      const kind = r.kind as string;
+      let acc = byKind.get(kind);
+      if (!acc) {
+        acc = {
+          samples: 0,
+          excluded: 0,
+          detection: [],
+          decision: [],
+          compat: [],
+        };
+        byKind.set(kind, acc);
+      }
+      const sourceMs = r.source_at ? Date.parse(r.source_at as string) : NaN;
+      const detectedMs = Date.parse(r.detected_at as string);
+      const detectionMs = detectedMs - sourceMs;
+      if (
+        !Number.isFinite(sourceMs) ||
+        !Number.isFinite(detectedMs) ||
+        detectionMs < 0 ||
+        detectionMs > maxLatencyMs
+      ) {
+        acc.excluded++;
+        continue;
+      }
+      acc.samples++;
+      acc.detection.push(detectionMs / 1000);
+      const decidedMs = Date.parse(r.decided_at as string);
+      if (Number.isFinite(decidedMs) && decidedMs >= sourceMs) {
+        acc.decision.push((decidedMs - sourceMs) / 1000);
+      }
+      if (r.compat_sent_at) {
+        const sentMs = Date.parse(r.compat_sent_at as string);
+        if (Number.isFinite(sentMs) && sentMs >= sourceMs) {
+          acc.compat.push((sentMs - sourceMs) / 1000);
+        }
+      }
+    }
+    const stage = (values: number[]): LatencyStageStats => {
+      if (!values.length) {
+        return {count: 0, medianSec: null, p95Sec: null, maxSec: null};
+      }
+      const sorted = [...values].sort((a, b) => a - b);
+      const at = (q: number): number =>
+        sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))]!;
+      const round = (v: number): number => Math.round(v * 10) / 10;
+      return {
+        count: sorted.length,
+        medianSec: round(at(0.5)),
+        p95Sec: round(at(0.95)),
+        maxSec: round(sorted[sorted.length - 1]!),
+      };
+    };
+    const kinds = [...byKind.entries()]
+      .map(([kind, acc]) => ({
+        kind,
+        samples: acc.samples,
+        excluded: acc.excluded,
+        detection: stage(acc.detection),
+        decision: stage(acc.decision),
+        compat: stage(acc.compat),
+      }))
+      .sort((a, b) => b.samples - a.samples || a.kind.localeCompare(b.kind));
+    return {since: sinceIso, kinds};
   }
 }

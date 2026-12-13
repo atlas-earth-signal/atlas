@@ -432,3 +432,54 @@ export interface DiscordSubscription {
   createdBy: string | null;
   createdAt: string;
 }
+
+/* ==============================
+   配信時間の実測
+   ============================== */
+/* ------------------
+   遷移1件ごとの到達時刻の記録。情報源時刻（発生／発表）から
+   ATLAS検知（内容変更の保存）・配信判定・互換APIのSSE送出までの
+   所要時間を種別ごとに集計するための素材である。互換APIへ実際に
+   送出されなかった遷移（リスナー不在・重複抑制・互換API無効）は
+   compatSentAt が null のまま残る。
+   ------------------ */
+/** ------- 配信時間の実測サンプル1件。時刻はいずれもISO 8601（UTC）。 ----------- */
+export interface DeliveryLatencySample {
+  id: string;
+  eventId: string;
+  sourceId: string;
+  kind: string;
+  transition: string;
+  /** ------- 情報源時刻（発生／発表）。不明な種別・報告ではnull。 ----------- */
+  sourceAt: string | null;
+  /** ------- ATLASが内容変更を検知して保存した時刻（updatedAt）。 ----------- */
+  detectedAt: string;
+  /** ------- 配信判定（即時・集約・抑制等）が確定した時刻。 ----------- */
+  decidedAt: string;
+  /** ------- 互換APIのSSEフレームを最初に送出した時刻。未送出はnull。 ----------- */
+  compatSentAt: string | null;
+  createdAt: string;
+}
+
+/** ------- 1段階分の所要時間集計（秒）。サンプルが無い段階はnull。 ----------- */
+export interface LatencyStageStats {
+  count: number;
+  medianSec: number | null;
+  p95Sec: number | null;
+  maxSec: number | null;
+}
+
+/** ------- 種別ごとの配信時間集計。段階は情報源時刻を起点とする。 ----------- */
+export interface KindLatencyStats {
+  kind: string;
+  /** ------- 集計対象サンプル数（情報源時刻があり妥当な範囲のもの）。 ----------- */
+  samples: number;
+  /** ------- 情報源時刻が無い／範囲外で集計から除いたサンプル数。 ----------- */
+  excluded: number;
+  /** ------- 情報源時刻→検知。 ----------- */
+  detection: LatencyStageStats;
+  /** ------- 情報源時刻→配信判定。 ----------- */
+  decision: LatencyStageStats;
+  /** ------- 情報源時刻→互換API送出。送出されたものだけが対象。 ----------- */
+  compat: LatencyStageStats;
+}

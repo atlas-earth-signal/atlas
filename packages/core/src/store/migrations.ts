@@ -181,4 +181,26 @@ export const MIGRATIONS: readonly string[] = Object.freeze([
                            ELSE source_id || '|' || kind END
    WHERE instr(bucket_key, char(0)) > 0;
   `,
+  /* ------------------
+     v8: 配信時間の実測サンプル。遷移ごとに情報源時刻・検知時刻・
+     配信判定時刻・互換API送出時刻を記録し、種別ごとに集計する。
+     保持期間はイベント保持期間と共有し、pruneで削除する。
+     ------------------ */
+  `
+  CREATE TABLE delivery_latency_samples (
+    id TEXT PRIMARY KEY,
+    event_id TEXT NOT NULL,
+    source_id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    transition TEXT NOT NULL,
+    source_at TEXT,
+    detected_at TEXT NOT NULL,
+    decided_at TEXT NOT NULL,
+    compat_sent_at TEXT,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX idx_latency_kind_time ON delivery_latency_samples(kind, created_at DESC);
+  CREATE INDEX idx_latency_event ON delivery_latency_samples(event_id, created_at DESC);
+  CREATE INDEX idx_latency_created ON delivery_latency_samples(created_at DESC);
+  `,
 ]);

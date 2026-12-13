@@ -1,5 +1,5 @@
 import {existsSync, statSync} from 'node:fs';
-import type {AtlasConfig, Store} from '@atlas/core';
+import type {AtlasConfig, KindLatencyStats, Store} from '@atlas/core';
 import {
   IMPLEMENTED_ADAPTERS,
   OPT_IN_SOURCE_IDS,
@@ -55,6 +55,11 @@ export interface OpsStatus {
     recentJobsSampled: number;
     recentJobsByStatus: Record<string, number>;
   };
+  /* ------------------
+     配信時間の実測（直近7日、種別ごと）。情報源時刻から検知・
+     配信判定・互換API送出までの中央値と95パーセンタイル（秒）。
+     ------------------ */
+  deliveryLatency: {since: string; kinds: KindLatencyStats[]};
   approvals: {pending: number; oldestPendingAt: string | null};
   rawPayloads: {total: number};
   database: {sizeBytes: number | null; walSizeBytes: number | null};
@@ -285,6 +290,9 @@ export function buildOpsStatus(
       recentJobsSampled: recent.length,
       recentJobsByStatus: recentByStatus,
     },
+    deliveryLatency: store.latencyStats(
+      new Date(now.getTime() - 7 * 86400_000).toISOString(),
+    ),
     approvals: {pending: approvals.total, oldestPendingAt: oldestApprovalAt},
     rawPayloads: {total: store.listRawPayloads({limit: 1}).total},
     database,
