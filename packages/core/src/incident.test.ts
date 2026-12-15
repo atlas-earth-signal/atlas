@@ -54,7 +54,10 @@ describe('incident matching', () => {
       sourceId: 'emsc',
       externalId: 'e1',
       latitude: 38.0,
-      longitude: 142.0, // ------- 約370km先 -----------
+      // ------------------
+      // 約370km先
+      // ------------------
+      longitude: 142.0,
       occurredAt: at(5).toISOString(),
     });
     expect(matchIncident(a, b).matched).toBe(false);
@@ -140,7 +143,9 @@ describe('incident matching', () => {
     const match = matchIncident(ws, http);
     expect(match.matched).toBe(true);
     expect(match.reason).toBe('shared-event-id');
-    // ------- dmdataはメタデータに同じJMAイベントidを持つ。 -----------
+    // ------------------
+    // dmdataはメタデータに同じJMAイベントidを持つ。
+    // ------------------
     const dmdss = candidate({
       sourceId: 'dmdss',
       kind: 'eew',
@@ -177,7 +182,10 @@ describe('incident matching', () => {
       magnitude: 6.4,
       latitude: 35.5,
       longitude: 140.5,
-      occurredAt: at(420).toISOString(), // ------- 発表時刻、発生の7分後 -----------
+      // ------------------
+      // 発表時刻、発生の7分後
+      // ------------------
+      occurredAt: at(420).toISOString(),
     });
     expect(matchIncident(a, b).matched).toBe(true);
     const late = candidate({
@@ -259,9 +267,14 @@ describe('incident grouping in store', () => {
     expect(p2p.incident.duplicateOf).toBe(usgs.event.id);
     const listed = store.listEvents({kind: 'quake'});
     expect(listed.length).toBe(1);
-    expect(listed[0]!.sourceId).toBe('p2p'); // ------- 代表 -----------
+    // ------------------
+    // 代表
+    // ------------------
+    expect(listed[0]!.sourceId).toBe('p2p');
     expect(listed[0]!.sources?.find(s => s.primary)?.sourceId).toBe('usgs');
-    // ------- プライマリの更新は配信される。重複の続報は配信されない。 -----------
+    // ------------------
+    // プライマリの更新は配信される。重複の続報は配信されない。
+    // ------------------
     const primaryUpdate = store.upsertEvent(
       quake({
         sourceId: 'usgs',
@@ -289,7 +302,9 @@ describe('incident grouping in store', () => {
   test('material duplicate update is not suppressed (reviewed values)', () => {
     const store = new Store(':memory:');
     store.upsertEvent(quake(), at(0));
-    // ------- USGSの精査解が新メンバーとして到着: 実質的である。 -----------
+    // ------------------
+    // USGSの精査解が新メンバーとして到着: 実質的である。
+    // ------------------
     const reviewed = store.upsertEvent(
       quake({
         sourceId: 'usgs',
@@ -327,7 +342,9 @@ describe('incident grouping in store', () => {
       at(30),
     );
     expect(dup.incident.duplicateOf).toBe(first.event.id);
-    // ------- プライマリに最終報が無い間の、重複経路経由の最終報。 -----------
+    // ------------------
+    // プライマリに最終報が無い間の、重複経路経由の最終報。
+    // ------------------
     const final = store.upsertEvent(
       eew({
         sourceId: 'wolfx-http',
@@ -350,7 +367,10 @@ describe('incident grouping in store', () => {
         sourceId: 'usgs',
         externalId: 'us9',
         magnitude: 5.8,
-        occurredAt: at(600).toISOString(), // ------- 10分後: 別の地震 -----------
+        // ------------------
+        // 10分後: 別の地震
+        // ------------------
+        occurredAt: at(600).toISOString(),
       }),
       at(660),
     );
@@ -399,7 +419,9 @@ describe('EEW/quake series regression (2026-12-14 Iwate)', () => {
 
   test('one EEW series: reports update one row, late duplicate final suppressed', () => {
     const store = new Store(':memory:');
-    // ------- VXSE44第1報とVXSE45第1報は同一系列行の更新。 -----------
+    // ------------------
+    // VXSE44第1報とVXSE45第1報は同一系列行の更新。
+    // ------------------
     const first = store.upsertEvent(eewInput(), at(0));
     const pair = store.upsertEvent(
       eewInput({
@@ -415,7 +437,9 @@ describe('EEW/quake series regression (2026-12-14 Iwate)', () => {
     );
     expect(pair.event.id).toBe(first.event.id);
     expect(pair.incident.duplicateOf).toBeNull();
-    // ------- wolfx-wsは同一インシデントの重複として抑制される。 -----------
+    // ------------------
+    // wolfx-wsは同一インシデントの重複として抑制される。
+    // ------------------
     const ws = store.upsertEvent(
       eewInput({
         sourceId: 'wolfx-ws',
@@ -426,7 +450,9 @@ describe('EEW/quake series regression (2026-12-14 Iwate)', () => {
     );
     expect(ws.event.incidentId).toBe(first.event.id);
     expect(ws.incident.duplicateOf).toBe(first.event.id);
-    // ------- 中間報はプライマリ系列行の更新として配信される（編集追従）。 -----------
+    // ------------------
+    // 中間報はプライマリ系列行の更新として配信される（編集追従）。
+    // ------------------
     const mid = store.upsertEvent(
       eewInput({
         magnitude: 4.2,
@@ -442,7 +468,9 @@ describe('EEW/quake series regression (2026-12-14 Iwate)', () => {
     expect(mid.event.id).toBe(first.event.id);
     expect(mid.transition).toBe('updated');
     expect(mid.incident.duplicateOf).toBeNull();
-    // ------- 最終報もプライマリ更新として配信される。 -----------
+    // ------------------
+    // 最終報もプライマリ更新として配信される。
+    // ------------------
     const final = store.upsertEvent(
       eewInput({
         magnitude: 4.2,
@@ -456,7 +484,9 @@ describe('EEW/quake series regression (2026-12-14 Iwate)', () => {
       at(60),
     );
     expect(final.incident.duplicateOf).toBeNull();
-    // ------- 遅れて届くwolfx-http最終報は同内容の重複として抑制される。 -----------
+    // ------------------
+    // 遅れて届くwolfx-http最終報は同内容の重複として抑制される。
+    // ------------------
     const httpFinal = store.upsertEvent(
       eewInput({
         sourceId: 'wolfx-http',
@@ -468,7 +498,9 @@ describe('EEW/quake series regression (2026-12-14 Iwate)', () => {
     );
     expect(httpFinal.event.incidentId).toBe(first.event.id);
     expect(httpFinal.incident.duplicateOf).toBe(first.event.id);
-    // ------- 古い報が遅れて届いても系列は逆行しない。 -----------
+    // ------------------
+    // 古い報が遅れて届いても系列は逆行しない。
+    // ------------------
     const stale = store.upsertEvent(
       eewInput({
         magnitude: 3.5,
@@ -489,7 +521,9 @@ describe('EEW/quake series regression (2026-12-14 Iwate)', () => {
 
   test('orphan first report is adopted when incident forms later', () => {
     const store = new Store(':memory:');
-    // ------- 先着行は照合相手が無く孤立する。 -----------
+    // ------------------
+    // 先着行は照合相手が無く孤立する。
+    // ------------------
     const orphan = store.upsertEvent(
       eewInput({externalId: 'dmdss-msg-44', metadata: {serial: 1}}),
       at(0),
@@ -500,7 +534,9 @@ describe('EEW/quake series regression (2026-12-14 Iwate)', () => {
       at(1),
     );
     expect(second.event.incidentId).toBeNull();
-    // ------- 他経路が2行目を起点にインシデントを作ると1行目も取り込まれる。 -----------
+    // ------------------
+    // 他経路が2行目を起点にインシデントを作ると1行目も取り込まれる。
+    // ------------------
     const ws = store.upsertEvent(
       eewInput({
         sourceId: 'wolfx-ws',
@@ -638,7 +674,9 @@ describe('EEW/quake series regression (2026-12-14 Iwate)', () => {
       at(120),
     );
     expect(dmdss.incident.duplicateOf).toBeNull();
-    // ------- p2p震度速報（座標・マグニチュード無し、津波調査中）は重複抑制。 -----------
+    // ------------------
+    // p2p震度速報（座標・マグニチュード無し、津波調査中）は重複抑制。
+    // ------------------
     const p2p = store.upsertEvent(
       {
         sourceId: 'p2p',
@@ -662,7 +700,9 @@ describe('EEW/quake series regression (2026-12-14 Iwate)', () => {
     );
     expect(p2p.event.incidentId).toBe(dmdss.event.id);
     expect(p2p.incident.duplicateOf).toBe(dmdss.event.id);
-    // ------- 震度点が違う速報は統合しない。 -----------
+    // ------------------
+    // 震度点が違う速報は統合しない。
+    // ------------------
     const other = store.upsertEvent(
       {
         sourceId: 'p2p',
@@ -686,7 +726,9 @@ describe('EEW/quake series regression (2026-12-14 Iwate)', () => {
       at(160),
     );
     expect(other.event.incidentId).toBeNull();
-    // ------- 震源情報は系列行を更新し、震度点・最大震度を引き継ぐ。 -----------
+    // ------------------
+    // 震源情報は系列行を更新し、震度点・最大震度を引き継ぐ。
+    // ------------------
     const destination = store.upsertEvent(
       {
         sourceId: 'dmdss',
@@ -791,7 +833,9 @@ describe('telegram incident matching (jma-xml x dmdss)', () => {
         }),
       ).matched,
     ).toBe(false);
-    // ------- 15分を超えた再発行は同一電文として束ねない。 -----------
+    // ------------------
+    // 15分を超えた再発行は同一電文として束ねない。
+    // ------------------
     expect(
       matchIncident(
         a,
@@ -806,12 +850,16 @@ describe('telegram incident matching (jma-xml x dmdss)', () => {
         }),
       ).matched,
     ).toBe(false);
-    // ------- コード・官署・地域の欠落では推測しない。 -----------
+    // ------------------
+    // コード・官署・地域の欠落では推測しない。
+    // ------------------
     expect(
       matchIncident(a, warningCandidate({...base, region: null, metadata: {}}))
         .matched,
     ).toBe(false);
-    // ------- 同一経路同士は統合しない。 -----------
+    // ------------------
+    // 同一経路同士は統合しない。
+    // ------------------
     expect(matchIncident(a, warningCandidate()).matched).toBe(false);
   });
 

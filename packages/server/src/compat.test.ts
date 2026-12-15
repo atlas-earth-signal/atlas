@@ -29,7 +29,11 @@ const AEGIS_TOKEN = 'a'.repeat(24);
 const LIMITED_TOKEN = 'l'.repeat(24);
 const NOW = new Date('2026-12-12T03:00:00.000Z');
 
-/* ------- Webクライアント検証の再現 ----------- */
+/*
+ * ------------------
+ * Webクライアント検証の再現
+ * ------------------
+ */
 function isA2sEvent(v: unknown): boolean {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return false;
   const ev = v as Record<string, unknown>;
@@ -170,7 +174,11 @@ const WEB_KINDS = [
   'road-closure',
 ];
 
-/* ------- 種別ごとの種イベント ----------- */
+/*
+ * ------------------
+ * 種別ごとの種イベント
+ * ------------------
+ */
 function seedAll(store: Store): void {
   const at = (min: number) => new Date(NOW.getTime() - min * 60_000);
   const seeds: EventInput[] = [
@@ -580,7 +588,11 @@ function seedAll(store: Store): void {
   });
 }
 
-/* ------- テスト用アプリ ----------- */
+/*
+ * ------------------
+ * テスト用アプリ
+ * ------------------
+ */
 function setup(
   extraEnv: Record<string, string> = {},
   deps: {
@@ -651,7 +663,11 @@ async function eventsOf(
   return body.events;
 }
 
-/* ------- タイル集約の都道府県判定 ----------- */
+/*
+ * ------------------
+ * タイル集約の都道府県判定
+ * ------------------
+ */
 describe('compat tile aggregation prefecture', () => {
   /* ------------------
      キキクル／雷ナウキャストのタイルはzoom 8（Webメルカトル）。
@@ -693,7 +709,9 @@ describe('compat tile aggregation prefecture', () => {
   }
 
   test('sea-centred tiles resolve from land inside the tile', () => {
-    // ------- 奄美諸島等を含む3枚は範囲内の陸地で鹿児島県になる。 -----------
+    // ------------------
+    // 奄美諸島等を含む3枚は範囲内の陸地で鹿児島県になる。
+    // ------------------
     for (const [x, y] of [
       [219, 106],
       [220, 105],
@@ -701,7 +719,9 @@ describe('compat tile aggregation prefecture', () => {
     ] as const) {
       expect(aggregateGroupOf(tileEvent(x, y))).toBe('sediment-tile:鹿児島県');
     }
-    // ------- 同じタイル判定は洪水・雷の集約単位にも効く。 -----------
+    // ------------------
+    // 同じタイル判定は洪水・雷の集約単位にも効く。
+    // ------------------
     expect(
       aggregateGroupOf(
         tileEvent(220, 106, {
@@ -730,12 +750,16 @@ describe('compat tile aggregation prefecture', () => {
   });
 
   test('tile without land stays unknown', () => {
-    // ------- 奄美諸島の西隣は範囲内にも陸地が無く、不明のまま。 -----------
+    // ------------------
+    // 奄美諸島の西隣は範囲内にも陸地が無く、不明のまま。
+    // ------------------
     expect(aggregateGroupOf(tileEvent(218, 106))).toBe('sediment-tile:不明');
   });
 
   test('centre-resolved prefecture is not overridden by tile land', () => {
-    // ------- 中心で決まる既存の帰属は範囲判定で上書きしない。 -----------
+    // ------------------
+    // 中心で決まる既存の帰属は範囲判定で上書きしない。
+    // ------------------
     expect(
       aggregateGroupOf(
         tileEvent(220, 106, {latitude: 35.68, longitude: 139.69}),
@@ -764,7 +788,11 @@ describe('compat DTO contract', () => {
         /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/,
       );
       if (['river', 'dam', 'tide'].includes(String(event.kind))) {
-        /* ------- スナップショットは痩身封筒（全量シード対策） ----------- */
+        /*
+         * ------------------
+         * スナップショットは痩身封筒（全量シード対策）
+         * ------------------
+         */
         expect(event.id).toBeUndefined();
         expect(event.receivedAt).toBeUndefined();
         expect(event.sources).toBeUndefined();
@@ -993,7 +1021,11 @@ describe('compat auth, policy, EEW', () => {
   });
 });
 
-/* ------- 互換API速報カード画像 ----------- */
+/*
+ * ------------------
+ * 互換API速報カード画像
+ * ------------------
+ */
 describe('compat event image', () => {
   test('認証必須で、見えるイベントのSVGを返す', async () => {
     const {store, app} = setup();
@@ -1019,7 +1051,11 @@ describe('compat event image', () => {
       req('/v1/events/no-such-id/image.svg', AEGIS_TOKEN),
     );
     expect(unknown.status).toBe(404);
-    /* ------- 避難（opt-in）はweb-clientに見えない ----------- */
+    /*
+     * ------------------
+     * 避難（opt-in）はweb-clientに見えない
+     * ------------------
+     */
     const evac = await eventsOf(app, '/v1/events?kind=evacuation', AEGIS_TOKEN);
     if (evac.length) {
       const res = await app.handle(
@@ -1027,7 +1063,11 @@ describe('compat event image', () => {
       );
       expect(res.status).toBe(404);
     }
-    /* ------- EEWはweb-client（summary）で規模・座標が出ない ----------- */
+    /*
+     * ------------------
+     * EEWはweb-client（summary）で規模・座標が出ない
+     * ------------------
+     */
     const eews = await eventsOf(app, '/v1/events?kind=eew', AEGIS_TOKEN);
     const res = await app.handle(
       req(`/v1/events/${String(eews[0]!.id)}/image.svg`, WEB_TOKEN),
@@ -1298,7 +1338,11 @@ describe('compat SSE', () => {
       text.indexOf('event: quake'),
     );
 
-    /* ------- 解除の配信専用フレーム ----------- */
+    /*
+     * ------------------
+     * 解除の配信専用フレーム
+     * ------------------
+     */
     const warning = store.listEvents({kind: 'warning'})[0]!;
     const {event: released} = store.upsertEvent(
       {
@@ -1317,7 +1361,11 @@ describe('compat SSE', () => {
     await readUntil('"released":true');
     expect(text).toContain('event: warning');
 
-    /* ------- 道路規制の遷移は配信される ----------- */
+    /*
+     * ------------------
+     * 道路規制の遷移は配信される
+     * ------------------
+     */
     const {event: road} = store.upsertEvent(
       {
         sourceId: 'mlit-road',
@@ -1399,7 +1447,11 @@ describe('compat SSE', () => {
       );
       app.compat.publishTransition(second.event, second.transition);
       await waitFor('event: power-outage');
-      /* ------- 合流待ちを過ぎても2フレーム目が来ないこと ----------- */
+      /*
+       * ------------------
+       * 合流待ちを過ぎても2フレーム目が来ないこと
+       * ------------------
+       */
       await new Promise(r => setTimeout(r, 80));
       expect(text.split('event: power-outage').length - 1).toBe(1);
       expect(text).toContain('郡上市');
@@ -1442,7 +1494,11 @@ describe('compat SSE', () => {
         expect(text).toContain(needle);
       };
       await waitFor('event: ready');
-      /* ------- awaitを挟まない同期バーストで1,500件を発行する ----------- */
+      /*
+       * ------------------
+       * awaitを挟まない同期バーストで1,500件を発行する
+       * ------------------
+       */
       for (let i = 0; i < 1500; i++) {
         const {event, transition} = store.upsertEvent(
           {
@@ -1488,7 +1544,11 @@ describe('compat SSE', () => {
         text += decoder.decode(value, {stream: true});
       }
       expect(app.compat.listenerCount).toBe(1);
-      /* ------- ここから読まずに滞留だけを積む ----------- */
+      /*
+       * ------------------
+       * ここから読まずに滞留だけを積む
+       * ------------------
+       */
       for (let i = 0; i < 150; i++) {
         const {event, transition} = store.upsertEvent(
           {
@@ -1504,7 +1564,11 @@ describe('compat SSE', () => {
         );
         app.compat.publishTransition(event, transition);
       }
-      /* ------- 猶予を過ぎても排出が進まない接続は終了している ----------- */
+      /*
+       * ------------------
+       * 猶予を過ぎても排出が進まない接続は終了している
+       * ------------------
+       */
       for (let i = 0; i < 500 && app.compat.listenerCount !== 0; i++) {
         await new Promise(r => setTimeout(r, 10));
       }
@@ -1547,7 +1611,9 @@ describe('compat master', () => {
     expect(index.datasets.find(d => d.name === 'stations')!.available).toBe(
       true,
     );
-    // ------- bot の /status 用 count / generatedAt（a2s 契約）。 -----------
+    // ------------------
+    // bot の /status 用 count / generatedAt（a2s 契約）。
+    // ------------------
     const stationsInfo = index.datasets.find(d => d.name === 'stations')!;
     expect(stationsInfo.count).toBe(1);
     expect(stationsInfo.generatedAt).not.toBeNull();
@@ -1788,7 +1854,11 @@ describe('web client compat fixes', () => {
     expect(dam.name).toBe('千葉県 456');
     expect(String(dam.observedAt)).toMatch(/^\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}$/);
 
-    /* ------- 運用者名称マスタが暫定名より優先される ----------- */
+    /*
+     * ------------------
+     * 運用者名称マスタが暫定名より優先される
+     * ------------------
+     */
     writeFileSync(
       join(masterDir, 'kawabou-names.json'),
       JSON.stringify({
@@ -1819,7 +1889,11 @@ describe('web client compat fixes', () => {
     )[0]!;
     expect(namedDam.name).toBe('試験ダム');
 
-    /* ------- 一般REST除外とaegis例外 ----------- */
+    /*
+     * ------------------
+     * 一般REST除外とaegis例外
+     * ------------------
+     */
     const webGeneral = await eventsOf(app, '/v1/events?limit=20000', WEB_TOKEN);
     expect(webGeneral.some(e => e.kind === 'river')).toBe(false);
     const aegisGeneral = await eventsOf(
@@ -1829,7 +1903,11 @@ describe('web client compat fixes', () => {
     );
     expect(aegisGeneral.some(e => e.kind === 'river')).toBe(true);
 
-    /* ------- gzip: 全量シードが圧縮され、展開すると同じJSON ----------- */
+    /*
+     * ------------------
+     * gzip: 全量シードが圧縮され、展開すると同じJSON
+     * ------------------
+     */
     for (let i = 0; i < 200; i++) {
       store.upsertEvent(
         {
@@ -1940,7 +2018,11 @@ describe('web client compat fixes', () => {
       '合計',
     );
 
-    /* ------- プレースホルダ地震は出ず、実地震のpointsが写る ----------- */
+    /*
+     * ------------------
+     * プレースホルダ地震は出ず、実地震のpointsが写る
+     * ------------------
+     */
     store.upsertEvent(
       {
         sourceId: 'jma-xml',
@@ -1975,7 +2057,11 @@ describe('web client compat fixes', () => {
               addr: '千葉市',
               scale: 40,
               isArea: false,
-              /* ------- 自治体震度計の印は内部metadataのみで外部へ出ない ----------- */
+              /*
+               * ------------------
+               * 自治体震度計の印は内部metadataのみで外部へ出ない
+               * ------------------
+               */
               isMunicipal: true,
             },
             {pref: '千葉県', addr: '船橋市', scale: 30, isArea: false},
@@ -2137,7 +2223,11 @@ describe('web client compat fixes', () => {
   });
 });
 
-/* ------- 津波新電文（VTSE42/53）の市町村名・補足説明のDTO出力 ----------- */
+/*
+ * ------------------
+ * 津波新電文（VTSE42/53）の市町村名・補足説明のDTO出力
+ * ------------------
+ */
 describe('compat tsunami areas (VTSE42/53)', () => {
   test('areas に cities / areaDetail / arrivalTime が通る', async () => {
     const {store, app} = setup();

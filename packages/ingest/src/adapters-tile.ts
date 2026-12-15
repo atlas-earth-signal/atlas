@@ -19,17 +19,33 @@ export {
   tilePrefectureLevels,
   time14ToIso,
 } from './tile-png.ts';
-/** ------- タイルフレーム型の再export（実装は tile-png.ts）。 ----------- */
+/**
+ * ------------------
+ * タイルフレーム型の再export（実装は tile-png.ts）。
+ * ------------------
+ */
 export type {TileFrame} from './tile-png.ts';
-/** ------- 雷・キキクルアダプタの再export（実装は tile-adapters.ts）。 ----------- */
+/**
+ * ------------------
+ * 雷・キキクルアダプタの再export（実装は tile-adapters.ts）。
+ * ------------------
+ */
 export {
   fetchTileMaxLevels,
   jmaNowcastAdapter,
   jmaRiskAdapter,
 } from './tile-adapters.ts';
-/** ------- タイル最大レベル型の再export（実装は tile-adapters.ts）。 ----------- */
+/**
+ * ------------------
+ * タイル最大レベル型の再export（実装は tile-adapters.ts）。
+ * ------------------
+ */
 export type {TileMaxLevel} from './tile-adapters.ts';
-/** ------- dmdata連携の再export（実装は dmdss.ts）。 ----------- */
+/**
+ * ------------------
+ * dmdata連携の再export（実装は dmdss.ts）。
+ * ------------------
+ */
 export {
   buildDmdssSocketRequest,
   decodeDmdssBody,
@@ -44,5 +60,9 @@ export {
   requestDmdssSocketUrl,
   tsunamiStatusFromComment,
 } from './dmdss.ts';
-/** ------- dmdataソケット型の再export（実装は dmdss.ts）。 ----------- */
+/**
+ * ------------------
+ * dmdataソケット型の再export（実装は dmdss.ts）。
+ * ------------------
+ */
 export type {DmdssSocketOptions} from './dmdss.ts';

@@ -27,11 +27,19 @@ import {
  * ------------------------------------------------------------------
  */
 export const JMA_DETAIL_MAX_PER_POLL = 80;
-/** ------- 気象庁詳細XMLの同時取得数。提供元へ負荷をかけすぎない上限。 ----------- */
+/**
+ * ------------------
+ * 気象庁詳細XMLの同時取得数。提供元へ負荷をかけすぎない上限。
+ * ------------------
+ */
 export const JMA_DETAIL_CONCURRENCY = 4;
 const JMA_DETAIL_CACHE_MAX = 4000;
 
-/** ------- 詳細取得の価値がある種別。優先度が高い順。 ----------- */
+/**
+ * ------------------
+ * 詳細取得の価値がある種別。優先度が高い順。
+ * ------------------
+ */
 export const JMA_DETAIL_KIND_PRIORITY: Readonly<Partial<Record<Kind, number>>> =
   Object.freeze({
     volcano: 0,
@@ -51,55 +59,131 @@ export const JMA_DETAIL_KIND_PRIORITY: Readonly<Partial<Record<Kind, number>>> =
     'marine-forecast': 2,
   });
 
-/** ------- 気象庁詳細XMLから読めた項目。ない項目は null のままにする。 ----------- */
+/**
+ * ------------------
+ * 気象庁詳細XMLから読めた項目。ない項目は null のままにする。
+ * ------------------
+ */
 export interface JmaDetail {
-  /** ------- 見出し文（その後の文）。存在する場合。 ----------- */
+  /**
+   * ------------------
+   * 見出し文（その後の文）。存在する場合。
+   * ------------------
+   */
   headlineText: string | null;
-  /** ------- 長文の本文（気象情報・天気概況）。空白を正規化済み。 ----------- */
+  /**
+   * ------------------
+   * 長文の本文（気象情報・天気概況）。空白を正規化済み。
+   * ------------------
+   */
   bodyText: string | null;
-  /** ------- 有効な現象名（例: ["雷注意報"] / ["海上強風警報"]）。 ----------- */
+  /**
+   * ------------------
+   * 有効な現象名（例: ["雷注意報"] / ["海上強風警報"]）。
+   * ------------------
+   */
   phenomena: string[];
-  /** ------- 現象が適用される地域。 ----------- */
+  /**
+   * ------------------
+   * 現象が適用される地域。
+   * ------------------
+   */
   areas: string[];
-  /** ------- 天気サマリ値を順に並べたもの（例: ["晴れ","くもり"]）。 ----------- */
+  /**
+   * ------------------
+   * 天気サマリ値を順に並べたもの（例: ["晴れ","くもり"]）。
+   * ------------------
+   */
   weather: string[];
   wind: string | null;
   wave: string | null;
   tempMin: number | null;
   tempMax: number | null;
-  /** ------- 文から解析した噴火警戒レベルと公式ラベル。 ----------- */
+  /**
+   * ------------------
+   * 文から解析した噴火警戒レベルと公式ラベル。
+   * ------------------
+   */
   volcanoLevel: number | null;
   volcanoLevelLabel: string | null;
   volcanoName: string | null;
   latitude: number | null;
   longitude: number | null;
-  /** ------- 降灰予報の構造化詳細（時間帯別の降灰範囲等）。無ければ null。 ----------- */
+  /**
+   * ------------------
+   * 降灰予報の構造化詳細（時間帯別の降灰範囲等）。無ければ null。
+   * ------------------
+   */
   ashfall: VolcanoAshfallInfo | null;
 }
 
-/** ------- 降灰予報の時間帯ごとの降灰範囲（atlasbot の同名型と同形）。 ----------- */
+/**
+ * ------------------
+ * 降灰予報の時間帯ごとの降灰範囲（atlasbot の同名型と同形）。
+ * ------------------
+ */
 export interface VolcanoAshfallWindow {
-  /** ------- 予報の開始時刻（ISO 8601 原表記）。 ----------- */
+  /**
+   * ------------------
+   * 予報の開始時刻（ISO 8601 原表記）。
+   * ------------------
+   */
   startTime: string;
-  /** ------- 予報の終了時刻（ISO 8601 原表記）。 ----------- */
+  /**
+   * ------------------
+   * 予報の終了時刻（ISO 8601 原表記）。
+   * ------------------
+   */
   endTime: string;
-  /** ------- 降灰範囲ポリゴン（頂点列、10進数度）。 ----------- */
+  /**
+   * ------------------
+   * 降灰範囲ポリゴン（頂点列、10進数度）。
+   * ------------------
+   */
   polygon: {lat: number; lon: number}[];
-  /** ------- 降灰の方向（16方位の漢字表記）。無ければ null。 ----------- */
+  /**
+   * ------------------
+   * 降灰の方向（16方位の漢字表記）。無ければ null。
+   * ------------------
+   */
   direction: string | null;
-  /** ------- 降灰の到達距離（km）。無ければ null。 ----------- */
+  /**
+   * ------------------
+   * 降灰の到達距離（km）。無ければ null。
+   * ------------------
+   */
   distanceKm: number | null;
-  /** ------- その時間帯・範囲の対象市町村（都道府県名つき）。 ----------- */
+  /**
+   * ------------------
+   * その時間帯・範囲の対象市町村（都道府県名つき）。
+   * ------------------
+   */
   areas: string[];
 }
 
-/** ------- 降灰予報の構造化詳細（atlasbot の同名型と同形）。 ----------- */
+/**
+ * ------------------
+ * 降灰予報の構造化詳細（atlasbot の同名型と同形）。
+ * ------------------
+ */
 export interface VolcanoAshfallInfo {
-  /** ------- 時間帯ごとの降灰範囲。 ----------- */
+  /**
+   * ------------------
+   * 時間帯ごとの降灰範囲。
+   * ------------------
+   */
   windows: VolcanoAshfallWindow[];
-  /** ------- 小さな噴石の到達距離（km、全時間帯の最大）。無ければ null。 ----------- */
+  /**
+   * ------------------
+   * 小さな噴石の到達距離（km、全時間帯の最大）。無ければ null。
+   * ------------------
+   */
   ejectaDistanceKm: number | null;
-  /** ------- 小さな噴石の大きさ（cm、全時間帯の最大）。無ければ null。 ----------- */
+  /**
+   * ------------------
+   * 小さな噴石の大きさ（cm、全時間帯の最大）。無ければ null。
+   * ------------------
+   */
   ejectaSizeCm: number | null;
 }
 
@@ -114,15 +198,25 @@ const VOLCANO_AREAS_CAP = 64;
 const ASHFALL_WINDOWS_CAP = 12;
 const ASHFALL_POLYGON_POINTS_CAP = 512;
 
-// ------- 電文 URL は不変だがフィードの窓は進むため、LRU で上限を保つ。 -----------
+// ------------------
+// 電文 URL は不変だがフィードの窓は進むため、LRU で上限を保つ。
+// ------------------
 const detailCache = new BoundedCache<JmaDetail>(JMA_DETAIL_CACHE_MAX);
 
-/** ------- 詳細XMLの解析結果キャッシュを読む。なければ undefined。 ----------- */
+/**
+ * ------------------
+ * 詳細XMLの解析結果キャッシュを読む。なければ undefined。
+ * ------------------
+ */
 export function jmaDetailCacheGet(url: string): JmaDetail | undefined {
   return detailCache.get(url);
 }
 
-/** ------- 詳細XMLの解析結果をキャッシュする（上限付きで古い順に捨てる）。 ----------- */
+/**
+ * ------------------
+ * 詳細XMLの解析結果をキャッシュする（上限付きで古い順に捨てる）。
+ * ------------------
+ */
 export function jmaDetailCacheSet(url: string, detail: JmaDetail): void {
   detailCache.set(url, detail);
 }
@@ -156,7 +250,11 @@ function section(xml: string, tag: string): string {
   return m?.[1] ?? '';
 }
 
-/** ------- JMA 座標 "+3047.58+13018.32+704/" = 度 + 分/100。 ----------- */
+/**
+ * ------------------
+ * JMA 座標 "+3047.58+13018.32+704/" = 度 + 分/100。
+ * ------------------
+ */
 export function parseJmaCoordinate(
   raw: string | null,
 ): {latitude: number; longitude: number} | null {
@@ -208,7 +306,11 @@ function parseAshfallPolygon(
   return points;
 }
 
-/** ------- 数値要素のテキストを範囲内の数値へ。読めなければ null。 ----------- */
+/**
+ * ------------------
+ * 数値要素のテキストを範囲内の数値へ。読めなければ null。
+ * ------------------
+ */
 function numberOrNull(
   text: string | undefined,
   min: number,
@@ -298,7 +400,11 @@ function parseAshfall(xml: string): VolcanoAshfallInfo | null {
   return {windows, ejectaDistanceKm, ejectaSizeCm};
 }
 
-/** ------- 気象庁詳細XMLを解析する。現象名らしい項目だけを拾う。 ----------- */
+/**
+ * ------------------
+ * 気象庁詳細XMLを解析する。現象名らしい項目だけを拾う。
+ * ------------------
+ */
 export function parseJmaDetail(xml: string): JmaDetail {
   const headline = section(xml, 'Headline');
   const headlineText = tagTexts(headline, 'Text')[0]
@@ -522,7 +628,9 @@ export function applyJmaDetail(
           volcanoLevelLabel: detail.volcanoLevelLabel,
         }
       : {}),
-    // ------- 降灰予報の構造化詳細。互換DTOがそのまま ashfall へ運ぶ。 -----------
+    // ------------------
+    // 降灰予報の構造化詳細。互換DTOがそのまま ashfall へ運ぶ。
+    // ------------------
     ...(detail.ashfall ? {ashfall: detail.ashfall} : {}),
   };
   return {
@@ -628,7 +736,9 @@ export function validateJmaDetail(value: unknown): JmaDetail | null {
     headlineText: textOrNull(d.headlineText, 900),
     bodyText: textOrNull(d.bodyText, 900),
     phenomena: stringList(d.phenomena, 8),
-    // ------- 火山電文だけ対象市町村の保持上限を広げる（parse 側と同条件）。 -----------
+    // ------------------
+    // 火山電文だけ対象市町村の保持上限を広げる（parse 側と同条件）。
+    // ------------------
     areas: stringList(
       d.areas,
       ashfall || volcanoName ? VOLCANO_AREAS_CAP : AREAS_CAP,

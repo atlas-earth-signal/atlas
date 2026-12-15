@@ -157,9 +157,18 @@ describe('wolfx-ws client', () => {
     expect(delays).toEqual([1000, 2000, 4000]);
     const state = store.getSourceState('wolfx-ws');
     expect(state.health).toBe('unknown');
-    expect(state.consecutiveFailures).toBe(0); // ------- 接続が確立しなかった失敗は数えない -----------
-    expect(state.lastError).not.toContain('wss://'); // ------- URL は伏せられている -----------
-    expect(store.listEvents({status: 'active'}).length).toBe(1); // ------- 解決済み／期限切れではない -----------
+    // ------------------
+    // 接続が確立しなかった失敗は数えない
+    // ------------------
+    expect(state.consecutiveFailures).toBe(0);
+    // ------------------
+    // URL は伏せられている
+    // ------------------
+    expect(state.lastError).not.toContain('wss://');
+    // ------------------
+    // 解決済み／期限切れではない
+    // ------------------
+    expect(store.listEvents({status: 'active'}).length).toBe(1);
     store.close();
   });
 
@@ -180,7 +189,10 @@ describe('wolfx-ws client', () => {
     sockets[0]?.message(EEW);
     sockets[0]?.serverClose();
     await tick();
-    expect(sockets.length).toBe(2); // ------- 再接続した -----------
+    // ------------------
+    // 再接続した
+    // ------------------
+    expect(sockets.length).toBe(2);
     let state = store.getSourceState('wolfx-ws');
     expect(state.health).toBe('error');
     expect(state.consecutiveFailures).toBe(1);
@@ -210,12 +222,21 @@ describe('wolfx-ws client', () => {
     });
     client.start();
     await tick();
-    sockets[0]?.fail(); // ------- attempt 0 -> 1000ms、attempt は1になる -----------
+    // ------------------
+    // attempt 0 -> 1000ms、attempt は1になる
+    // ------------------
+    sockets[0]?.fail();
     await tick();
     sockets[1]?.open();
-    await tick(60); // ------- 安定監視タイマーが発火し attempt をリセットする -----------
+    // ------------------
+    // 安定監視タイマーが発火し attempt をリセットする
+    // ------------------
+    await tick(60);
     expect(store.getSourceState('wolfx-ws').consecutiveFailures).toBe(0);
-    sockets[1]?.serverClose(); // ------- backoff は1000msから再開するはず -----------
+    // ------------------
+    // backoff は1000msから再開するはず
+    // ------------------
+    sockets[1]?.serverClose();
     await tick();
     expect(delays).toEqual([1000, 1000]);
     client.stop();
@@ -240,7 +261,10 @@ describe('wolfx-ws client', () => {
     client.start();
     await tick();
     sockets[0]?.open();
-    await tick(120); // ------- 40ms以内に heartbeat がない -----------
+    // ------------------
+    // 40ms以内に heartbeat がない
+    // ------------------
+    await tick(120);
     expect(sockets[0]?.closed).toBe(true);
     expect(sockets.length).toBe(2);
     expect(store.getSourceState('wolfx-ws').lastError).toContain(
@@ -351,7 +375,10 @@ describe('dmdss client', () => {
     );
     await tick();
     expect(sockets[0]?.closed).toBe(true);
-    expect(ticketCalls).toBe(2); // ------- 再接続用の新しいチケット -----------
+    // ------------------
+    // 再接続用の新しいチケット
+    // ------------------
+    expect(ticketCalls).toBe(2);
     expect(sockets.length).toBe(2);
     expect(store.getSourceState('dmdss').health).toBe('error');
     client.stop();

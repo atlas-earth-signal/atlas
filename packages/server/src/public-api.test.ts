@@ -109,7 +109,10 @@ describe('public policy table (source class x surface)', () => {
   const cases: {
     name: string;
     env: Record<string, string>;
-    publicIds: string[]; // ------- 匿名で見えるイベントタイトル -----------
+    // ------------------
+    // 匿名で見えるイベントタイトル
+    // ------------------
+    publicIds: string[];
   }[] = [
     {name: 'defaults', env: {}, publicIds: ['M6.0 X', '緊急地震速報 千葉県沖']},
     {
@@ -141,7 +144,9 @@ describe('public policy table (source class x surface)', () => {
         expect(body.items.map(i => i.title).sort()).toEqual(
           [...c.publicIds].sort(),
         );
-        // ------- 管理者は常に全てをマスクなしで見る。 -----------
+        // ------------------
+        // 管理者は常に全てをマスクなしで見る。
+        // ------------------
         const admin = await getJson(app, path, ADMIN);
         expect(admin.body.items.length).toBe(4);
         expect(
@@ -157,7 +162,9 @@ describe('public policy table (source class x surface)', () => {
         c.env.ATLAS_INTERNAL_SOURCES !== 'usgs',
       );
       expect(sourceIds.includes('dummy')).toBe(false);
-      // ------- 速報画像も同じポリシーに従う。 -----------
+      // ------------------
+      // 速報画像も同じポリシーに従う。
+      // ------------------
       const img = async (id: string, headers = {}) =>
         app.handle(
           new Request(`http://x/api/v1/events/${id}/image.svg`, {headers}),
@@ -189,7 +196,9 @@ describe('public policy table (source class x surface)', () => {
     expect(item.longitude).toBeNull();
     expect(item.severity).toBe('high');
     expect(item.source.displayName).toContain('Wolfx');
-    // ------- EEW summaryマスキングは値ステータスのメタデータも隠す。 -----------
+    // ------------------
+    // EEW summaryマスキングは値ステータスのメタデータも隠す。
+    // ------------------
     expect(item.reviewStatus).toBeNull();
     expect(item.magnitudeType).toBeNull();
     store.close();
@@ -202,7 +211,9 @@ describe('public policy table (source class x surface)', () => {
     expect(item.reviewStatus).toBe('reviewed');
     expect(item.magnitudeType).toBe('mb');
     expect(item.sourceUpdatedAt).toBe('2026-12-12T09:42:45.000Z');
-    // ------- 生ソースステータス／メタデータは管理者専用のまま。 -----------
+    // ------------------
+    // 生ソースステータス／メタデータは管理者専用のまま。
+    // ------------------
     expect(item.sourceStatus).toBeUndefined();
     expect(item.metadata).toBeUndefined();
     store.close();
@@ -306,14 +317,18 @@ describe('public API: CORS / cache / rate limit', () => {
       );
       expect(weak.status).toBe(304);
     }
-    // ------- 管理応答はno-storeのままで共有キャッシュETagを持たない。 -----------
+    // ------------------
+    // 管理応答はno-storeのままで共有キャッシュETagを持たない。
+    // ------------------
     const admin = await app.handle(
       new Request('http://x/api/v1/events', {
         headers: ADMIN,
       }),
     );
     expect(admin.headers.get('cache-control')).toBe('no-store');
-    // ------- 本文が変わればETagも変わる。 -----------
+    // ------------------
+    // 本文が変わればETagも変わる。
+    // ------------------
     const before = (
       await app.handle(new Request('http://x/api/v1/events'))
     ).headers.get('etag');
@@ -348,7 +363,9 @@ describe('public API: CORS / cache / rate limit', () => {
     );
     expect(limited.status).toBe(429);
     expect(Number(limited.headers.get('retry-after'))).toBeGreaterThan(0);
-    // ------- 別IPと認証済み呼び出し元は影響を受けない。 -----------
+    // ------------------
+    // 別IPと認証済み呼び出し元は影響を受けない。
+    // ------------------
     expect(
       (await app.handle(new Request('http://x/api/v1/events'), '203.0.113.2'))
         .status,
@@ -363,7 +380,9 @@ describe('public API: CORS / cache / rate limit', () => {
         )
       ).status,
     ).toBe(200);
-    // ------- 管理面はレート制限されない。 -----------
+    // ------------------
+    // 管理面はレート制限されない。
+    // ------------------
     expect(
       (
         await app.handle(
@@ -549,7 +568,11 @@ describe('SSE replay', () => {
         await new Promise(r => setTimeout(r, 10));
       }
       expect(text).toContain('connected');
-      /* ------- awaitを挟まない同期バーストで1,500件を発行する ----------- */
+      /*
+       * ------------------
+       * awaitを挟まない同期バーストで1,500件を発行する
+       * ------------------
+       */
       for (let i = 0; i < 1500; i++) app.hub.publish('event', {n: i});
       for (let i = 0; i < 500 && !text.includes('"n":1499'); i++) {
         await new Promise(r => setTimeout(r, 10));
@@ -575,9 +598,17 @@ describe('SSE replay', () => {
       const first = await reader.read();
       expect(new TextDecoder().decode(first.value)).toContain('connected');
       expect(app.hub.size).toBe(1);
-      /* ------- ここから読まずに滞留だけを積む ----------- */
+      /*
+       * ------------------
+       * ここから読まずに滞留だけを積む
+       * ------------------
+       */
       for (let i = 0; i < 150; i++) app.hub.publish('event', {n: i});
-      /* ------- 猶予を過ぎても排出が進まない接続は終了している ----------- */
+      /*
+       * ------------------
+       * 猶予を過ぎても排出が進まない接続は終了している
+       * ------------------
+       */
       for (let i = 0; i < 500 && app.hub.size !== 0; i++) {
         await new Promise(r => setTimeout(r, 10));
       }

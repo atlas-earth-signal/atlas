@@ -10,28 +10,52 @@
 import {existsSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 
-/** ------- SQLiteへ束縛できる値。undefined/真偽値は束縛時に正規化する。 ----------- */
+/**
+ * ------------------
+ * SQLiteへ束縛できる値。undefined/真偽値は束縛時に正規化する。
+ * ------------------
+ */
 export type SqliteValue =
   string | number | bigint | boolean | Uint8Array | null | undefined;
 
-/** ------- run() の結果。lastInsertRowid は number へ正規化する。 ----------- */
+/**
+ * ------------------
+ * run() の結果。lastInsertRowid は number へ正規化する。
+ * ------------------
+ */
 export interface SqliteRunResult {
   changes: number;
   lastInsertRowid: number;
 }
 
-/** ------- 準備済み文。get() は該当行がなければ null（undefinedではない）。 ----------- */
+/**
+ * ------------------
+ * 準備済み文。get() は該当行がなければ null（undefinedではない）。
+ * ------------------
+ */
 export interface SqliteStatement {
   get(...params: SqliteValue[]): Record<string, unknown> | null;
   all(...params: SqliteValue[]): Record<string, unknown>[];
   run(...params: SqliteValue[]): SqliteRunResult;
 }
 
-/** ------- SqliteDatabase の生成オプション。 ----------- */
+/**
+ * ------------------
+ * SqliteDatabase の生成オプション。
+ * ------------------
+ */
 export interface SqliteDatabaseOptions {
-  /** ------- ファイルがなければ作成する（既定 true）。 ----------- */
+  /**
+   * ------------------
+   * ファイルがなければ作成する（既定 true）。
+   * ------------------
+   */
   create?: boolean;
-  /** ------- 読み取り専用で開く（既定 false）。 ----------- */
+  /**
+   * ------------------
+   * 読み取り専用で開く（既定 false）。
+   * ------------------
+   */
   readOnly?: boolean;
 }
 
@@ -109,7 +133,11 @@ export class SqliteDatabase {
     });
   }
 
-  /** ------- 準備済み文を返す。同一SQLの文は接続内で再利用する。 ----------- */
+  /**
+   * ------------------
+   * 準備済み文を返す。同一SQLの文は接続内で再利用する。
+   * ------------------
+   */
   query(sql: string): SqliteStatement {
     const cached = this.statements.get(sql);
     if (cached) return cached;
@@ -140,22 +168,38 @@ export class SqliteDatabase {
     return wrapped;
   }
 
-  /** ------- query() の別名。prepare 形式の呼び出し側向け。 ----------- */
+  /**
+   * ------------------
+   * query() の別名。prepare 形式の呼び出し側向け。
+   * ------------------
+   */
   prepare(sql: string): SqliteStatement {
     return this.query(sql);
   }
 
-  /** ------- 結果を返さないSQLを実行する。複数文・PRAGMA・DDL用。 ----------- */
+  /**
+   * ------------------
+   * 結果を返さないSQLを実行する。複数文・PRAGMA・DDL用。
+   * ------------------
+   */
   exec(sql: string): void {
     this.db.exec(sql);
   }
 
-  /** ------- 1文を実行し、変更件数と最終挿入rowidを返す。 ----------- */
+  /**
+   * ------------------
+   * 1文を実行し、変更件数と最終挿入rowidを返す。
+   * ------------------
+   */
   run(sql: string, ...params: SqliteValue[]): SqliteRunResult {
     return this.query(sql).run(...params);
   }
 
-  /** ------- 現在トランザクション内かどうか（手動BEGIN含む）。 ----------- */
+  /**
+   * ------------------
+   * 現在トランザクション内かどうか（手動BEGIN含む）。
+   * ------------------
+   */
   get inTransaction(): boolean {
     return this.db.isTransaction;
   }
@@ -189,7 +233,11 @@ export class SqliteDatabase {
           try {
             this.db.exec('ROLLBACK');
           } catch {
-            /* ------- 既に終了していれば巻き戻すものはない。 ----------- */
+            /*
+             * ------------------
+             * 既に終了していれば巻き戻すものはない。
+             * ------------------
+             */
           }
           throw err;
         } finally {
@@ -208,7 +256,11 @@ export class SqliteDatabase {
           this.db.exec(`ROLLBACK TO ${savepoint}`);
           this.db.exec(`RELEASE ${savepoint}`);
         } catch {
-          /* ------- 外側が既に巻き戻していれば何もしない。 ----------- */
+          /*
+           * ------------------
+           * 外側が既に巻き戻していれば何もしない。
+           * ------------------
+           */
         }
         throw err;
       } finally {
@@ -217,7 +269,11 @@ export class SqliteDatabase {
     };
   }
 
-  /** ------- 接続を閉じる。冪等で、二重クローズは例外にしない。 ----------- */
+  /**
+   * ------------------
+   * 接続を閉じる。冪等で、二重クローズは例外にしない。
+   * ------------------
+   */
   close(): void {
     if (this.closed) return;
     this.closed = true;

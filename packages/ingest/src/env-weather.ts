@@ -27,7 +27,11 @@ import {
  * ------------------------------------------------------------------
  */
 
-/* ------- 環境省 熱中症警戒アラート (WBGT) ----------- */
+/*
+ * ------------------
+ * 環境省 熱中症警戒アラート (WBGT)
+ * ------------------
+ */
 const WBGT_ALERT_BASE = 'https://www.wbgt.env.go.jp/alert/dl';
 const WBGT_PUBLISH_HOURS = ['17', '14', '10', '05'] as const;
 const WBGT_LEVEL_NAMES: Record<number, string> = {
@@ -37,7 +41,11 @@ const WBGT_LEVEL_NAMES: Record<number, string> = {
   9: '発表時間外',
 };
 
-/** ------- 候補 CSV URL。新しい順（当日 -> 前日、JST 基準）。 ----------- */
+/**
+ * ------------------
+ * 候補 CSV URL。新しい順（当日 -> 前日、JST 基準）。
+ * ------------------
+ */
 function wbgtCandidateUrls(now: Date): string[] {
   const jst = new Date(now.getTime() + 9 * 3600_000);
   const urls: string[] = [];
@@ -45,7 +53,9 @@ function wbgtCandidateUrls(now: Date): string[] {
     const d = new Date(jst.getTime() + dayOffset * 86400_000);
     const ymd = `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}${String(d.getUTCDate()).padStart(2, '0')}`;
     for (const hour of WBGT_PUBLISH_HOURS) {
-      // ------- 当日の未来の発行時刻はまだ存在しないため取得しない。 -----------
+      // ------------------
+      // 当日の未来の発行時刻はまだ存在しないため取得しない。
+      // ------------------
       if (dayOffset === 0 && Number(hour) > jst.getUTCHours()) continue;
       urls.push(
         `${WBGT_ALERT_BASE}/${d.getUTCFullYear()}/alert_${ymd}_${hour}.csv`,
@@ -79,7 +89,11 @@ function validateWbgtCsv(text: string): void {
   }
 }
 
-/** ------- 環境省 熱中症警戒アラート（WBGT）のアダプタ。季節外は0件が正常。 ----------- */
+/**
+ * ------------------
+ * 環境省 熱中症警戒アラート（WBGT）のアダプタ。季節外は0件が正常。
+ * ------------------
+ */
 export const wbgtAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
   id: 'wbgt',
   pollIntervalSec: 600,
@@ -116,10 +130,16 @@ export const wbgtAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
     }
     if (parseError) throw parseError;
     if (fetchError) throw fetchError;
-    return {body: '', contentType: 'text/csv'}; // ------- オフシーズン。データなし -----------
+    // ------------------
+    // オフシーズン。データなし
+    // ------------------
+    return {body: '', contentType: 'text/csv'};
   },
   parse(raw) {
-    if (!raw.trim()) return []; // ------- データなし（オフシーズン） -----------
+    // ------------------
+    // データなし（オフシーズン）
+    // ------------------
+    if (!raw.trim()) return [];
     validateWbgtCsv(raw);
     const lines = raw.replace(/^\ufeff/, '').split(/\r?\n/);
     const meta: Record<string, string> = {};
@@ -146,7 +166,9 @@ export const wbgtAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
             +(tm[3] ?? 0),
           )
         : null;
-    // ------- 秒なし表記の従来形式を保つ。 -----------
+    // ------------------
+    // 秒なし表記の従来形式を保つ。
+    // ------------------
     const reportDt =
       reportDtRaw && tm && tm[3] === undefined
         ? reportDtRaw.replace(':00+09:00', '+09:00')
@@ -183,7 +205,9 @@ export const wbgtAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
           }
         }
       }
-      // ------- 保守的に保つ（決して high にしない）。 -----------
+      // ------------------
+      // 保守的に保つ（決して high にしない）。
+      // ------------------
       const severity: Severity = level >= 2 ? 'medium' : 'low';
       out.push({
         sourceId: 'wbgt',
@@ -223,10 +247,18 @@ export const wbgtAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
   },
 });
 
-/* ------- 気象庁 潮位観測情報 (tide) ----------- */
+/*
+ * ------------------
+ * 気象庁 潮位観測情報 (tide)
+ * ------------------
+ */
 const TIDE_BASE = 'https://www.jma.go.jp/bosai/tidelevel';
 
-/** ------- 気象庁 潮位観測のアダプタ。観測点単位の部分失敗を残す。 ----------- */
+/**
+ * ------------------
+ * 気象庁 潮位観測のアダプタ。観測点単位の部分失敗を残す。
+ * ------------------
+ */
 export const tideAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
   id: 'tide',
   pollIntervalSec: 600,
@@ -238,7 +270,9 @@ export const tideAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
     // 観測値は JST 日付をキーとする観測局別ファイルである。
     // kind は "tide"（観測値）。"tide-info" は XML フィード側である。
     // ----------------------------------------------------------------
-    // ------- 前提データの失敗は分類（429・401等）を保ったまま伝播させる。 -----------
+    // ------------------
+    // 前提データの失敗は分類（429・401等）を保ったまま伝播させる。
+    // ------------------
     const [timeRaw, areaRaw] = await Promise.all([
       fetchText(ctx, `${TIDE_BASE}/data/tide/tide_time.json`, {}, 15_000),
       fetchText(ctx, `${TIDE_BASE}/const/tide_area.json`, {}, 20_000),
@@ -335,7 +369,10 @@ export const tideAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
           );
           return {...st, obs: obj(parseJson(body))};
         } catch {
-          return null; // ------- 観測局単位の失敗。その観測局だけを除外 -----------
+          // ------------------
+          // 観測局単位の失敗。その観測局だけを除外
+          // ------------------
+          return null;
         }
       })
     ).filter(r => r !== null);
@@ -391,7 +428,10 @@ export const tideAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
         brokenStations++;
         continue;
       }
-      if (!tide.length) continue; // ------- 観測局休止。観測値なしで、失敗ではない -----------
+      // ------------------
+      // 観測局休止。観測値なしで、失敗ではない
+      // ------------------
+      if (!tide.length) continue;
       let latestIdx = -1;
       let maxLevel: number | null = null;
       let maxDeparture: number | null = null;
@@ -463,8 +503,16 @@ export const tideAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
   },
 });
 
-/* ------- 環境省 そらまめくん（大気質） ----------- */
-/** ------- 最小 CSV リーダ（引用フィールド、CRLF）。 ----------- */
+/*
+ * ------------------
+ * 環境省 そらまめくん（大気質）
+ * ------------------
+ */
+/**
+ * ------------------
+ * 最小 CSV リーダ（引用フィールド、CRLF）。
+ * ------------------
+ */
 function parseCsvRows(raw: string): Record<string, string>[] {
   const lines = raw
     .replace(/^\ufeff/, '')
@@ -536,7 +584,9 @@ function soramameCandidatePaths(
       d = jst.getUTCDate();
     let hh = jst.getUTCHours();
     if (hh === 0) {
-      // ------- 00:00 JST は前日の 24.csv -----------
+      // ------------------
+      // 00:00 JST は前日の 24.csv
+      // ------------------
       const prev = new Date(jst.getTime() - 86400_000);
       y = prev.getUTCFullYear();
       mo = prev.getUTCMonth() + 1;
@@ -583,7 +633,9 @@ export const soramameAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
           await fetchText(ctx, `${SORAMAME_BASE}/${cand.path}`, {}, 30_000)
         ).body;
       } catch (err) {
-        // ------- 404 以外（通信障害・429等）は形式エラーと区別して残す。 -----------
+        // ------------------
+        // 404 以外（通信障害・429等）は形式エラーと区別して残す。
+        // ------------------
         if (!(err instanceof SourceHttpError && err.status === 404)) {
           fetchError ??= err;
         }
@@ -595,7 +647,9 @@ export const soramameAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
           contentType: 'application/json',
         };
       }
-      // ------- 欠けた時刻。SPA HTML フォールバック（HTTP 200）。1時間前を試す。 -----------
+      // ------------------
+      // 欠けた時刻。SPA HTML フォールバック（HTTP 200）。1時間前を試す。
+      // ------------------
     }
     if (fetchError) throw fetchError;
     throw new SourceFormatError(

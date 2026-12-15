@@ -9,7 +9,11 @@ import type {EventInput, Severity} from './types.ts';
  */
 export function inferSeverity(input: EventInput): Severity {
   if (input.severity) return input.severity;
-  /* ------- NaN/Infinity は欠落として扱い、比較の素通りで誤判定しない。 ----------- */
+  /*
+   * ------------------
+   * NaN/Infinity は欠落として扱い、比較の素通りで誤判定しない。
+   * ------------------
+   */
   const mag =
     typeof input.magnitude === 'number' && Number.isFinite(input.magnitude)
       ? input.magnitude

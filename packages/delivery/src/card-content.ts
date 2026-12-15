@@ -26,7 +26,11 @@ export interface EventCardInput {
   latitude?: number | null;
   longitude?: number | null;
   occurredAt?: string | null;
-  /** ------- 検知時刻。occurredAt不明時に検知として表示。 ----------- */
+  /**
+   * ------------------
+   * 検知時刻。occurredAt不明時に検知として表示。
+   * ------------------
+   */
   firstSeenAt?: string | null;
   /**
    * ------------------
@@ -36,12 +40,20 @@ export interface EventCardInput {
    * ------------------
    */
   status?: 'active' | 'resolved' | 'expired';
-  /** ------- 最終更新時刻。復旧・解除カードの時刻表示に使う。 ----------- */
+  /**
+   * ------------------
+   * 最終更新時刻。復旧・解除カードの時刻表示に使う。
+   * ------------------
+   */
   updatedAt?: string | null;
   metadata?: Record<string, unknown>;
 }
 
-/** ------- 復旧・解除・終了済みか。 ----------- */
+/**
+ * ------------------
+ * 復旧・解除・終了済みか。
+ * ------------------
+ */
 export function isClosedEvent(event: EventCardInput): boolean {
   return event.status === 'resolved' || event.status === 'expired';
 }
@@ -76,10 +88,16 @@ const CLOSED_CARD_KINDS: ReadonlySet<string> = new Set([
   'traffic-anomaly',
 ]);
 
-/** ------- 終了状態の上書き描画対象か。 ----------- */
+/**
+ * ------------------
+ * 終了状態の上書き描画対象か。
+ * ------------------
+ */
 export function isClosedCardEvent(event: EventCardInput): boolean {
   if (isClosedEvent(event) && CLOSED_CARD_KINDS.has(event.kind)) return true;
-  // ------- 保存状態がactiveでも、取消・解除が明示された報は終了として描く。 -----------
+  // ------------------
+  // 保存状態がactiveでも、取消・解除が明示された報は終了として描く。
+  // ------------------
   if (event.kind === 'eew' && event.metadata?.isCancel === true) return true;
   if (event.kind === 'tsunami' && event.metadata?.cancelled === true)
     return true;
@@ -94,13 +112,25 @@ export function isClosedCardEvent(event: EventCardInput): boolean {
  * ------------------------------------------------------------------
  */
 export interface ChangeNote {
-  /** ------- 状態ピル表示（一部解除／格下げ／縮小）。 ----------- */
+  /**
+   * ------------------
+   * 状態ピル表示（一部解除／格下げ／縮小）。
+   * ------------------
+   */
   label: string;
-  /** ------- 差分を述べる文（本文から逐語抽出、無ければ定型文）。 ----------- */
+  /**
+   * ------------------
+   * 差分を述べる文（本文から逐語抽出、無ければ定型文）。
+   * ------------------
+   */
   sentence: string;
 }
 
-/** ------- 一部解除・格下げの検出。該当なしはnull。 ----------- */
+/**
+ * ------------------
+ * 一部解除・格下げの検出。該当なしはnull。
+ * ------------------
+ */
 export function changeNoteOf(event: EventCardInput): ChangeNote | null {
   if (isClosedCardEvent(event)) return null;
   const metaNote =
@@ -246,7 +276,11 @@ export function summarizeRegion(
   return `${parts[0]}ほか${parts.length - 1}地域`;
 }
 
-/** ------- 有限な数値だけを通す入口。NaN・Infinity・非数値はnull。 ----------- */
+/**
+ * ------------------
+ * 有限な数値だけを通す入口。NaN・Infinity・非数値はnull。
+ * ------------------
+ */
 export function finiteNumber(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
@@ -263,31 +297,51 @@ export function magnitudeOf(value: unknown): number | null {
   return v !== null && v >= -2 && v <= 10.5 ? v : null;
 }
 
-/** ------- 震源の深さ（km）。0〜1000の範囲外は表示しない。 ----------- */
+/**
+ * ------------------
+ * 震源の深さ（km）。0〜1000の範囲外は表示しない。
+ * ------------------
+ */
 export function depthKmOf(value: unknown): number | null {
   const v = finiteNumber(value);
   return v !== null && v >= 0 && v <= 1000 ? v : null;
 }
 
-/** ------- 警戒レベル・噴火警戒レベルは1〜5の整数。 ----------- */
+/**
+ * ------------------
+ * 警戒レベル・噴火警戒レベルは1〜5の整数。
+ * ------------------
+ */
 export function levelOf(value: unknown): number | null {
   const v = finiteNumber(value);
   return v !== null && Number.isInteger(v) && v >= 1 && v <= 5 ? v : null;
 }
 
-/** ------- 世帯・戸数・人数（日本の総人口を超える値は誤り）。 ----------- */
+/**
+ * ------------------
+ * 世帯・戸数・人数（日本の総人口を超える値は誤り）。
+ * ------------------
+ */
 export function countOf(value: unknown): number | null {
   const v = finiteNumber(value);
   return v !== null && v >= 0 && v <= 200_000_000 ? Math.round(v) : null;
 }
 
-/** ------- 予想される津波の高さ（m）。0超50以下の範囲外は表示しない。 ----------- */
+/**
+ * ------------------
+ * 予想される津波の高さ（m）。0超50以下の範囲外は表示しない。
+ * ------------------
+ */
 export function tsunamiHeightOf(value: unknown): number | null {
   const v = finiteNumber(value);
   return v !== null && v > 0 && v <= 50 ? v : null;
 }
 
-/** ------- 改正メルカリ震度（MMI）。0〜12の範囲外は表示しない。 ----------- */
+/**
+ * ------------------
+ * 改正メルカリ震度（MMI）。0〜12の範囲外は表示しない。
+ * ------------------
+ */
 export function mmiOf(value: unknown): number | null {
   const v = finiteNumber(value);
   return v !== null && v >= 0 && v <= 12 ? v : null;
@@ -439,11 +493,19 @@ export function subtitleOf(
   return parts.length ? parts.join('　') : null;
 }
 
-/** ------- カードの主要指標パネル1件分（ラベル・値・塗り色）。 ----------- */
+/**
+ * ------------------
+ * カードの主要指標パネル1件分（ラベル・値・塗り色）。
+ * ------------------
+ */
 export interface PrimaryMetric {
   label: string;
   value: string;
-  /** ------- パネル塗り色。 ----------- */
+  /**
+   * ------------------
+   * パネル塗り色。
+   * ------------------
+   */
   color: string;
 }
 
@@ -678,7 +740,11 @@ export function primaryMetricOf(event: EventCardInput): PrimaryMetric | null {
   return null;
 }
 
-/** ------- 気象庁震度の短い説明（気象庁震度階級関連解説表、要約）。 ----------- */
+/**
+ * ------------------
+ * 気象庁震度の短い説明（気象庁震度階級関連解説表、要約）。
+ * ------------------
+ */
 const INTENSITY_DESCRIPTIONS: Record<string, string> = {
   '4': '震度4：ほとんどの人が揺れを感じ、電灯などが大きく揺れます。',
   '5-': '震度5弱：大半の人が恐怖を覚え、ものにつかまりたくなります。',
@@ -688,7 +754,11 @@ const INTENSITY_DESCRIPTIONS: Record<string, string> = {
   '7': '震度7：耐震性の低い建物は、倒れるものが多くなります。',
 };
 
-/** ------- 地震系種別の最大震度に対応する気象庁解説の要約。該当なしはnull。 ----------- */
+/**
+ * ------------------
+ * 地震系種別の最大震度に対応する気象庁解説の要約。該当なしはnull。
+ * ------------------
+ */
 export function intensityDescriptionOf(event: EventCardInput): string | null {
   if (
     event.kind !== 'quake' &&
@@ -702,7 +772,11 @@ export function intensityDescriptionOf(event: EventCardInput): string | null {
   return intensity ? (INTENSITY_DESCRIPTIONS[intensity] ?? null) : null;
 }
 
-/** ------- 主要パネル脇に並べる二次的事実1件分（ラベル・値）。 ----------- */
+/**
+ * ------------------
+ * 主要パネル脇に並べる二次的事実1件分（ラベル・値）。
+ * ------------------
+ */
 export interface FactChip {
   label: string;
   value: string;
@@ -780,7 +854,9 @@ export function factChips(
   if (quakeFamily && depthKm !== null) {
     chips.push({label: '深さ', value: `約${Math.round(depthKm)}km`});
   }
-  // ------- MMIは気象庁震度とは異なる尺度。決して換算しない。 -----------
+  // ------------------
+  // MMIは気象庁震度とは異なる尺度。決して換算しない。
+  // ------------------
   const mmi = mmiOf(m.mmi);
   if (mmi !== null && !intensity) {
     chips.push({label: '揺れ（MMI）', value: mmi.toFixed(1)});
@@ -824,7 +900,9 @@ export function factChips(
     Math.abs(lat) <= 90 &&
     Math.abs(lon) <= 180
   ) {
-    // ------- 南半球・西半球を北緯・東経と誤表示しない。 -----------
+    // ------------------
+    // 南半球・西半球を北緯・東経と誤表示しない。
+    // ------------------
     chips.push({
       label: '位置',
       value:
@@ -881,7 +959,9 @@ export function supplementSentences(event: EventCardInput): string[] {
   }
   const change = changeNoteOf(event);
   if (!event.body) return change ? [change.sentence] : [];
-  // ------- 長大な本文で文分割・採点が膨らまないよう頭打ちにする。 -----------
+  // ------------------
+  // 長大な本文で文分割・採点が膨らまないよう頭打ちにする。
+  // ------------------
   const raw = stripPictographs(capCodePoints(event.body, 20000)).trim();
   if (!raw) return [];
   // ------------------
@@ -928,7 +1008,9 @@ export function supplementSentences(event: EventCardInput): string[] {
       if (isFact && !isAction) score += 4;
       if (isAction) score += 3;
       if (OUTLOOK_KEYWORDS.some(k => sentence.includes(k))) score += 2;
-      // ------- カード上に既にある事実の言い直し。 -----------
+      // ------------------
+      // カード上に既にある事実の言い直し。
+      // ------------------
       if (
         /震源は|震源地は|深さは|規模はM|マグニチュード/.test(sentence) &&
         !ACTION_KEYWORDS.some(k => sentence.includes(k))
@@ -976,7 +1058,9 @@ export function supplementSentences(event: EventCardInput): string[] {
   // （行動が原因より先だと脈絡なく読めた）。
   // ------------------
   const result = picked.sort((a, b) => a.index - b.index).map(s => s.sentence);
-  // ------- 差分文は先頭に置き、重複は除く。 -----------
+  // ------------------
+  // 差分文は先頭に置き、重複は除く。
+  // ------------------
   if (change && !result.some(s => s.includes(change.sentence.slice(0, 10)))) {
     result.unshift(change.sentence);
   }
@@ -1051,7 +1135,9 @@ export function fitSupplement(
       continue;
     }
     if (lines.length === 0 && !fitsWhole) {
-      // ------- 長すぎる1文：収まる先行節を残す。 -----------
+      // ------------------
+      // 長すぎる1文：収まる先行節を残す。
+      // ------------------
       const clauses = sentence.split(/(?<=、)/);
       let kept = '';
       for (const clause of clauses) {
@@ -1066,7 +1152,9 @@ export function fitSupplement(
         dropped = true;
       }
     }
-    // ------- そうでなければこの文を丸ごと落とし、後の短い文を試す。 -----------
+    // ------------------
+    // そうでなければこの文を丸ごと落とし、後の短い文を試す。
+    // ------------------
     else if (!fitsWhole || lines.length + wrapped.length > maxLines) {
       dropped = true;
     }

@@ -7,7 +7,11 @@ import type {Kind, Lifecycle, Severity} from '@atlas/core';
  * ------------------------------------------------------------------
  */
 
-/** ------- 速報画像を添付する種別。 ----------- */
+/**
+ * ------------------
+ * 速報画像を添付する種別。
+ * ------------------
+ */
 export const FLASH_IMAGE_KINDS: readonly Kind[] = Object.freeze([
   'quake',
   'eew',
@@ -16,12 +20,20 @@ export const FLASH_IMAGE_KINDS: readonly Kind[] = Object.freeze([
   'evacuation',
 ]);
 
-/** ------- 種別が速報画像添付の対象か。未知種別はfalse。 ----------- */
+/**
+ * ------------------
+ * 種別が速報画像添付の対象か。未知種別はfalse。
+ * ------------------
+ */
 export function shouldAttachFlashImage(kind: string): boolean {
   return (FLASH_IMAGE_KINDS as readonly string[]).includes(kind);
 }
 
-/** ------- 34正規種別の日本語表示名。 ----------- */
+/**
+ * ------------------
+ * 34正規種別の日本語表示名。
+ * ------------------
+ */
 export const KIND_LABELS: Record<Kind, string> = {
   quake: '地震',
   eew: '緊急地震速報',
@@ -59,7 +71,11 @@ export const KIND_LABELS: Record<Kind, string> = {
   'tide-info': '潮位情報',
 };
 
-/** ------- 種別の日本語表示名。未知種別はそのまま返す。 ----------- */
+/**
+ * ------------------
+ * 種別の日本語表示名。未知種別はそのまま返す。
+ * ------------------
+ */
 export function kindLabel(kind: string): string {
   // ------------------
   // "constructor" 等のプロトタイプ由来キーをラベルと誤認しない。
@@ -70,7 +86,11 @@ export function kindLabel(kind: string): string {
     : kind;
 }
 
-/** ------- 重要度色（16進文字列。Embed 数値色と同じパレット）。 ----------- */
+/**
+ * ------------------
+ * 重要度色（16進文字列。Embed 数値色と同じパレット）。
+ * ------------------
+ */
 export const SEVERITY_COLOR: Record<Severity, string> = {
   info: '#95a5a6',
   low: '#3498db',
@@ -120,7 +140,11 @@ export function statusLabelFor(
   return statusLabel(transition);
 }
 
-/** ------- 重要度色（Discord embed の数値色）。 ----------- */
+/**
+ * ------------------
+ * 重要度色（Discord embed の数値色）。
+ * ------------------
+ */
 export const SEVERITY_COLOR_NUM: Record<Severity, number> = {
   info: 0x95a5a6,
   low: 0x3498db,
@@ -129,7 +153,11 @@ export const SEVERITY_COLOR_NUM: Record<Severity, number> = {
   critical: 0xe74c3c,
 };
 
-/** ------- 重要度ラベル（ダイジェスト文用）。 ----------- */
+/**
+ * ------------------
+ * 重要度ラベル（ダイジェスト文用）。
+ * ------------------
+ */
 export const SEVERITY_LABEL_JA: Record<Severity, string> = {
   info: '情報',
   low: '低',
@@ -138,7 +166,11 @@ export const SEVERITY_LABEL_JA: Record<Severity, string> = {
   critical: '重大',
 };
 
-/** ------- 遷移ラベル（配信文の接頭辞）。 ----------- */
+/**
+ * ------------------
+ * 遷移ラベル（配信文の接頭辞）。
+ * ------------------
+ */
 export const TRANSITION_LABEL_JA: Record<string, string> = {
   new: '速報',
   updated: '続報',
@@ -146,7 +178,11 @@ export const TRANSITION_LABEL_JA: Record<string, string> = {
   expired: '終了',
 };
 
-/** ------- 遷移接頭辞（Embed タイトル用）。 ----------- */
+/**
+ * ------------------
+ * 遷移接頭辞（Embed タイトル用）。
+ * ------------------
+ */
 export const TRANSITION_PREFIX_JA: Record<string, string> = {
   new: '\u3010\u901f\u5831\u3011',
   updated: '\u3010\u7d9a\u5831\u3011',
@@ -166,28 +202,44 @@ export function severityColorOf(severity: string): string {
     : SEVERITY_COLOR.info;
 }
 
-/** ------- 重要度のDiscord数値色。不正な重要度はinfo色へ落とす。 ----------- */
+/**
+ * ------------------
+ * 重要度のDiscord数値色。不正な重要度はinfo色へ落とす。
+ * ------------------
+ */
 export function severityColorNumOf(severity: string): number {
   return Object.hasOwn(SEVERITY_COLOR_NUM, severity)
     ? SEVERITY_COLOR_NUM[severity as Severity]
     : SEVERITY_COLOR_NUM.info;
 }
 
-/** ------- 重要度の日本語ラベル。不正な重要度はそのまま返す。 ----------- */
+/**
+ * ------------------
+ * 重要度の日本語ラベル。不正な重要度はそのまま返す。
+ * ------------------
+ */
 export function severityLabelOf(severity: string): string {
   return Object.hasOwn(SEVERITY_LABEL_JA, severity)
     ? SEVERITY_LABEL_JA[severity as Severity]
     : severity;
 }
 
-/** ------- 遷移の読者向けラベル（速報/続報/解除/終了）。未知値はそのまま返す。 ----------- */
+/**
+ * ------------------
+ * 遷移の読者向けラベル（速報/続報/解除/終了）。未知値はそのまま返す。
+ * ------------------
+ */
 export function transitionLabelOf(transition: string): string {
   return Object.hasOwn(TRANSITION_LABEL_JA, transition)
     ? TRANSITION_LABEL_JA[transition]!
     : transition;
 }
 
-/** ------- Embedタイトル用の遷移接頭辞（【速報】等）。未知値は空文字。 ----------- */
+/**
+ * ------------------
+ * Embedタイトル用の遷移接頭辞（【速報】等）。未知値は空文字。
+ * ------------------
+ */
 export function transitionPrefixOf(transition: string): string {
   return Object.hasOwn(TRANSITION_PREFIX_JA, transition)
     ? TRANSITION_PREFIX_JA[transition]!

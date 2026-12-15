@@ -21,7 +21,11 @@ import {
 } from './intensity.ts';
 import {kindLabel, transitionLabelOf} from './labels.ts';
 
-/** ------- 出典参照型の再公開（実体はembed.ts）。 ----------- */
+/**
+ * ------------------
+ * 出典参照型の再公開（実体はembed.ts）。
+ * ------------------
+ */
 export type {DescribeSource} from './embed.ts';
 
 /**

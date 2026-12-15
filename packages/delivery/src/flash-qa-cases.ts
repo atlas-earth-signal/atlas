@@ -18,7 +18,11 @@ export type FlashQaVariant =
   | 'missing'
   | 'hostile';
 
-/** ------- QAマトリクスの7バリアント（通常・長文・位置なし・海外・極端・欠落・敵対的）。 ----------- */
+/**
+ * ------------------
+ * QAマトリクスの7バリアント（通常・長文・位置なし・海外・極端・欠落・敵対的）。
+ * ------------------
+ */
 export const FLASH_QA_VARIANTS: readonly FlashQaVariant[] = [
   'normal',
   'long',
@@ -29,9 +33,17 @@ export const FLASH_QA_VARIANTS: readonly FlashQaVariant[] = [
   'hostile',
 ];
 
-/** ------- 速報画像QAの1ケース。idはサンプルファイル名の幹になる。 ----------- */
+/**
+ * ------------------
+ * 速報画像QAの1ケース。idはサンプルファイル名の幹になる。
+ * ------------------
+ */
 export interface FlashQaCase {
-  /** ------- 安定したid、サンプルファイルの幹でもある："<kind>--<variant>"。 ----------- */
+  /**
+   * ------------------
+   * 安定したid、サンプルファイルの幹でもある："<kind>--<variant>"。
+   * ------------------
+   */
   id: string;
   kind: Kind;
   variant: FlashQaVariant;
@@ -43,7 +55,11 @@ const OCCURRED = '2026-12-12T05:05:00.000Z';
 const ACTION = '周囲の状況を確認し、身の安全を確保してください。';
 const OUTLOOK = '今後の情報に注意してください。';
 
-/** ------- 種別ごとの代表的な通常イベント（レンダラー中心のフィクスチャ）。 ----------- */
+/**
+ * ------------------
+ * 種別ごとの代表的な通常イベント（レンダラー中心のフィクスチャ）。
+ * ------------------
+ */
 const BASE: Record<Kind, EventCardInput> = {
   quake: {
     kind: 'quake',
@@ -485,7 +501,9 @@ function variantCase(
       options.attribution = null;
       break;
     case 'hostile':
-      // ------- 絵文字・HTML様文字列・制御文字・双方向制御・孤立サロゲート。 -----------
+      // ------------------
+      // 絵文字・HTML様文字列・制御文字・双方向制御・孤立サロゲート。
+      // ------------------
       event.title = `🚨<script>alert("x")</script> & '引用' 👨‍👩‍👧‍👦 ${base.title}\u0001\u202Eevil\uD800`;
       event.body =
         '🌊<b>避難</b>してください &amp; 身の安全を確保してください。\u0007今後の情報に注意してください。';
@@ -493,13 +511,19 @@ function variantCase(
       options.attribution = '出典: <機関> & "公式"\u0001';
       break;
     default:
-      // ------- 型上到達しない。未知バリアントは通常ケースのまま返す。 -----------
+      // ------------------
+      // 型上到達しない。未知バリアントは通常ケースのまま返す。
+      // ------------------
       break;
   }
   return {id: `${kind}--${variant}`, kind, variant, event, options};
 }
 
-/** ------- 全マトリクス：34種別 × 7バリアント = 238ケース。 ----------- */
+/**
+ * ------------------
+ * 全マトリクス：34種別 × 7バリアント = 238ケース。
+ * ------------------
+ */
 export function flashQaCases(): FlashQaCase[] {
   const cases: FlashQaCase[] = [];
   KINDS.forEach((kind, i) => {

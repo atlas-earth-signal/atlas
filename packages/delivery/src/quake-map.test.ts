@@ -56,7 +56,9 @@ describe('quake intensity distribution map', () => {
     const parsed = intensityPointsOf(quake);
     expect(parsed.length).toBe(6);
     const matched = matchMunicipalities(parsed);
-    // ------- 政令指定都市名のみの観測は全行政区へ対応付く。 -----------
+    // ------------------
+    // 政令指定都市名のみの観測は全行政区へ対応付く。
+    // ------------------
     expect(
       [...matched.keys()].filter(m => m.name === 'さいたま市').length,
     ).toBeGreaterThan(1);
@@ -84,12 +86,16 @@ describe('quake intensity distribution map', () => {
 
   test('region scales come from area reports and station maxima', () => {
     const scales = regionScalesOf(intensityPointsOf(quake));
-    // ------- 地域発表（群馬県南部5強）と観測点最大の両方から求める。 -----------
+    // ------------------
+    // 地域発表（群馬県南部5強）と観測点最大の両方から求める。
+    // ------------------
     expect(scales.get('群馬県南部')).toBe('5+');
     expect(scales.get('栃木県南部')).toBe('4');
     expect(scales.get('埼玉県南部')).toBe('4');
     expect(scales.get('東京都２３区')).toBe('2');
-    // ------- 観測の無い区域は含めない（補間しない）。 -----------
+    // ------------------
+    // 観測の無い区域は含めない（補間しない）。
+    // ------------------
     expect(scales.has('群馬県北部')).toBe(false);
   });
 
@@ -125,13 +131,17 @@ describe('quake intensity distribution map', () => {
     expect(svg).toContain('区域の色は各地域の最大震度です');
     expect(svg).toContain('CC BY 4.0');
     expect(svg).not.toContain('NaN');
-    // ------- 通常カード入口からも分布図になる。 -----------
+    // ------------------
+    // 通常カード入口からも分布図になる。
+    // ------------------
     expect(renderEventCardSvg(quake)).toContain('各地域の震度情報');
   });
 
   test('region assignment has no gaps or cross-prefecture errors', () => {
     const assignments = municipalityRegions();
-    // ------- 未割り当て断片があると塗りの中で白抜けになる。 -----------
+    // ------------------
+    // 未割り当て断片があると塗りの中で白抜けになる。
+    // ------------------
     expect(assignments.filter(a => a.region === null)).toEqual([]);
     // ------------------
     // 細分区域は都道府県内の発表単位のため、区域名が自都道府県で
@@ -149,7 +159,9 @@ describe('quake intensity distribution map', () => {
     expect(regionOf('神川町')).toEqual(['埼玉県北部']);
     expect(regionOf('笠松町')).toEqual(['岐阜県美濃中西部']);
     expect(regionOf('中札内村')).toEqual(['十勝地方南部']);
-    // ------- 小島断片も近傍区域へ寄せて白抜けを防ぐ。 -----------
+    // ------------------
+    // 小島断片も近傍区域へ寄せて白抜けを防ぐ。
+    // ------------------
     expect(regionOf('四日市市')).toEqual([
       '三重県北部',
       '三重県北部',
@@ -205,7 +217,9 @@ describe('quake intensity distribution map', () => {
     for (const region of JP_INTENSITY_REGIONS) {
       const point = regionRepresentativePoint(region);
       expect(point).not.toBeNull();
-      // ------- 代表点はその区域の市区町村ポリゴン内にあること。 -----------
+      // ------------------
+      // 代表点はその区域の市区町村ポリゴン内にあること。
+      // ------------------
       const insideOwn = JP_MUNICIPALITIES.some(
         (muni, index) =>
           assignments[index]!.region === region &&
@@ -243,7 +257,9 @@ describe('quake intensity distribution map', () => {
         expect(segment.pref < segment.otherPref).toBe(true);
       }
     }
-    // ------- 海岸線と県境の両方が含まれること。 -----------
+    // ------------------
+    // 海岸線と県境の両方が含まれること。
+    // ------------------
     expect(segments.some(s => s.otherPref === null)).toBe(true);
     expect(segments.some(s => s.otherPref !== null)).toBe(true);
   });
@@ -267,16 +283,22 @@ describe('quake intensity distribution map', () => {
   test('municipality base covers all 47 prefectures for generic cards', () => {
     const prefs = new Set(japanMunicipalityShapes().map(s => s.pref));
     expect(prefs.size).toBe(47);
-    // ------- 座標→都道府県判定も描画基盤と同じポリゴンで行う。 -----------
+    // ------------------
+    // 座標→都道府県判定も描画基盤と同じポリゴンで行う。
+    // ------------------
     expect(prefectureAtPoint(139.69, 35.68)).toBe('東京都');
     expect(prefectureAtPoint(135.5, 34.69)).toBe('大阪府');
     expect(prefectureAtPoint(127.68, 26.21)).toBe('沖縄県');
-    // ------- 海上はnull（強調を捏造しない）。 -----------
+    // ------------------
+    // 海上はnull（強調を捏造しない）。
+    // ------------------
     expect(prefectureAtPoint(142.0, 38.5)).toBeNull();
   });
 
   test('prefecture within bounds uses land area inside the bounds', () => {
-    // ------- zoom 8タイル8/219/106（奄美諸島西部を含む範囲）。 -----------
+    // ------------------
+    // zoom 8タイル8/219/106（奄美諸島西部を含む範囲）。
+    // ------------------
     expect(
       prefectureWithinBounds(
         127.96875,
@@ -285,7 +307,9 @@ describe('quake intensity distribution map', () => {
         29.535229562948455,
       ),
     ).toBe('鹿児島県');
-    // ------- その西隣8/218/106は範囲内に陸地が無くnull。 -----------
+    // ------------------
+    // その西隣8/218/106は範囲内に陸地が無くnull。
+    // ------------------
     expect(
       prefectureWithinBounds(
         126.5625,
@@ -306,7 +330,9 @@ describe('quake intensity distribution map', () => {
         28.304380682962773,
       ),
     ).toBe('鹿児島県');
-    // ------- 不正な範囲は都道府県を捏造せずnull。 -----------
+    // ------------------
+    // 不正な範囲は都道府県を捏造せずnull。
+    // ------------------
     expect(prefectureWithinBounds(129.375, 28.3, 127.96875, 29.5)).toBeNull();
     expect(prefectureWithinBounds(Number.NaN, 28.3, 129.375, 29.5)).toBeNull();
   });

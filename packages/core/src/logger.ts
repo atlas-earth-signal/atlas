@@ -1,4 +1,8 @@
-/** ------- ログ深刻度。debug が最も詳しく、error が最も重い。 ----------- */
+/**
+ * ------------------
+ * ログ深刻度。debug が最も詳しく、error が最も重い。
+ * ------------------
+ */
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 
 const REDACT_KEY =
@@ -33,7 +37,11 @@ function redactString(value: string): string {
 function redact(value: unknown, depth: number, seen: WeakSet<object>): unknown {
   if (typeof value === 'string') return redactString(value);
   if (value === null || typeof value !== 'object') {
-    /* ------- bigint/function/symbol はJSON化で落ちるため文字列化する。 ----------- */
+    /*
+     * ------------------
+     * bigint/function/symbol はJSON化で落ちるため文字列化する。
+     * ------------------
+     */
     return typeof value === 'bigint'
       ? value.toString()
       : typeof value === 'function' || typeof value === 'symbol'
@@ -59,7 +67,11 @@ function redact(value: unknown, depth: number, seen: WeakSet<object>): unknown {
     for (const [key, item] of Object.entries(
       value as Record<string, unknown>,
     )) {
-      /* ------- __proto__ 等は通常代入だとプロトタイプを汚すため定義で入れる。 ----------- */
+      /*
+       * ------------------
+       * __proto__ 等は通常代入だとプロトタイプを汚すため定義で入れる。
+       * ------------------
+       */
       Object.defineProperty(out, key, {
         value: REDACT_KEY.test(key)
           ? '[redacted]'
@@ -75,7 +87,11 @@ function redact(value: unknown, depth: number, seen: WeakSet<object>): unknown {
   }
 }
 
-/** ------- 構造化JSON-linesロガー。秘密情報はキー名と値の両方で秘匿する。 ----------- */
+/**
+ * ------------------
+ * 構造化JSON-linesロガー。秘密情報はキー名と値の両方で秘匿する。
+ * ------------------
+ */
 export function createLogger(
   scope: string,
   sink: (line: string) => void = l => console.log(l),
@@ -111,5 +127,9 @@ export function createLogger(
       emit('error', msg, fields),
   };
 }
-/** ------- createLogger が返すロガー。秘密情報は出力前に伏せる。 ----------- */
+/**
+ * ------------------
+ * createLogger が返すロガー。秘密情報は出力前に伏せる。
+ * ------------------
+ */
 export type Logger = ReturnType<typeof createLogger>;

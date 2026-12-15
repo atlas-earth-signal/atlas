@@ -125,7 +125,11 @@ function parseMapConfig(raw: unknown): ConsoleMapConfig | null {
   };
 }
 
-/** ------- 地図画面。タイル地図と概略図を切り替え、重要度・種別・情報源で絞り込む。 ----------- */
+/**
+ * ------------------
+ * 地図画面。タイル地図と概略図を切り替え、重要度・種別・情報源で絞り込む。
+ * ------------------
+ */
 export function MapView() {
   const [state, setState] = useState<LoadState>({status: 'loading'});
   const [mapConfig, setMapConfig] = useState<ConsoleMapConfig | null>(null);
@@ -159,7 +163,9 @@ export function MapView() {
   const layers = useMemo<TileLayer[]>(() => {
     const list = [...TILE_LAYERS];
     if (mapConfig?.selfHosted) {
-      // ------- ATLASサーバー自身が配信（/tiles/）: オフラインでも動作する。 -----------
+      // ------------------
+      // ATLASサーバー自身が配信（/tiles/）: オフラインでも動作する。
+      // ------------------
       list.unshift({
         id: 'self-hosted',
         label: '自前ホスト（オフライン）',
@@ -240,14 +246,20 @@ export function MapView() {
           setLayerChoice(layerChoiceOf(config.defaultLayer));
       })
       .catch(() => {
-        /* ------- 既定値: GSI淡色タイル ----------- */
+        /*
+         * ------------------
+         * 既定値: GSI淡色タイル
+         * ------------------
+         */
       });
     return () => {
       cancelled = true;
     };
   }, []);
 
-  // ------- タイル/マーカー配置のため地図要素のサイズを追跡する。 -----------
+  // ------------------
+  // タイル/マーカー配置のため地図要素のサイズを追跡する。
+  // ------------------
   useEffect(() => {
     const el = mapRef.current;
     if (!el) return;
@@ -316,7 +328,9 @@ export function MapView() {
     [layer, size, view],
   );
 
-  // ------- 模式図フォールバック用データ（従来どおりプリセット範囲基準）。 -----------
+  // ------------------
+  // 模式図フォールバック用データ（従来どおりプリセット範囲基準）。
+  // ------------------
   const schematic = useMemo(
     () => mapCounts(filtered, range, ''),
     [filtered, range],
@@ -395,7 +409,9 @@ export function MapView() {
     [size, layer],
   );
 
-  // ------- ホイールズームはページスクロール防止のため非passiveリスナーが必要。 -----------
+  // ------------------
+  // ホイールズームはページスクロール防止のため非passiveリスナーが必要。
+  // ------------------
   useEffect(() => {
     const el = mapRef.current;
     if (!el || !layer) return;
@@ -452,7 +468,11 @@ export function MapView() {
     const dx = e.clientX - prev.x;
     const dy = e.clientY - prev.y;
     if (dx !== 0 || dy !== 0) {
-      /* ------- 小刻みな移動の累積でもクリックと誤判定しない。 ----------- */
+      /*
+       * ------------------
+       * 小刻みな移動の累積でもクリックと誤判定しない。
+       * ------------------
+       */
       if (
         dragStart.current &&
         Math.hypot(

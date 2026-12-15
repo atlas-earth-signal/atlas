@@ -68,7 +68,9 @@ describe('usgs localization', () => {
       place: '247 km SSW of Cilacap, Indonesia',
     });
     expect(a?.metadata?.untranslatedTerms).toEqual([]);
-    // ------- 不明な都市名は原文のまま、国名は翻訳し、用語を報告する。 -----------
+    // ------------------
+    // 不明な都市名は原文のまま、国名は翻訳し、用語を報告する。
+    // ------------------
     expect(b?.title).toBe('M5.0 Tomioka（日本）の東104km');
     expect(b?.metadata?.untranslatedTerms).toEqual(['Tomioka']);
     expect(c?.title).toBe('M5.1 アダク（アラスカ）の西238km');

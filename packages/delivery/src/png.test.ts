@@ -24,7 +24,9 @@ const PNG_MAGIC = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
 function pngDimensions(png: Uint8Array): [number, number] {
   const view = new DataView(png.buffer, png.byteOffset, png.byteLength);
-  // ------- IHDRの幅/高さはオフセット16/20のビッグエンディアンuint32。 -----------
+  // ------------------
+  // IHDRの幅/高さはオフセット16/20のビッグエンディアンuint32。
+  // ------------------
   return [view.getUint32(16), view.getUint32(20)];
 }
 
@@ -44,7 +46,9 @@ describe('flash image png', () => {
       join(dir, 'NotoSansCJK-Regular.ttc'),
       join(dir, 'NotoSansCJK-Bold.ttc'),
     ]);
-    // ------- ディレクトリ指定でもRegular+Boldの組に絞る。 -----------
+    // ------------------
+    // ディレクトリ指定でもRegular+Boldの組に絞る。
+    // ------------------
     expect(discoverCjkFonts(dir).sort()).toEqual([
       join(dir, 'NotoSansCJK-Bold.ttc'),
       join(dir, 'NotoSansCJK-Regular.ttc'),
@@ -58,7 +62,9 @@ describe('flash image png', () => {
       rasterize: async (_svg, fonts, width) => {
         seenFonts = fonts;
         expect(width).toBe(1200);
-        // ------- 最小のPNGヘッダー + IHDR寸法。 -----------
+        // ------------------
+        // 最小のPNGヘッダー + IHDR寸法。
+        // ------------------
         const bytes = new Uint8Array(24);
         bytes.set(PNG_MAGIC, 0);
         const view = new DataView(bytes.buffer);

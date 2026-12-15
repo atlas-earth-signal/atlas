@@ -22,23 +22,43 @@ import {
 import {formatMessage} from './message.ts';
 import {sendDeliveryJob, type FlashImageCacheEntry} from './sender.ts';
 
-/** ------- ダイジェスト・配信文の公開API（実体はdigest.ts/message.ts）。 ----------- */
+/**
+ * ------------------
+ * ダイジェスト・配信文の公開API（実体はdigest.ts/message.ts）。
+ * ------------------
+ */
 export {formatDigestText, type DigestSummary} from './digest.ts';
 export {formatMessage, replaceEmbedImage} from './message.ts';
 
-/** ------- Deliveryの依存。fetchFn未指定時はグローバルfetchを使う。 ----------- */
+/**
+ * ------------------
+ * Deliveryの依存。fetchFn未指定時はグローバルfetchを使う。
+ * ------------------
+ */
 export interface DeliveryOptions {
   store: Store;
   config: AtlasConfig;
   logger: Logger;
   fetchFn?: typeof fetch;
-  /** ------- 表示名/帰属の参照（取り込みカタログから）。 ----------- */
+  /**
+   * ------------------
+   * 表示名/帰属の参照（取り込みカタログから）。
+   * ------------------
+   */
   describeSource: DescribeSource;
 }
 
-/** ------- enqueueの振り分けを変える任意指定（初回同期・集約固定・重複・承認済み）。 ----------- */
+/**
+ * ------------------
+ * enqueueの振り分けを変える任意指定（初回同期・集約固定・重複・承認済み）。
+ * ------------------
+ */
 export interface EnqueueOptions {
-  /** ------- 出典の初回同期成功：滞留分であり、新鮮な発生ではない。 ----------- */
+  /**
+   * ------------------
+   * 出典の初回同期成功：滞留分であり、新鮮な発生ではない。
+   * ------------------
+   */
   initialSync?: boolean;
   /**
    * -------------------------------------------------------------
@@ -57,7 +77,11 @@ export interface EnqueueOptions {
    * -------------------------------------------------------------
    */
   duplicateOf?: string | null;
-  /** ------- 承認済みリクエスト解放時に設定。承認ゲートを迂回する。 ----------- */
+  /**
+   * ------------------
+   * 承認済みリクエスト解放時に設定。承認ゲートを迂回する。
+   * ------------------
+   */
   approved?: boolean;
 }
 
@@ -203,7 +227,9 @@ export class Delivery {
         channel === 'discord'
           ? JSON.stringify({
               embeds: [embed],
-              // ------- 上流テキスト由来のメンションで通知を飛ばさない。 -----------
+              // ------------------
+              // 上流テキスト由来のメンションで通知を飛ばさない。
+              // ------------------
               allowed_mentions: {parse: []},
             })
           : JSON.stringify({
@@ -262,7 +288,9 @@ export class Delivery {
         ),
       );
     }
-    // ------- Discord botファンアウト：この種別を購読するチャンネルごとに1ジョブ。 -----------
+    // ------------------
+    // Discord botファンアウト：この種別を購読するチャンネルごとに1ジョブ。
+    // ------------------
     for (const sub of subscriptions) {
       jobs.push(
         store.enqueueDelivery(
@@ -402,7 +430,9 @@ export class Delivery {
     }
 
     if (!config.deliveryAggregation && !aggregateOnly) {
-      // ------- 従来のイベント単位配信。 -----------
+      // ------------------
+      // 従来のイベント単位配信。
+      // ------------------
       const jobs = this.enqueueEventJobs(event, transition, now, false);
       this.decide(
         event,
@@ -590,7 +620,11 @@ export class Delivery {
     });
   }
 
-  /** ------- TTLを過ぎた保留中承認を失効させる。失効したものを返す。 ----------- */
+  /**
+   * ------------------
+   * TTLを過ぎた保留中承認を失効させる。失効したものを返す。
+   * ------------------
+   */
   expireApprovals(now = new Date()): ApprovalRequest[] {
     const expired = this.opts.store.expireApprovals(now);
     for (const approval of expired) {
@@ -602,7 +636,11 @@ export class Delivery {
     return expired;
   }
 
-  /** ------- 出典の初回同期ウィンドウを閉じ、ダイジェストを今フラッシュさせる。 ----------- */
+  /**
+   * ------------------
+   * 出典の初回同期ウィンドウを閉じ、ダイジェストを今フラッシュさせる。
+   * ------------------
+   */
   endInitialSync(sourceId: string, now = new Date()): void {
     if (this.opts.config.deliveryInitialSync !== 'digest') return;
     this.opts.store.closeDigestBucket(`${sourceId}|__initial__`, now);

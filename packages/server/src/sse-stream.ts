@@ -29,34 +29,82 @@
    滞留を圧迫しない。データが流れている間は死活確認も不要）。
    ------------------ */
 
-/** ------- 排出進捗を要求するソフト上限（件）。従来の即切断閾値と同じ。 ----------- */
+/**
+ * ------------------
+ * 排出進捗を要求するソフト上限（件）。従来の即切断閾値と同じ。
+ * ------------------
+ */
 export const SSE_SOFT_FRAME_LIMIT = 100;
-/** ------- 排出進捗を要求するソフト上限（バイト）。大きな集約フレーム向け。 ----------- */
+/**
+ * ------------------
+ * 排出進捗を要求するソフト上限（バイト）。大きな集約フレーム向け。
+ * ------------------
+ */
 export const SSE_SOFT_BYTE_LIMIT = 256 * 1024;
-/** ------- 滞留の絶対上限（件）。実測最大バーストの数倍に置く。 ----------- */
+/**
+ * ------------------
+ * 滞留の絶対上限（件）。実測最大バーストの数倍に置く。
+ * ------------------
+ */
 export const SSE_HARD_FRAME_LIMIT = 10_000;
-/** ------- 滞留の絶対上限（バイト）。1接続あたりのメモリ天井。 ----------- */
+/**
+ * ------------------
+ * 滞留の絶対上限（バイト）。1接続あたりのメモリ天井。
+ * ------------------
+ */
 export const SSE_HARD_BYTE_LIMIT = 16 * 1024 * 1024;
-/** ------- 滞留発生から切断判定までの猶予（ミリ秒）。 ----------- */
+/**
+ * ------------------
+ * 滞留発生から切断判定までの猶予（ミリ秒）。
+ * ------------------
+ */
 export const SSE_STALL_GRACE_MS = 30_000;
-/* ------- ソフト上限以下の滞留で無排出を許す判定回数（既定で約5分）。 ----------- */
+/*
+ * ------------------
+ * ソフト上限以下の滞留で無排出を許す判定回数（既定で約5分）。
+ * ------------------
+ */
 const SSE_STALL_IDLE_CHECKS = 10;
 
-/** ------- SseFrameQueueの任意指定。onStallは滞留が解消しない接続の終了処理。 ----------- */
+/**
+ * ------------------
+ * SseFrameQueueの任意指定。onStallは滞留が解消しない接続の終了処理。
+ * ------------------
+ */
 export interface SseFrameQueueOptions {
-  /* ------- 滞留が解消せず排出も進まないときに呼ばれる（接続を閉じる）。 ----------- */
+  /*
+   * ------------------
+   * 滞留が解消せず排出も進まないときに呼ばれる（接続を閉じる）。
+   * ------------------
+   */
   onStall: () => void;
-  /* ------- 猶予の差し替え（テスト用）。既定はSSE_STALL_GRACE_MS。 ----------- */
+  /*
+   * ------------------
+   * 猶予の差し替え（テスト用）。既定はSSE_STALL_GRACE_MS。
+   * ------------------
+   */
   stallGraceMs?: number;
-  /* ------- ソフト上限の差し替え（テスト用）。 ----------- */
+  /*
+   * ------------------
+   * ソフト上限の差し替え（テスト用）。
+   * ------------------
+   */
   softFrameLimit?: number;
   softByteLimit?: number;
-  /* ------- ハード上限の差し替え（テスト用）。 ----------- */
+  /*
+   * ------------------
+   * ハード上限の差し替え（テスト用）。
+   * ------------------
+   */
   hardFrameLimit?: number;
   hardByteLimit?: number;
 }
 
-/* ------- フレームのUTF-8化。encodeは状態を持たないため共有する。 ----------- */
+/*
+ * ------------------
+ * フレームのUTF-8化。encodeは状態を持たないため共有する。
+ * ------------------
+ */
 const ENCODER = new TextEncoder();
 
 /* ------------------
@@ -79,14 +127,26 @@ function positiveOr(value: number | undefined, fallback: number): number {
  */
 export class SseFrameQueue {
   private frames: Uint8Array[] = [];
-  /* ------- 先頭位置。shiftのたびに配列を詰め直さないための索引。 ----------- */
+  /*
+   * ------------------
+   * 先頭位置。shiftのたびに配列を詰め直さないための索引。
+   * ------------------
+   */
   private head = 0;
   private queuedByteCount = 0;
   private stallTimer: ReturnType<typeof setTimeout> | null = null;
-  /* ------- 猶予期間中に排出された量。進捗判定に使う。 ----------- */
+  /*
+   * ------------------
+   * 猶予期間中に排出された量。進捗判定に使う。
+   * ------------------
+   */
   private shiftedFrames = 0;
   private shiftedBytes = 0;
-  /* ------- ソフト上限以下で無排出だった判定の連続回数。 ----------- */
+  /*
+   * ------------------
+   * ソフト上限以下で無排出だった判定の連続回数。
+   * ------------------
+   */
   private idleChecks = 0;
   private disposed = false;
 
@@ -120,12 +180,20 @@ export class SseFrameQueue {
     );
   }
 
-  /** ------- 滞留中のフレーム数。 ----------- */
+  /**
+   * ------------------
+   * 滞留中のフレーム数。
+   * ------------------
+   */
   get length(): number {
     return this.frames.length - this.head;
   }
 
-  /** ------- 滞留中のバイト数（UTF-8化済みフレームの合計）。 ----------- */
+  /**
+   * ------------------
+   * 滞留中のバイト数（UTF-8化済みフレームの合計）。
+   * ------------------
+   */
   get queuedBytes(): number {
     return this.queuedByteCount;
   }
@@ -174,7 +242,11 @@ export class SseFrameQueue {
     return true;
   }
 
-  /** ------- 先頭フレームを取り出す。空ならundefined。 ----------- */
+  /**
+   * ------------------
+   * 先頭フレームを取り出す。空ならundefined。
+   * ------------------
+   */
   shift(): Uint8Array | undefined {
     if (this.head >= this.frames.length) return undefined;
     const bytes = this.frames[this.head]!;
@@ -186,11 +258,19 @@ export class SseFrameQueue {
       this.frames = [];
       this.head = 0;
     } else if (this.head >= 1024 && this.head * 2 >= this.frames.length) {
-      /* ------- 排出済みの前半を切り捨て、配列自体の滞留を防ぐ。 ----------- */
+      /*
+       * ------------------
+       * 排出済みの前半を切り捨て、配列自体の滞留を防ぐ。
+       * ------------------
+       */
       this.frames = this.frames.slice(this.head);
       this.head = 0;
     }
-    /* ------- 滞留が空になれば判定は不要。残れば猶予を継続する。 ----------- */
+    /*
+     * ------------------
+     * 滞留が空になれば判定は不要。残れば猶予を継続する。
+     * ------------------
+     */
     if (this.length === 0) {
       this.clearStallTimer();
       this.idleChecks = 0;
@@ -198,7 +278,11 @@ export class SseFrameQueue {
     return bytes;
   }
 
-  /** ------- タイマーを止め滞留を破棄する。接続終了時に必ず呼ぶ。 ----------- */
+  /**
+   * ------------------
+   * タイマーを止め滞留を破棄する。接続終了時に必ず呼ぶ。
+   * ------------------
+   */
   dispose(): void {
     this.disposed = true;
     this.clearStallTimer();
@@ -207,7 +291,11 @@ export class SseFrameQueue {
     this.queuedByteCount = 0;
   }
 
-  /* ------- ソフト上限（件数・バイト数のいずれか）を超えているか。 ----------- */
+  /*
+   * ------------------
+   * ソフト上限（件数・バイト数のいずれか）を超えているか。
+   * ------------------
+   */
   private overSoftLimit(): boolean {
     return (
       this.length > this.softFrameLimit ||
@@ -224,7 +312,11 @@ export class SseFrameQueue {
     this.shiftedFrames = 0;
     this.shiftedBytes = 0;
     this.stallTimer = setTimeout(() => this.checkStall(), this.stallGraceMs);
-    /* ------- このタイマーだけでプロセスを生かし続けない。 ----------- */
+    /*
+     * ------------------
+     * このタイマーだけでプロセスを生かし続けない。
+     * ------------------
+     */
     (this.stallTimer as {unref?: () => void}).unref?.();
   }
 
@@ -264,7 +356,11 @@ export class SseFrameQueue {
     try {
       this.onStall();
     } catch {
-      /* ------- 終了処理の失敗でプロセスを落とさない ----------- */
+      /*
+       * ------------------
+       * 終了処理の失敗でプロセスを落とさない
+       * ------------------
+       */
     }
   }
 }

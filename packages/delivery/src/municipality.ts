@@ -22,18 +22,34 @@ export interface DecodedMunicipality {
   pref: string;
   name: string;
   ward: string;
-  /** ------- 属する細分区域名（割り当てが無ければnull）。 ----------- */
+  /**
+   * ------------------
+   * 属する細分区域名（割り当てが無ければnull）。
+   * ------------------
+   */
   region: string | null;
   rings: [number, number][][];
-  /** ------- リングごとのbbox（点内包判定の早期除外用）。 ----------- */
+  /**
+   * ------------------
+   * リングごとのbbox（点内包判定の早期除外用）。
+   * ------------------
+   */
   ringBboxes: [number, number, number, number][];
   bbox: [number, number, number, number];
   centroid: [number, number];
-  /** ------- 最大リングの面積（度^2、代表点の重み付け用）。 ----------- */
+  /**
+   * ------------------
+   * 最大リングの面積（度^2、代表点の重み付け用）。
+   * ------------------
+   */
   area: number;
 }
 
-/** ------- 割り当て表（2文字36進数）を区域添字へ復号する。 ----------- */
+/**
+ * ------------------
+ * 割り当て表（2文字36進数）を区域添字へ復号する。
+ * ------------------
+ */
 function regionIndexAt(index: number): number {
   const pair = MUNICIPALITY_REGION_PACKED.slice(index * 2, index * 2 + 2);
   if (pair.length < 2 || pair === '--') return -1;
@@ -78,13 +94,29 @@ export function pointInRings(
 
 interface MunicipalityBase {
   all: DecodedMunicipality[];
-  /** ------- "都道府県|市区町村名(+区名)" の完全一致索引。 ----------- */
+  /**
+   * ------------------
+   * "都道府県|市区町村名(+区名)" の完全一致索引。
+   * ------------------
+   */
   byName: Map<string, DecodedMunicipality[]>;
-  /** ------- 都道府県ごとの前方一致候補（長い順）。 ----------- */
+  /**
+   * ------------------
+   * 都道府県ごとの前方一致候補（長い順）。
+   * ------------------
+   */
   prefixByPref: Map<string, {candidate: string; muni: DecodedMunicipality}[]>;
-  /** ------- 細分区域ごとの構成市区町村。 ----------- */
+  /**
+   * ------------------
+   * 細分区域ごとの構成市区町村。
+   * ------------------
+   */
   byRegion: Map<string, DecodedMunicipality[]>;
-  /** ------- 0.2度格子の空間索引（点→都道府県判定用）。 ----------- */
+  /**
+   * ------------------
+   * 0.2度格子の空間索引（点→都道府県判定用）。
+   * ------------------
+   */
   grid: Map<string, DecodedMunicipality[]>;
 }
 
@@ -119,7 +151,9 @@ function base(): MunicipalityBase {
       if (rMaxLon > maxLon) maxLon = rMaxLon;
       if (rMinLat < minLat) minLat = rMinLat;
       if (rMaxLat > maxLat) maxLat = rMaxLat;
-      // ------- 最大リングの重心を代表点にする。 -----------
+      // ------------------
+      // 最大リングの重心を代表点にする。
+      // ------------------
       let a = 0;
       let x = 0;
       let y = 0;
@@ -224,7 +258,11 @@ function base(): MunicipalityBase {
   return baseCache;
 }
 
-/** ------- 全市区町村（凍結済み、内部・描画用）。 ----------- */
+/**
+ * ------------------
+ * 全市区町村（凍結済み、内部・描画用）。
+ * ------------------
+ */
 export function municipalities(): DecodedMunicipality[] {
   return base().all;
 }
@@ -267,7 +305,11 @@ export interface JapanMunicipalityShape {
 
 let municipalityShapeCache: JapanMunicipalityShape[] | null = null;
 
-/** ------- 全国市区町村ポリゴン（凍結・キャッシュ済み）。陸地と県境の描画基盤。 ----------- */
+/**
+ * ------------------
+ * 全国市区町村ポリゴン（凍結・キャッシュ済み）。陸地と県境の描画基盤。
+ * ------------------
+ */
 export function japanMunicipalityShapes(): JapanMunicipalityShape[] {
   municipalityShapeCache ??= Object.freeze(
     base().all.map(m =>
@@ -306,7 +348,11 @@ export function prefectureAtPoint(lon: number, lat: number): string | null {
   return null;
 }
 
-/* ------- 範囲内陸地による都道府県判定 ----------- */
+/*
+ * ------------------
+ * 範囲内陸地による都道府県判定
+ * ------------------
+ */
 
 /**
  * ------------------------------------------------------------------
@@ -562,7 +608,11 @@ export function matchMunicipalities(
   return matched;
 }
 
-/** ------- 区域名の表記ゆれ（全角数字・空白）を吸収する。 ----------- */
+/**
+ * ------------------
+ * 区域名の表記ゆれ（全角数字・空白）を吸収する。
+ * ------------------
+ */
 function normalizeRegionName(name: string): string {
   return name
     .replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
@@ -625,7 +675,11 @@ export function regionScalesOf(points: IntensityPoint[]): Map<string, string> {
  */
 export interface PrefectureBorderSegment {
   pref: string;
-  /** ------- 隣接都道府県名。海岸線ではnull。 ----------- */
+  /**
+   * ------------------
+   * 隣接都道府県名。海岸線ではnull。
+   * ------------------
+   */
   otherPref: string | null;
   from: [number, number];
   to: [number, number];
@@ -635,7 +689,11 @@ let borderCache: PrefectureBorderSegment[] | null = null;
 let borderGrid: Map<string, PrefectureBorderSegment[]> | null = null;
 const BORDER_CELL = 1;
 
-/** ------- 都道府県境の線分一覧（キャッシュ済み）。県境描画と範囲抽出の基盤。 ----------- */
+/**
+ * ------------------
+ * 都道府県境の線分一覧（キャッシュ済み）。県境描画と範囲抽出の基盤。
+ * ------------------
+ */
 export function prefectureBorderSegments(): PrefectureBorderSegment[] {
   if (borderCache) return borderCache;
   const segments: PrefectureBorderSegment[] = [];
@@ -660,7 +718,9 @@ export function prefectureBorderSegments(): PrefectureBorderSegment[] {
         );
         if (a === b) continue;
         const other = a === shape.pref ? b : a;
-        // ------- 県境は片側だけ描く（隣県側の辺との二重線防止）。 -----------
+        // ------------------
+        // 県境は片側だけ描く（隣県側の辺との二重線防止）。
+        // ------------------
         if (other !== null && shape.pref > other) continue;
         segments.push(
           Object.freeze({
@@ -674,7 +734,9 @@ export function prefectureBorderSegments(): PrefectureBorderSegment[] {
     }
   }
   borderCache = Object.freeze(segments) as PrefectureBorderSegment[];
-  // ------- 表示範囲で引けるよう1度格子にも索引する。 -----------
+  // ------------------
+  // 表示範囲で引けるよう1度格子にも索引する。
+  // ------------------
   borderGrid = new Map();
   for (const segment of segments) {
     const minGx = Math.floor(

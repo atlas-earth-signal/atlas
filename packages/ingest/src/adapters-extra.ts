@@ -20,7 +20,11 @@ import {
  * ------------------------------------------------------------------
  */
 
-/* ------- NOWPHAS 波浪観測 ----------- */
+/*
+ * ------------------
+ * NOWPHAS 波浪観測
+ * ------------------
+ */
 
 // ---------------------------------------------------------------
 // リアルタイムサイト自体の地図データ。観測局マスタ XML と全国
@@ -49,7 +53,11 @@ const COMPASS_JA: Record<string, string> = {
   NNW: '北北西',
 };
 
-/** ------- "202612121900"（JST）-> ISO 8601、または null。 ----------- */
+/**
+ * ------------------
+ * "202612121900"（JST）-> ISO 8601、または null。
+ * ------------------
+ */
 function nowphasTimeIso(raw: string | null): string | null {
   const m = raw?.match(/^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})$/);
   return m ? jstIsoOrNull(+m[1]!, +m[2]!, +m[3]!, +m[4]!, +m[5]!) : null;
@@ -176,7 +184,10 @@ export const nowphasAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
       const station = stations.get(code);
       if (!station) continue;
       const height = nowphasValue(tag(m[2]!, 'yugiha'), 50);
-      if (!height) continue; // ------- 欠測のためイベントなし -----------
+      // ------------------
+      // 欠測のためイベントなし
+      // ------------------
+      if (!height) continue;
       const period = nowphasValue(tag(m[2]!, 'shiyuki'), 60);
       const rawDirection = tag(m[2]!, 'namimuki').trim();
       const direction = rawDirection in COMPASS_JA ? rawDirection : null;
@@ -230,7 +241,11 @@ export const nowphasAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
   },
 });
 
-/* ------- 香港天文台 有感地震（HKO） ----------- */
+/*
+ * ------------------
+ * 香港天文台 有感地震（HKO）
+ * ------------------
+ */
 
 const HKO_URL =
   'https://data.weather.gov.hk/weatherAPI/opendata/earthquake.php' +
@@ -257,7 +272,10 @@ export const hkoAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
       throw new SourceFormatError('HKO の応答形式を認識できませんでした');
     }
     const data = obj(parsed);
-    if (Object.keys(data).length === 0) return []; // ------- 有感報告なし -----------
+    // ------------------
+    // 有感報告なし
+    // ------------------
+    if (Object.keys(data).length === 0) return [];
     const ptime = isoOrNull(str(data.ptime));
     const magnitude = magnitudeOrNull(num(data.mag));
     const regionRaw = str(data.region) ? capText(str(data.region)!, 200) : null;
@@ -306,7 +324,11 @@ export const hkoAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
   },
 });
 
-/** ------- 追加観測アダプタ（NOWPHAS・HKO）の一覧。 ----------- */
+/**
+ * ------------------
+ * 追加観測アダプタ（NOWPHAS・HKO）の一覧。
+ * ------------------
+ */
 export const EXTRA_ADAPTERS: readonly SourceAdapter[] = Object.freeze([
   nowphasAdapter,
   hkoAdapter,

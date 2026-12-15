@@ -60,7 +60,11 @@ function sanitizeEventInput(input: EventInput): EventInput {
       'イベントの metadata はプレーンオブジェクトでなければなりません',
     );
   }
-  /* ------- 循環参照/BigIntはここで落とし、保存途中で失敗させない。 ----------- */
+  /*
+   * ------------------
+   * 循環参照/BigIntはここで落とし、保存途中で失敗させない。
+   * ------------------
+   */
   JSON.stringify(metadata);
   return {
     ...input,
@@ -125,7 +129,11 @@ function carryOverSeriesFields(
     typeof m[key] === 'number' && Number.isFinite(m[key] as number)
       ? (m[key] as number)
       : null;
-  /* ------- 古い報・最終報後の非最終報・古い段階は逆行させない。 ----------- */
+  /*
+   * ------------------
+   * 古い報・最終報後の非最終報・古い段階は逆行させない。
+   * ------------------
+   */
   let stale = false;
   if (input.kind === 'eew') {
     const prevSerial = numMeta(prevMeta, 'serial');
@@ -281,7 +289,11 @@ export abstract class EventStore extends ArchiveStore {
     const transition =
       carried.stale && prev ? 'unchanged' : decideTransition(prev, input, hash);
     const severity = inferSeverity(input);
-    /* ------- 古い報では保存状態（expired含む）をそのまま保つ。 ----------- */
+    /*
+     * ------------------
+     * 古い報では保存状態（expired含む）をそのまま保つ。
+     * ------------------
+     */
     const status =
       carried.stale && prev
         ? prev.status
@@ -624,7 +636,11 @@ export abstract class EventStore extends ArchiveStore {
       );
     }
     adoptOrphans(incidentId, all);
-    /* ------- 採用した孤立行を含めて代表を選び直す。 ----------- */
+    /*
+     * ------------------
+     * 採用した孤立行を含めて代表を選び直す。
+     * ------------------
+     */
     refreshRepresentative(incidentId);
     const grouped = {...event, incidentId};
     const info = duplicateOfFor(
@@ -681,7 +697,11 @@ export abstract class EventStore extends ArchiveStore {
      現在集合であるアクティブ行だけに限る。系列の出典展開
      （withSources）は集約判定に不要なため行わない。
      ------------------ */
-  /** ------- 指定種別のアクティブな全イベント。 ----------- */
+  /**
+   * ------------------
+   * 指定種別のアクティブな全イベント。
+   * ------------------
+   */
   getActiveEventsByKind(kind: string): AtlasEvent[] {
     const rows = this.db
       .query("SELECT * FROM events WHERE kind = ? AND status = 'active'")
@@ -704,7 +724,11 @@ export abstract class EventStore extends ArchiveStore {
      系列（incident）の全メンバーを返す。互換DTOのidは系列idのため、
      画像取得口が代表報（震度点を持つ報など）を選ぶのに使う。
      ------------------ */
-  /** ------- 系列IDに属する全イベント。無い場合は空配列。 ----------- */
+  /**
+   * ------------------
+   * 系列IDに属する全イベント。無い場合は空配列。
+   * ------------------
+   */
   getIncidentEvents(incidentId: string): AtlasEvent[] {
     const rows = this.db
       .query('SELECT * FROM events WHERE incident_id = ?')
@@ -719,7 +743,11 @@ export abstract class EventStore extends ArchiveStore {
     return row ? toEvent(row) : null;
   }
 
-  /** ------- expiresAt/陳腐化によりアクティブイベントを失効と印付ける。それらを返す。 ----------- */
+  /**
+   * ------------------
+   * expiresAt/陳腐化によりアクティブイベントを失効と印付ける。それらを返す。
+   * ------------------
+   */
   expireEvents(
     now = new Date(),
     staleAfterSec: number | null = null,

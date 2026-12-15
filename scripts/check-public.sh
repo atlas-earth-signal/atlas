@@ -23,10 +23,14 @@ patterns=(
   "(^|[^A-Za-z])ya""nagi([^A-Za-z]|$)"
   "(^|[^A-Za-z])mina""se([^A-Za-z]|$)"
   "Cono""Ha"
-  # ------- 汎用: ATLAS系トークン／秘密鍵への実値代入 -----------
+  # ------------------
+  # 汎用: ATLAS系トークン／秘密鍵への実値代入
+  # ------------------
   "ATLAS_[A-Z_]*(TOKEN|SECRET|API_KEY|PASSWORD)=[A-Za-z0-9_-]{16,}"
   "ATLAS_COMPAT_TOKEN_[A-Z0-9_]+=[A-Za-z0-9_-]{16,}"
-  # ------- tailnetホスト名・私的IP・ホームディレクトリ -----------
+  # ------------------
+  # tailnetホスト名・私的IP・ホームディレクトリ
+  # ------------------
   "[A-Za-z0-9-]+\.tail[0-9a-f]+\.ts\.net"
   "(^|[^0-9])192\.168\.[0-9]+\.[0-9]+"
   "(^|[^0-9])172\.(1[6-9]|2[0-9]|3[01])\.[0-9]+\.[0-9]+"
@@ -60,13 +64,17 @@ if [ "${1:-}" = "--history" ]; then
 fi
 
 status=0
-# ------- .env自体が作業ツリーにあれば警告でなく失敗 -----------
+# ------------------
+# .env自体が作業ツリーにあれば警告でなく失敗
+# ------------------
 if [ -f .env ]; then
   echo "check-public: 作業ツリーに .env ファイルがあります。公開前に削除してください" >&2
   status=1
 fi
 for pat in "${patterns[@]}"; do
-  # ------- linked worktreeでは.gitがファイルのため--excludeでも除く。 -----------
+  # ------------------
+  # linked worktreeでは.gitがファイルのため--excludeでも除く。
+  # ------------------
   hits="$(grep -RIlE \
       --exclude-dir=node_modules \
       --exclude-dir=dist \

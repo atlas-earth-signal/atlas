@@ -24,7 +24,11 @@ export const INTENSITY_COLORS: Record<string, string> = Object.freeze({
   '7': '#B40068',
 });
 
-/** ------- 震度クラスキーから表示ラベル（5-→5弱など）への対応。凍結済み。 ----------- */
+/**
+ * ------------------
+ * 震度クラスキーから表示ラベル（5-→5弱など）への対応。凍結済み。
+ * ------------------
+ */
 export const INTENSITY_LABELS: Record<string, string> = Object.freeze({
   '1': '1',
   '2': '2',
@@ -42,7 +46,9 @@ const INTENSITY_ALIASES: Record<string, string> = {
   '5強': '5+',
   '6弱': '6-',
   '6強': '6+',
-  // ------- p2pアダプタのメタデータで使われるP2P maxScaleコード（10..70）。 -----------
+  // ------------------
+  // p2pアダプタのメタデータで使われるP2P maxScaleコード（10..70）。
+  // ------------------
   '10': '1',
   '20': '2',
   '30': '3',
@@ -54,12 +60,18 @@ const INTENSITY_ALIASES: Record<string, string> = {
   '70': '7',
 };
 
-/** ------- 震度値（"5弱" / "5-" / 50）をクラスキーへ正規化する。 ----------- */
+/**
+ * ------------------
+ * 震度値（"5弱" / "5-" / 50）をクラスキーへ正規化する。
+ * ------------------
+ */
 export function normalizeIntensity(value: unknown): string | null {
   if (value === null || value === undefined) return null;
   const v = String(value).trim();
   const key = Object.hasOwn(INTENSITY_ALIASES, v) ? INTENSITY_ALIASES[v]! : v;
-  // ------- "constructor" 等を震度クラスと誤認しない。 -----------
+  // ------------------
+  // "constructor" 等を震度クラスと誤認しない。
+  // ------------------
   return Object.hasOwn(INTENSITY_LABELS, key) ? key : null;
 }
 
@@ -81,7 +93,11 @@ export function maxIntensityOf(event: {
   return null;
 }
 
-/** ------- 震度クラスの弱い順。比較と凡例の並びの正本。 ----------- */
+/**
+ * ------------------
+ * 震度クラスの弱い順。比較と凡例の並びの正本。
+ * ------------------
+ */
 export const INTENSITY_ORDER = [
   '1',
   '2',
@@ -113,7 +129,11 @@ export const DISTRIBUTION_COLORS: Record<string, string> = Object.freeze({
   '7': '#b40068',
 });
 
-/** ------- 分布図用の震度ラベル。INTENSITY_LABELSと同内容を分布図側で持つ。 ----------- */
+/**
+ * ------------------
+ * 分布図用の震度ラベル。INTENSITY_LABELSと同内容を分布図側で持つ。
+ * ------------------
+ */
 export const SCALE_LABEL: Record<string, string> = Object.freeze({
   '1': '1',
   '2': '2',
@@ -138,7 +158,11 @@ const P2P_CODE_TO_SCALE: Record<number, string> = {
   70: '7',
 };
 
-/** ------- 津波区分（metadata.tsunamiStatus）の日本語表示。 ----------- */
+/**
+ * ------------------
+ * 津波区分（metadata.tsunamiStatus）の日本語表示。
+ * ------------------
+ */
 export const TSUNAMI_STATUS_LABEL_JA: Record<string, string> = Object.freeze({
   none: '心配なし',
   unknown: '不明',
@@ -148,7 +172,11 @@ export const TSUNAMI_STATUS_LABEL_JA: Record<string, string> = Object.freeze({
   warning: '津波警報',
 });
 
-/** ------- metadata.tsunamiStatusの検証済み区分キー。不正値はnull。 ----------- */
+/**
+ * ------------------
+ * metadata.tsunamiStatusの検証済み区分キー。不正値はnull。
+ * ------------------
+ */
 export function tsunamiStatusOf(event: {
   metadata?: Record<string, unknown>;
 }): string | null {
@@ -158,17 +186,33 @@ export function tsunamiStatusOf(event: {
     : null;
 }
 
-/** ------- 観測点・細分区域ごとの震度1件分（都道府県・名称・震度クラス）。 ----------- */
+/**
+ * ------------------
+ * 観測点・細分区域ごとの震度1件分（都道府県・名称・震度クラス）。
+ * ------------------
+ */
 export interface IntensityPoint {
   pref: string;
   addr: string;
-  /** ------- 震度クラスキー（"1".."4","5-","5+","6-","6+","7"）。 ----------- */
+  /**
+   * ------------------
+   * 震度クラスキー（"1".."4","5-","5+","6-","6+","7"）。
+   * ------------------
+   */
   scale: string;
-  /** ------- trueなら市区町村ではなく気象庁の震度観測地域名。 ----------- */
+  /**
+   * ------------------
+   * trueなら市区町村ではなく気象庁の震度観測地域名。
+   * ------------------
+   */
   isArea: boolean;
 }
 
-/** ------- メタデータから観測点別震度を検証付きで取り出す。 ----------- */
+/**
+ * ------------------
+ * メタデータから観測点別震度を検証付きで取り出す。
+ * ------------------
+ */
 export function intensityPointsOf(event: {
   metadata?: Record<string, unknown>;
 }): IntensityPoint[] {
@@ -198,7 +242,11 @@ export function intensityPointsOf(event: {
   return out;
 }
 
-/** ------- 震度別観測地点数（弱い順、0件の階級も含む範囲で返す）。 ----------- */
+/**
+ * ------------------
+ * 震度別観測地点数（弱い順、0件の階級も含む範囲で返す）。
+ * ------------------
+ */
 export function intensityCounts(
   points: IntensityPoint[],
 ): {scale: string; count: number}[] {
@@ -215,7 +263,11 @@ export function intensityCounts(
   }));
 }
 
-/** ------- 各都道府県の最大震度（embedの「各地の最大震度」用）。 ----------- */
+/**
+ * ------------------
+ * 各都道府県の最大震度（embedの「各地の最大震度」用）。
+ * ------------------
+ */
 export function maxIntensityByPrefecture(
   points: IntensityPoint[],
 ): {pref: string; scale: string}[] {

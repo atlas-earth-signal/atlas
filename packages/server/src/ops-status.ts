@@ -66,7 +66,11 @@ export interface OpsStatus {
   warnings: string[];
 }
 
-/** ------- ホストタイムゾーンに依存しないJST（+09:00）のISO 8601。 ----------- */
+/**
+ * ------------------
+ * ホストタイムゾーンに依存しないJST（+09:00）のISO 8601。
+ * ------------------
+ */
 export function jstIso(date: Date): string {
   const jst = new Date(date.getTime() + 9 * 3600_000);
   return jst.toISOString().replace('Z', '+09:00');
@@ -74,7 +78,11 @@ export function jstIso(date: Date): string {
 
 const RECENT_JOBS_SAMPLE = 200;
 
-/** ------- 運用者向けの状態要約を作る。情報源の異常・配信滞留・承認待ち・DBサイズと警告を含む。 ----------- */
+/**
+ * ------------------
+ * 運用者向けの状態要約を作る。情報源の異常・配信滞留・承認待ち・DBサイズと警告を含む。
+ * ------------------
+ */
 export function buildOpsStatus(
   store: Store,
   config: AtlasConfig,
@@ -136,7 +144,11 @@ export function buildOpsStatus(
     if (state.health === 'error') {
       reason = `取得失敗が続いています（連続${state.consecutiveFailures}回）`;
     } else if (state.lastErrorClass === 'PARTIAL_ERROR' && state.lastError) {
-      /* ------- 一部だけ読めていない（事業者単位の失敗分離など）。 ----------- */
+      /*
+       * ------------------
+       * 一部だけ読めていない（事業者単位の失敗分離など）。
+       * ------------------
+       */
       reason = '一部が取得できていません（不明として記録）';
     } else if (
       !credentialMissing &&

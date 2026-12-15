@@ -19,19 +19,35 @@ import {SOURCES} from '@atlas/ingest';
 import {prefectureWithinBounds} from '@atlas/delivery';
 import type {PublicPolicy} from './public-policy.ts';
 
-/** ------- 互換APIが名乗るバージョン文字列。クライアントの互換判定に使われるため勝手に変えない。 ----------- */
+/**
+ * ------------------
+ * 互換APIが名乗るバージョン文字列。クライアントの互換判定に使われるため勝手に変えない。
+ * ------------------
+ */
 export const COMPAT_VERSION = '2.0.0-alpha.1';
 
-/* ------- 種別分類 ----------- */
+/*
+ * ------------------
+ * 種別分類
+ * ------------------
+ */
 /* ------------------
    Webクライアント契約が検証する27種別と、botクライアントが使う残りの
    ATLAS種別。一覧種別は保持期間内の解決済み行を残し、有効集合種別と
    スナップショット種別はREST／再生では現在有効なもののみで、
    その終了は配信専用SSEフレームで通知する。
    ------------------ */
-/** ------- 互換APIが扱う全イベント種別（coreのKINDSそのまま）。 ----------- */
+/**
+ * ------------------
+ * 互換APIが扱う全イベント種別（coreのKINDSそのまま）。
+ * ------------------
+ */
 export const COMPAT_KINDS: readonly Kind[] = KINDS;
-/** ------- 一覧として保持期間内の解決済み行も返す種別。 ----------- */
+/**
+ * ------------------
+ * 一覧として保持期間内の解決済み行も返す種別。
+ * ------------------
+ */
 export const LIST_KINDS: readonly Kind[] = [
   'quake',
   'typhoon',
@@ -52,7 +68,11 @@ export const LIST_KINDS: readonly Kind[] = [
   'tide-info',
   'traffic-anomaly',
 ];
-/** ------- 現在有効なものだけを返すスナップショット種別（河川・ダム・潮位など）。 ----------- */
+/**
+ * ------------------
+ * 現在有効なものだけを返すスナップショット種別（河川・ダム・潮位など）。
+ * ------------------
+ */
 export const SNAPSHOT_KINDS: readonly Kind[] = [
   'river',
   'dam',
@@ -60,42 +80,90 @@ export const SNAPSHOT_KINDS: readonly Kind[] = [
   'road-closure',
   'wave',
 ];
-/** ------- SSE再生の対象から外す種別。終了は配信専用フレームで通知する。 ----------- */
+/**
+ * ------------------
+ * SSE再生の対象から外す種別。終了は配信専用フレームで通知する。
+ * ------------------
+ */
 export const REPLAY_EXCLUDED: ReadonlySet<string> = new Set([
   'river',
   'dam',
   'tide',
   'road-closure',
 ]);
-/** ------- 互換APIがイベントを返す保持期間（72時間、ミリ秒）。 ----------- */
+/**
+ * ------------------
+ * 互換APIがイベントを返す保持期間（72時間、ミリ秒）。
+ * ------------------
+ */
 export const RETENTION_MS = 72 * 3600_000;
-/* ------- 地震履歴は発生時刻基準で90日分（統計の最長期間と揃える）。 ----------- */
-/** ------- 地震履歴の保持期間（発生時刻基準で90日、ミリ秒）。統計の最長期間と揃える。 ----------- */
+/*
+ * ------------------
+ * 地震履歴は発生時刻基準で90日分（統計の最長期間と揃える）。
+ * ------------------
+ */
+/**
+ * ------------------
+ * 地震履歴の保持期間（発生時刻基準で90日、ミリ秒）。統計の最長期間と揃える。
+ * ------------------
+ */
 export const QUAKE_RETENTION_MS = 90 * 24 * 3600_000;
-/** ------- 互換API一覧のlimit上限（件）。 ----------- */
+/**
+ * ------------------
+ * 互換API一覧のlimit上限（件）。
+ * ------------------
+ */
 export const MAX_LIMIT = 20_000;
-/** ------- 互換APIのSSE同時接続上限。超えた接続は503で断る。 ----------- */
+/**
+ * ------------------
+ * 互換APIのSSE同時接続上限。超えた接続は503で断る。
+ * ------------------
+ */
 export const MAX_SSE_LISTENERS = 200;
 
-/** ------- 互換DTOの素のオブジェクト。フィールド名は外部契約どおりに保つ。 ----------- */
+/**
+ * ------------------
+ * 互換DTOの素のオブジェクト。フィールド名は外部契約どおりに保つ。
+ * ------------------
+ */
 export interface Obj {
   [key: string]: unknown;
 }
 
-/* ------- 小さな変換ヘルパー ----------- */
-/** ------- 未知の値をオブジェクトとして読む。オブジェクトでなければ空オブジェクトを返す。 ----------- */
+/*
+ * ------------------
+ * 小さな変換ヘルパー
+ * ------------------
+ */
+/**
+ * ------------------
+ * 未知の値をオブジェクトとして読む。オブジェクトでなければ空オブジェクトを返す。
+ * ------------------
+ */
 export function obj(v: unknown): Obj {
   return v && typeof v === 'object' && !Array.isArray(v) ? (v as Obj) : {};
 }
-/** ------- 未知の値を配列として読む。配列でなければ空配列を返す。 ----------- */
+/**
+ * ------------------
+ * 未知の値を配列として読む。配列でなければ空配列を返す。
+ * ------------------
+ */
 export function arr(v: unknown): unknown[] {
   return Array.isArray(v) ? v : [];
 }
-/** ------- 空でない文字列だけを通し、それ以外はnullにする。 ----------- */
+/**
+ * ------------------
+ * 空でない文字列だけを通し、それ以外はnullにする。
+ * ------------------
+ */
 export function str(v: unknown): string | null {
   return typeof v === 'string' && v.trim() !== '' ? v : null;
 }
-/** ------- 数値または数値文字列を有限の数へ変換し、変換できなければnullにする。 ----------- */
+/**
+ * ------------------
+ * 数値または数値文字列を有限の数へ変換し、変換できなければnullにする。
+ * ------------------
+ */
 export function num(v: unknown): number | null {
   if (typeof v === 'number' && Number.isFinite(v)) return v;
   if (typeof v === 'string' && v.trim() !== '') {
@@ -107,11 +175,19 @@ export function num(v: unknown): number | null {
 function bool(v: unknown): boolean | null {
   return typeof v === 'boolean' ? v : null;
 }
-/** ------- 配列から空でない文字列だけを取り出す。 ----------- */
+/**
+ * ------------------
+ * 配列から空でない文字列だけを取り出す。
+ * ------------------
+ */
 export function strList(v: unknown): string[] {
   return arr(v).filter((x): x is string => typeof x === 'string' && x !== '');
 }
-/** ------- ISO日時文字列をミリ秒へ変換し、解釈できなければnullにする。 ----------- */
+/**
+ * ------------------
+ * ISO日時文字列をミリ秒へ変換し、解釈できなければnullにする。
+ * ------------------
+ */
 export function isoMs(v: string | null | undefined): number | null {
   if (!v) return null;
   const t = Date.parse(v);
@@ -144,7 +220,11 @@ function jstText(v: string | null | undefined, fallback: string): string {
 function jstTextShort(v: string | null | undefined, fallback: string): string {
   return jstText(v, fallback).slice(0, 16);
 }
-/* ------- ISO 8601 +09:00形式 ----------- */
+/*
+ * ------------------
+ * ISO 8601 +09:00形式
+ * ------------------
+ */
 function isoJst(v: string | null | undefined, fallback: string): string {
   const t = isoMs(v) ?? Date.parse(fallback);
   const d = new Date(t + 9 * 3600_000);
@@ -155,7 +235,11 @@ function isoJst(v: string | null | undefined, fallback: string): string {
     `${p(d.getUTCMinutes())}:${p(d.getUTCSeconds())}+09:00`
   );
 }
-/** ------- 文字列のSHA-256を16進で返す。ETagやキー生成に使う。 ----------- */
+/**
+ * ------------------
+ * 文字列のSHA-256を16進で返す。ETagやキー生成に使う。
+ * ------------------
+ */
 export function sha(text: string): string {
   return createHash('sha256').update(text).digest('hex');
 }
@@ -169,7 +253,11 @@ function prefCodeOf(prefName: string | null): string {
   const idx = JP_PREFECTURES.findIndex(p => p.name === prefName);
   return idx >= 0 ? String(idx + 1).padStart(2, '0') : '';
 }
-/* ------- タイル範囲内の陸地による都道府県判定 ----------- */
+/*
+ * ------------------
+ * タイル範囲内の陸地による都道府県判定
+ * ------------------
+ */
 /* ------------------
    タイル中心が海上だと中心判定では都道府県が決まらず、集約単位が
    「不明」になってスナップショットごとに再投稿される。中心で
@@ -211,7 +299,9 @@ function tilePrefectureOf(event: AtlasEvent): string | null {
     ((x + 1) / n) * 360 - 180,
     latitudeAt(y),
   );
-  // ------- 任意座標でキャッシュが際限なく増えないよう上限で捨てる。 -----------
+  // ------------------
+  // 任意座標でキャッシュが際限なく増えないよう上限で捨てる。
+  // ------------------
   if (tilePrefectureCache.size >= 1024) tilePrefectureCache.clear();
   tilePrefectureCache.set(cacheKey, pref);
   return pref;
@@ -255,14 +345,22 @@ function sourceUrlOf(event: AtlasEvent): string | null {
    マスタに無い観測所・ダムは、空欄ではなく都道府県名＋コードを
    暫定名として出す（名称の捏造はしない）。
    ------------------ */
-/** ------- 河川・ダム観測所名マスターの索引。コードから名称レコードを引く。 ----------- */
+/**
+ * ------------------
+ * 河川・ダム観測所名マスターの索引。コードから名称レコードを引く。
+ * ------------------
+ */
 export interface KawabouNames {
   stations: Map<string, Obj>;
   dams: Map<string, Obj>;
   rivers: Map<string, Obj>;
   systems: Map<string, Obj>;
 }
-/** ------- 河川・ダム名マスターの生データを、観測所・ダム・河川・水系の索引へ整える。 ----------- */
+/**
+ * ------------------
+ * 河川・ダム名マスターの生データを、観測所・ダム・河川・水系の索引へ整える。
+ * ------------------
+ */
 export function parseKawabouNames(raw: unknown): KawabouNames {
   const root = obj(raw);
   const section = (key: string): Map<string, Obj> => {
@@ -281,8 +379,16 @@ export function parseKawabouNames(raw: unknown): KawabouNames {
   };
 }
 
-/* ------- クライアント面ポリシー ----------- */
-/** ------- 互換クライアント1件分の可視範囲。許可経路・EEW表示方式・レート制限を持つ。 ----------- */
+/*
+ * ------------------
+ * クライアント面ポリシー
+ * ------------------
+ */
+/**
+ * ------------------
+ * 互換クライアント1件分の可視範囲。許可経路・EEW表示方式・レート制限を持つ。
+ * ------------------
+ */
 export interface CompatClientView {
   name: string;
   eewMode: CompatClientConfig['eewMode'];
@@ -292,7 +398,11 @@ export interface CompatClientView {
   anonymous: boolean;
 }
 
-/** ------- クライアントがその情報源を見てよいか。明示許可か公開経路の場合だけ真。 ----------- */
+/**
+ * ------------------
+ * クライアントがその情報源を見てよいか。明示許可か公開経路の場合だけ真。
+ * ------------------
+ */
 export function clientSeesSource(
   client: CompatClientView,
   policy: PublicPolicy,
@@ -302,7 +412,11 @@ export function clientSeesSource(
   if (client.sources.includes(sourceId)) return true;
   return policy.isPublicSource(sourceId);
 }
-/** ------- クライアントに見せない情報源IDの一覧。SQL側の除外条件に使う。 ----------- */
+/**
+ * ------------------
+ * クライアントに見せない情報源IDの一覧。SQL側の除外条件に使う。
+ * ------------------
+ */
 export function hiddenSourceIds(
   client: CompatClientView,
   policy: PublicPolicy,
@@ -312,14 +426,22 @@ export function hiddenSourceIds(
   );
 }
 
-/* ------- イベントキーと封筒 ----------- */
+/*
+ * ------------------
+ * イベントキーと封筒
+ * ------------------
+ */
 /* ------------------
    keyは種別内の安定した同一性: ソース＋ソース固有の外部id
    （フィンガープリント入力）で、続報でもupdatedAtが進む間
    keyは保たれる。summaryモードのEEWはkeyをハッシュし、中継の
    イベントidが同一性フィールドから漏れないようにする。
    ------------------ */
-/** ------- 互換DTOの安定キー。外部IDがあればそれを、無ければフィンガープリントを使う。 ----------- */
+/**
+ * ------------------
+ * 互換DTOの安定キー。外部IDがあればそれを、無ければフィンガープリントを使う。
+ * ------------------
+ */
 export function compatKey(event: AtlasEvent, client: CompatClientView): string {
   const raw = event.externalId
     ? `${event.sourceId}:${event.externalId}`
@@ -330,7 +452,11 @@ export function compatKey(event: AtlasEvent, client: CompatClientView): string {
   return raw.length > 512 ? `${event.sourceId}:${sha(raw)}` : raw;
 }
 
-/** ------- 互換DTOの共通封筒（キー・種別・更新時刻・出典など）を組み立てる。 ----------- */
+/**
+ * ------------------
+ * 互換DTOの共通封筒（キー・種別・更新時刻・出典など）を組み立てる。
+ * ------------------
+ */
 export function envelope(
   event: AtlasEvent,
   client: CompatClientView,
@@ -350,7 +476,9 @@ export function envelope(
   if (!sources.includes(event.sourceId)) sources.unshift(event.sourceId);
   return {
     kind: event.kind,
-    // ------- 同一現象の続報は系列idを共有し、利用側の編集追従に使う。 -----------
+    // ------------------
+    // 同一現象の続報は系列idを共有し、利用側の編集追従に使う。
+    // ------------------
     id: event.incidentId ?? event.id,
     key: compatKey(event, client),
     source: event.sourceId,
@@ -364,7 +492,11 @@ export function envelope(
   };
 }
 
-/* ------- 震度コード変換 ----------- */
+/*
+ * ------------------
+ * 震度コード変換
+ * ------------------
+ */
 function scaleCode(v: unknown): number | null {
   const n = num(v);
   if (n !== null && [10, 20, 30, 40, 45, 50, 55, 60, 70].includes(n)) {
@@ -395,7 +527,11 @@ function scaleCode(v: unknown): number | null {
   return table[text.trim()] ?? null;
 }
 
-/** ------- 津波コメント文から契約語彙へ変換する。 ----------- */
+/**
+ * ------------------
+ * 津波コメント文から契約語彙へ変換する。
+ * ------------------
+ */
 function tsunamiKindFromComment(comment: string | null): string | null {
   if (!comment) return null;
   if (comment.includes('大津波警報') || comment.includes('津波警報'))
@@ -419,7 +555,11 @@ function tsunamiKindFromComment(comment: string | null): string | null {
    イベントを黙って落とさせないためである。ATLASが保持しない
    フィールドは捏造せずnull／空のままにする。
    ------------------ */
-/** ------- 互換DTO生成の選択肢。ライブ配信かREST／再生かで痩身DTOの要否が変わる。 ----------- */
+/**
+ * ------------------
+ * 互換DTO生成の選択肢。ライブ配信かREST／再生かで痩身DTOの要否が変わる。
+ * ------------------
+ */
 export interface CompatDtoOptions {
   /* ------------------
      ライブSSEフレームかどうか。スナップショット種別（river/dam/
@@ -492,7 +632,11 @@ function outageChangeOf(event: AtlasEvent): {
   };
 }
 
-/** ------- イベント1件を互換クライアント向けDTOへ変換する。見せない場合はnull。 ----------- */
+/**
+ * ------------------
+ * イベント1件を互換クライアント向けDTOへ変換する。見せない場合はnull。
+ * ------------------
+ */
 export function compatEventDto(
   event: AtlasEvent,
   client: CompatClientView,
@@ -502,7 +646,11 @@ export function compatEventDto(
   if (event.kind === 'eew' && client.eewMode === 'off') return null;
   const meta = event.metadata ?? {};
   const base = envelope(event, client, policy);
-  /* ------- スナップショット痩身封筒 ----------- */
+  /*
+   * ------------------
+   * スナップショット痩身封筒
+   * ------------------
+   */
   const snapshotBase: Obj = opts.live
     ? base
     : {
@@ -611,7 +759,11 @@ export function compatEventDto(
       ) {
         return null;
       }
-      /* ------- p2p津波区分から契約語彙へ ----------- */
+      /*
+       * ------------------
+       * p2p津波区分から契約語彙へ
+       * ------------------
+       */
       const tsunamiKind =
         str(meta.tsunamiKind) ??
         (
@@ -640,7 +792,11 @@ export function compatEventDto(
         telegramId: event.externalId ?? base.key,
         issueType: str(meta.issueType),
         magnitude,
-        /* ------- 深さは整数km（契約表示は整数前提） ----------- */
+        /*
+         * ------------------
+         * 深さは整数km（契約表示は整数前提）
+         * ------------------
+         */
         depthKm:
           event.depthKm !== null && event.depthKm >= 0
             ? Math.round(event.depthKm)
@@ -723,7 +879,11 @@ export function compatEventDto(
             pref: str(a.pref) ?? '',
             name: str(a.name) ?? '',
             scale: scaleCode(a.scale) ?? num(a.scale) ?? estScale,
-            /* ------- 上限不明（null）と「程度以上」（99）を区別して渡す。 ----------- */
+            /*
+             * ------------------
+             * 上限不明（null）と「程度以上」（99）を区別して渡す。
+             * ------------------
+             */
             scaleTo: a.scaleTo === null ? null : (num(a.scaleTo) ?? 99),
             lgFrom: num(a.lgFrom),
             lgTo: num(a.lgTo),
@@ -733,7 +893,11 @@ export function compatEventDto(
           const a = obj(raw);
           return {
             pref: str(a.pref) ?? '',
-            /* ------- 到達予想時刻は契約のJSTテキスト形式で渡す。 ----------- */
+            /*
+             * ------------------
+             * 到達予想時刻は契約のJSTテキスト形式で渡す。
+             * ------------------
+             */
             arrivalTime: str(a.arrivalTime)
               ? jstText(str(a.arrivalTime), updatedAt)
               : '',
@@ -1161,7 +1325,11 @@ export function compatEventDto(
           '',
         );
       const prefName = prefNameOf(event) ?? event.region;
-      /* ------- 名称はメタデータ→運用者マスタ→暫定名の順 ----------- */
+      /*
+       * ------------------
+       * 名称はメタデータ→運用者マスタ→暫定名の順
+       * ------------------
+       */
       const names = opts.kawabouNames;
       const masterStation = names?.stations.get(stationCode);
       const masterRiver =
@@ -1665,7 +1833,11 @@ export function compatEventDto(
    コントラクト単位ごとのDTO 1件へ畳み込まれ、件数、REST、再生、
    ライブフレームが全て同じ集合を表す。
    ------------------ */
-/** ------- 集約フレームで束ねるグループ名を返す。束ねない種別はnull。 ----------- */
+/**
+ * ------------------
+ * 集約フレームで束ねるグループ名を返す。束ねない種別はnull。
+ * ------------------
+ */
 export function aggregateGroupOf(event: AtlasEvent): string | null {
   const meta = event.metadata ?? {};
   if (event.kind === 'power-outage') {
@@ -1697,7 +1869,11 @@ export function aggregateGroupOf(event: AtlasEvent): string | null {
   return null;
 }
 
-/** ------- 同一グループの複数イベントを、クライアントが読む1件の集約DTOへ畳む。 ----------- */
+/**
+ * ------------------
+ * 同一グループの複数イベントを、クライアントが読む1件の集約DTOへ畳む。
+ * ------------------
+ */
 export function foldGroup(
   groupKey: string,
   events: AtlasEvent[],
@@ -1781,8 +1957,16 @@ export function foldGroup(
   return dto;
 }
 
-/* ------- 現在集合のDTO化 ----------- */
-/** ------- 現在集合のイベント群を、クライアント可視範囲でDTO一覧へ変換する。 ----------- */
+/*
+ * ------------------
+ * 現在集合のDTO化
+ * ------------------
+ */
+/**
+ * ------------------
+ * 現在集合のイベント群を、クライアント可視範囲でDTO一覧へ変換する。
+ * ------------------
+ */
 export function compatDtos(
   events: AtlasEvent[],
   client: CompatClientView,
@@ -1807,7 +1991,11 @@ export function compatDtos(
     if (dto) out.push(dto);
   }
   const seenSingleton = new Set<string>();
-  /* ------- 単体種別は入力順でなく更新時刻の新しい順に選ぶ ----------- */
+  /*
+   * ------------------
+   * 単体種別は入力順でなく更新時刻の新しい順に選ぶ
+   * ------------------
+   */
   singles.sort((a, b) =>
     (b.updatedAt ?? b.lastSeenAt).localeCompare(a.updatedAt ?? a.lastSeenAt),
   );
@@ -1834,8 +2022,16 @@ export function compatDtos(
   return out;
 }
 
-/* ------- 内部カーソル用rowidの除去 ----------- */
-/** ------- 内部カーソル用のrowidをDTOから取り除く。外部へ漏らさないための最終処理。 ----------- */
+/*
+ * ------------------
+ * 内部カーソル用rowidの除去
+ * ------------------
+ */
+/**
+ * ------------------
+ * 内部カーソル用のrowidをDTOから取り除く。外部へ漏らさないための最終処理。
+ * ------------------
+ */
 export function stripRowid(dto: Obj): Obj {
   const {_rowid, ...rest} = dto;
   void _rowid;

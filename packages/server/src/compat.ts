@@ -92,7 +92,11 @@ export {
 /* ==============================
    互換API本体
    ============================== */
-/** ------- CompatApiの依存。ストア・設定・ロガー・公開ポリシーとテスト用の差し替え口。 ----------- */
+/**
+ * ------------------
+ * CompatApiの依存。ストア・設定・ロガー・公開ポリシーとテスト用の差し替え口。
+ * ------------------
+ */
 export interface CompatDeps {
   store: Store;
   config: AtlasConfig;
@@ -100,7 +104,11 @@ export interface CompatDeps {
   policy: PublicPolicy;
   now?: () => Date;
   fetchFn?: typeof fetch;
-  /* ------- テスト用に短縮できる取得間隔 ----------- */
+  /*
+   * ------------------
+   * テスト用に短縮できる取得間隔
+   * ------------------
+   */
   forecastPauseMs?: number;
   /* ------------------
      集約単位フレームの合流待ち（ms）。同一ポーリングで複数市区町村が
@@ -109,14 +117,22 @@ export interface CompatDeps {
      1フレームで送る。0で無効（即時送信）。
      ------------------ */
   aggregateCoalesceMs?: number;
-  /* ------- SSE滞留の切断猶予の差し替え（テスト用、ミリ秒） ----------- */
+  /*
+   * ------------------
+   * SSE滞留の切断猶予の差し替え（テスト用、ミリ秒）
+   * ------------------
+   */
   sseStallGraceMs?: number;
 }
 
 interface SseListener {
   client: CompatClientView;
   send: (frame: string) => void;
-  /* ------- 合流待ちの集約フレーム（グループキーごと） ----------- */
+  /*
+   * ------------------
+   * 合流待ちの集約フレーム（グループキーごと）
+   * ------------------
+   */
   pendingAggregate: Map<
     string,
     {
@@ -152,7 +168,11 @@ function tokenEquals(presented: string, expected: string): boolean {
   return timingSafeEqual(a, b);
 }
 
-/** ------- a2s互換API本体。認証・レート制限・一覧・SSE・マスター配信を担う。 ----------- */
+/**
+ * ------------------
+ * a2s互換API本体。認証・レート制限・一覧・SSE・マスター配信を担う。
+ * ------------------
+ */
 export class CompatApi {
   private listeners = new Set<SseListener>();
   private rateBuckets = new Map<string, {count: number; resetAt: number}>();
@@ -163,7 +183,11 @@ export class CompatApi {
   >();
   private amedasCache: RuntimeCache | null = null;
   private amedasInflight: Promise<RuntimeCache | null> | null = null;
-  /* ------- 取得失敗後の再試行抑制（上流を叩き続けない） ----------- */
+  /*
+   * ------------------
+   * 取得失敗後の再試行抑制（上流を叩き続けない）
+   * ------------------
+   */
   private amedasNextRetryAtMs = 0;
   private forecastNextRetryAtMs = 0;
   private forecastCache:
@@ -194,7 +218,11 @@ export class CompatApi {
     return this.deps.fetchFn ?? fetch;
   }
 
-  /* ------- 認証とレート制限 ----------- */
+  /*
+   * ------------------
+   * 認証とレート制限
+   * ------------------
+   */
   /* ------------------
      Bearerトークンは、設定済み全クライアントに対して定数時間で比較する
      （一致しても早期終了せず、タイミングでどのクライアントに一致したか
@@ -275,7 +303,11 @@ export class CompatApi {
     };
   }
 
-  /* ------- 河川・ダム名称マスタの読込 ----------- */
+  /*
+   * ------------------
+   * 河川・ダム名称マスタの読込
+   * ------------------
+   */
   private kawabouNames(): KawabouNames | null {
     const dir = this.deps.config.compatMasterDir;
     if (!dir) return null;
@@ -289,12 +321,20 @@ export class CompatApi {
       this.kawabouNamesCache = {mtimeMs, names};
       return names;
     } catch {
-      /* ------- 無い・壊れている場合は暫定名で出す ----------- */
+      /*
+       * ------------------
+       * 無い・壊れている場合は暫定名で出す
+       * ------------------
+       */
       return null;
     }
   }
 
-  /* ------- 現在集合の取得 ----------- */
+  /*
+   * ------------------
+   * 現在集合の取得
+   * ------------------
+   */
   private currentEvents(
     client: CompatClientView,
     opts: {
@@ -362,7 +402,11 @@ export class CompatApi {
     };
   }
 
-  /* ------- ライブ遷移の配信 ----------- */
+  /*
+   * ------------------
+   * ライブ遷移の配信
+   * ------------------
+   */
   /* ------------------
      unchangedでない全遷移（スケジューラ、WebSocket、現在集合クローズ、
      期限切れ）で呼ばれる。各リスナーは自身の面ポリシーの下でDTOを
@@ -445,7 +489,11 @@ export class CompatApi {
     try {
       this.deps.store.markLatencyCompatSent(event.id, transition, this.now());
     } catch {
-      /* ------- 計測失敗は配信に影響させない ----------- */
+      /*
+       * ------------------
+       * 計測失敗は配信に影響させない
+       * ------------------
+       */
     }
   }
 
@@ -511,7 +559,11 @@ export class CompatApi {
     });
   }
 
-  /* ------- ルーティング ----------- */
+  /*
+   * ------------------
+   * ルーティング
+   * ------------------
+   */
   async handle(
     req: Request,
     url: URL,
@@ -607,7 +659,11 @@ export class CompatApi {
       try {
         eventId = decodeURIComponent(imageMatch[1]!);
       } catch {
-        /* ------- 不正なパーセントエンコーディングは未処理例外にしない ----------- */
+        /*
+         * ------------------
+         * 不正なパーセントエンコーディングは未処理例外にしない
+         * ------------------
+         */
         return compatError('not_found', 404);
       }
       return this.handleEventImage(eventId, imageMatch[2]!, client);
@@ -620,13 +676,21 @@ export class CompatApi {
     try {
       name = decodeURIComponent(path.slice('/v1/master/'.length));
     } catch {
-      /* ------- 不正なパーセントエンコーディングは未処理例外にしない ----------- */
+      /*
+       * ------------------
+       * 不正なパーセントエンコーディングは未処理例外にしない
+       * ------------------
+       */
       return compatJson({error: 'unknown_master_dataset'}, 404);
     }
     return this.handleMaster(req, name, client);
   }
 
-  /* ------- GET /v1/events/<id>/image.(png|svg) ----------- */
+  /*
+   * ------------------
+   * GET /v1/events/<id>/image.(png|svg)
+   * ------------------
+   */
   /* ------------------
      ATLAS速報カード画像。idは互換DTOのid（系列id優先）でも
      イベントidでもよい。面ポリシーはDTOと同じ: クライアントに
@@ -768,7 +832,11 @@ export class CompatApi {
         ? maskEewSummary(cardEvent)
         : {
             ...cardEvent,
-            /* ------- 見えない経路の内部idを画像へ漏らさない ----------- */
+            /*
+             * ------------------
+             * 見えない経路の内部idを画像へ漏らさない
+             * ------------------
+             */
             sources: (cardEvent.sources ?? []).filter(src =>
               clientSeesSource(client, this.deps.policy, src.sourceId),
             ),
@@ -810,7 +878,11 @@ export class CompatApi {
     });
   }
 
-  /* ------- GET /v1/events ----------- */
+  /*
+   * ------------------
+   * GET /v1/events
+   * ------------------
+   */
   private handleEvents(url: URL, client: CompatClientView): Response {
     const kindRaw = url.searchParams.get('kind');
     if (kindRaw && !(KINDS as readonly string[]).includes(kindRaw)) {
@@ -827,7 +899,11 @@ export class CompatApi {
     const limitRaw = url.searchParams.get('limit');
     let limit = 50;
     if (limitRaw !== null && limitRaw !== '') {
-      /* ------- 十進整数のみ（1e3、0x10、+5、空白付きは拒否） ----------- */
+      /*
+       * ------------------
+       * 十進整数のみ（1e3、0x10、+5、空白付きは拒否）
+       * ------------------
+       */
       if (!/^\d+$/.test(limitRaw)) {
         return compatError('invalid_parameter', 400);
       }
@@ -892,7 +968,11 @@ export class CompatApi {
     });
   }
 
-  /* ------- GET /v1/status ----------- */
+  /*
+   * ------------------
+   * GET /v1/status
+   * ------------------
+   */
   private handleStatus(client: CompatClientView): Response {
     /* -------------------------------------------------------------
        スナップショット種別（river 全観測所など）は DTO へ変換せず
@@ -950,7 +1030,11 @@ export class CompatApi {
     });
   }
 
-  /* ------- GET /v1/stream ----------- */
+  /*
+   * ------------------
+   * GET /v1/stream
+   * ------------------
+   */
   /* ------------------
      現在集合を再生し（スナップショット種別は除外。その現在値はRESTから
      来る）、次にreadyフレーム、次にライブ遷移を送る。再生とライブの間で
@@ -977,7 +1061,11 @@ export class CompatApi {
     let replayIndex = 0;
     let readySent = false;
     let closed = false;
-    /* ------- 滞留切断時に閉じる対象。startで確定する。 ----------- */
+    /*
+     * ------------------
+     * 滞留切断時に閉じる対象。startで確定する。
+     * ------------------
+     */
     let streamController: ReadableStreamDefaultController<Uint8Array> | null =
       null;
     let wakePull: (() => void) | null = null;
@@ -999,7 +1087,11 @@ export class CompatApi {
       try {
         controller.close();
       } catch {
-        /* ------- 既に閉じている ----------- */
+        /*
+         * ------------------
+         * 既に閉じている
+         * ------------------
+         */
       }
     };
     const liveQueue = new SseFrameQueue({
@@ -1061,7 +1153,11 @@ export class CompatApi {
           try {
             liveQueue.push(frame);
           } catch (err) {
-            /* ------- ハード上限超過。接続を閉じてから発行元へ知らせる。 ----------- */
+            /*
+             * ------------------
+             * ハード上限超過。接続を閉じてから発行元へ知らせる。
+             * ------------------
+             */
             close(controller);
             throw err;
           }
@@ -1070,7 +1166,11 @@ export class CompatApi {
         listener = {client, send, pendingAggregate: new Map()};
         this.listeners.add(listener);
         heartbeat = setInterval(() => {
-          /* ------- 滞留中は送らない。滞留を圧迫せず切断材料にもしない。 ----------- */
+          /*
+           * ------------------
+           * 滞留中は送らない。滞留を圧迫せず切断材料にもしない。
+           * ------------------
+           */
           if (liveQueue.pushHeartbeat(': heartbeat\n\n')) notifyPull();
         }, 25_000);
       },
@@ -1105,7 +1205,11 @@ export class CompatApi {
     });
   }
 
-  /* ------- マスター可視性 ----------- */
+  /*
+   * ------------------
+   * マスター可視性
+   * ------------------
+   */
   private masterInternal(name: string): boolean {
     const dataset = MASTER_BY_NAME.get(name);
     if (!dataset) return false;
@@ -1133,7 +1237,11 @@ export class CompatApi {
       const mtimeMs = st.mtimeMs;
       const cached = this.staticCache.get(name);
       if (cached && cached.mtimeMs === mtimeMs) return cached.body;
-      /* ------- 巨大な運用者ファイルでメモリを圧迫しない ----------- */
+      /*
+       * ------------------
+       * 巨大な運用者ファイルでメモリを圧迫しない
+       * ------------------
+       */
       if (st.size > 64 * 1024 * 1024) {
         throw new Error(`マスターファイルが大きすぎます: ${st.size} バイト`);
       }
@@ -1209,7 +1317,11 @@ export class CompatApi {
     }
   }
 
-  /* ------- GET /v1/master ----------- */
+  /*
+   * ------------------
+   * GET /v1/master
+   * ------------------
+   */
   private handleMasterIndex(client: CompatClientView): Response {
     const datasets = MASTER_DATASETS.filter(d =>
       this.clientSeesMaster(client, d.name),
@@ -1250,7 +1362,11 @@ export class CompatApi {
     return compatJson({datasets});
   }
 
-  /* ------- GET /v1/master/<name> ----------- */
+  /*
+   * ------------------
+   * GET /v1/master/<name>
+   * ------------------
+   */
   private async handleMaster(
     req: Request,
     name: string,
@@ -1314,7 +1430,11 @@ export class CompatApi {
     return new Response(body, {status: 200, headers});
   }
 
-  /* ------- 実行時取得の共通部 ----------- */
+  /*
+   * ------------------
+   * 実行時取得の共通部
+   * ------------------
+   */
   /* ------------------
      取得先は固定URLだが、リダイレクトを追うと内部アドレスへの
      SSRFや巨大応答によるメモリ圧迫に繋がるため、リダイレクトは
@@ -1363,7 +1483,11 @@ export class CompatApi {
     return JSON.parse(new TextDecoder().decode(buf)) as unknown;
   }
 
-  /* ------- amedas観測所表 ----------- */
+  /*
+   * ------------------
+   * amedas観測所表
+   * ------------------
+   */
   /* ------------------
      JMA観測所表、日次更新。形はコードをキーとするマップで、クライアントは
      観測値をこれに結合する。kjName項目のない応答はキャッシュせず
@@ -1414,7 +1538,11 @@ export class CompatApi {
     return this.amedasInflight;
   }
 
-  /* ------- forecast-compare取得 ----------- */
+  /*
+   * ------------------
+   * forecast-compare取得
+   * ------------------
+   */
   private capitals(): ForecastCapital[] {
     const dir = this.deps.config.compatMasterDir;
     if (dir) {

@@ -8,10 +8,18 @@
    common.tsxに残す。
    ------------------ */
 
-/** ------- 管理者トークンをsessionStorageへ置くキー。全画面で共有する。 ----------- */
+/**
+ * ------------------
+ * 管理者トークンをsessionStorageへ置くキー。全画面で共有する。
+ * ------------------
+ */
 export const TOKEN_KEY = 'atlas-admin-token';
 
-/** ------- 重要度の全段階（情報から重大まで、弱い順）。 ----------- */
+/**
+ * ------------------
+ * 重要度の全段階（情報から重大まで、弱い順）。
+ * ------------------
+ */
 export const SEVERITIES = [
   'info',
   'low',
@@ -20,7 +28,11 @@ export const SEVERITIES = [
   'critical',
 ] as const;
 
-/** ------- 重要度の日本語表示。 ----------- */
+/**
+ * ------------------
+ * 重要度の日本語表示。
+ * ------------------
+ */
 export const SEVERITY_LABEL: Record<string, string> = {
   info: '情報',
   low: '低',
@@ -29,14 +41,22 @@ export const SEVERITY_LABEL: Record<string, string> = {
   critical: '重大',
 };
 
-/** ------- イベント状態の日本語表示（有効・復旧／解除・失効）。 ----------- */
+/**
+ * ------------------
+ * イベント状態の日本語表示（有効・復旧／解除・失効）。
+ * ------------------
+ */
 export const STATUS_LABEL: Record<string, string> = {
   active: '有効',
   resolved: '復旧・解除',
   expired: '失効',
 };
 
-/** ------- 報告値の確定度（coreのReviewStatusを反映）。 ----------- */
+/**
+ * ------------------
+ * 報告値の確定度（coreのReviewStatusを反映）。
+ * ------------------
+ */
 export const REVIEW_STATUS_LABEL: Record<string, string> = {
   preliminary: '速報値',
   reviewed: '精査値',
@@ -47,7 +67,11 @@ export const REVIEW_STATUS_LABEL: Record<string, string> = {
    ラベル辞書の安全な参照。"constructor" 等の未知キーで
    Object.prototype のメンバーをラベルとして返さない。
    ------------------ */
-/** ------- ラベル辞書を安全に引く。未知キーではundefinedを返し、原型のメンバーを出さない。 ----------- */
+/**
+ * ------------------
+ * ラベル辞書を安全に引く。未知キーではundefinedを返し、原型のメンバーを出さない。
+ * ------------------
+ */
 export function labelOf(
   dict: Record<string, string>,
   key: string | null | undefined,
@@ -55,7 +79,11 @@ export function labelOf(
   return key && Object.hasOwn(dict, key) ? dict[key] : undefined;
 }
 
-/** ------- "M4.9 (mb)・精査値" 形式のマグニチュード文字列。無い場合はnull。 ----------- */
+/**
+ * ------------------
+ * "M4.9 (mb)・精査値" 形式のマグニチュード文字列。無い場合はnull。
+ * ------------------
+ */
 export function magnitudeText(e: {
   magnitude?: number | null;
   magnitudeType?: string | null;
@@ -73,19 +101,31 @@ export function magnitudeText(e: {
    API応答の最小限の形検証。サーバー側の変更やプロキシの
    エラーページで items が無い応答を受けても画面を落とさない。
    ------------------ */
-/** ------- 値が素のオブジェクトか。API応答の形検証に使う。 ----------- */
+/**
+ * ------------------
+ * 値が素のオブジェクトか。API応答の形検証に使う。
+ * ------------------
+ */
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value);
 }
 
-/** ------- API応答からitems配列を取り出す。形が壊れていれば空配列にする。 ----------- */
+/**
+ * ------------------
+ * API応答からitems配列を取り出す。形が壊れていれば空配列にする。
+ * ------------------
+ */
 export function itemsOf<T>(value: unknown): T[] {
   return isRecord(value) && Array.isArray(value.items)
     ? (value.items as T[])
     : [];
 }
 
-/** ------- API応答からtotalを取り出す。不正な値なら代替値を使う。 ----------- */
+/**
+ * ------------------
+ * API応答からtotalを取り出す。不正な値なら代替値を使う。
+ * ------------------
+ */
 export function totalOf(value: unknown, fallback: number): number {
   return isRecord(value) &&
     typeof value.total === 'number' &&
@@ -95,7 +135,11 @@ export function totalOf(value: unknown, fallback: number): number {
     : fallback;
 }
 
-/** ------- 正規のイベント種別（@atlas/coreのKINDSを反映。コンソールは疎結合を維持）。 ----------- */
+/**
+ * ------------------
+ * 正規のイベント種別（@atlas/coreのKINDSを反映。コンソールは疎結合を維持）。
+ * ------------------
+ */
 export const KINDS = [
   'quake',
   'eew',
@@ -133,7 +177,11 @@ export const KINDS = [
   'tide-info',
 ] as const;
 
-/** ------- コンソールが受け取るイベント1件分。出典・発生時刻・地域・マグニチュードを含む。 ----------- */
+/**
+ * ------------------
+ * コンソールが受け取るイベント1件分。出典・発生時刻・地域・マグニチュードを含む。
+ * ------------------
+ */
 export interface EventDto {
   id: string;
   kind: string;
@@ -155,14 +203,22 @@ export interface EventDto {
     attribution: string | null;
     coverageNote: string | null;
   } | null;
-  /** ------- Admin DTOの追加項目（有効なadminトークンがある場合のみ存在）。 ----------- */
+  /**
+   * ------------------
+   * Admin DTOの追加項目（有効なadminトークンがある場合のみ存在）。
+   * ------------------
+   */
   sourceId?: string;
   firstSeenAt?: string;
   lastSeenAt?: string;
   expiresAt?: string | null;
 }
 
-/** ------- トークンがあればAuthorizationヘッダーを作る。無ければ空にする。 ----------- */
+/**
+ * ------------------
+ * トークンがあればAuthorizationヘッダーを作る。無ければ空にする。
+ * ------------------
+ */
 export function authHeaders(token: string): Record<string, string> {
   return token ? {Authorization: `Bearer ${token}`} : {};
 }

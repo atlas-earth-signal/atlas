@@ -117,7 +117,11 @@ function resolveStaticFile(
     if (!stat.isFile()) return null;
     return {path: real, size: stat.size, mtimeMs: stat.mtimeMs};
   } catch {
-    /* ------- 無いファイルは呼び出し元のフォールバックへ ----------- */
+    /*
+     * ------------------
+     * 無いファイルは呼び出し元のフォールバックへ
+     * ------------------
+     */
     return null;
   }
 }
@@ -135,7 +139,11 @@ function parseByteRange(
   if (!match || (match[1] === '' && match[2] === '')) return null;
   if (size === 0) return 'unsatisfiable';
   if (match[1] === '') {
-    /* ------- 末尾Nバイト指定（bytes=-N） ----------- */
+    /*
+     * ------------------
+     * 末尾Nバイト指定（bytes=-N）
+     * ------------------
+     */
     const suffix = Number(match[2]);
     if (suffix === 0) return 'unsatisfiable';
     return {start: Math.max(0, size - suffix), end: size - 1};
@@ -220,12 +228,20 @@ function staticFileResponse(
   });
 }
 
-/** ------- createAppの依存。ストア・設定・ロガーと、承認解放や遷移通知などの配線先を受け取る。 ----------- */
+/**
+ * ------------------
+ * createAppの依存。ストア・設定・ロガーと、承認解放や遷移通知などの配線先を受け取る。
+ * ------------------
+ */
 export interface AppDeps {
   store: Store;
   config: AtlasConfig;
   logger: Logger;
-  /** ------- ビルド済みコンソール（index.html＋assets）を含むディレクトリ（あれば）。 ----------- */
+  /**
+   * ------------------
+   * ビルド済みコンソール（index.html＋assets）を含むディレクトリ（あれば）。
+   * ------------------
+   */
   consoleDir?: string | null;
   /**
    * -------------------------------------------------------------
@@ -245,16 +261,36 @@ export interface AppDeps {
     transition: Lifecycle,
     ctx: {initialSync: boolean; duplicateOf?: string | null},
   ) => void;
-  /** ------- テスト用の時計差し替え。 ----------- */
+  /**
+   * ------------------
+   * テスト用の時計差し替え。
+   * ------------------
+   */
   now?: () => Date;
-  /** ------- 自前ホストタイルソースの差し替え（テスト用）。既定では設定パスを開く。 ----------- */
+  /**
+   * ------------------
+   * 自前ホストタイルソースの差し替え（テスト用）。既定では設定パスを開く。
+   * ------------------
+   */
   tileSource?: TileSource | null;
-  /* ------- 互換マスター実行時取得の差し替え（テスト用） ----------- */
+  /*
+   * ------------------
+   * 互換マスター実行時取得の差し替え（テスト用）
+   * ------------------
+   */
   fetchFn?: typeof fetch;
   forecastPauseMs?: number;
-  /* ------- 互換API集約フレーム合流待ちの差し替え（テスト用） ----------- */
+  /*
+   * ------------------
+   * 互換API集約フレーム合流待ちの差し替え（テスト用）
+   * ------------------
+   */
   aggregateCoalesceMs?: number;
-  /* ------- SSE滞留の切断猶予の差し替え（テスト用、ミリ秒） ----------- */
+  /*
+   * ------------------
+   * SSE滞留の切断猶予の差し替え（テスト用、ミリ秒）
+   * ------------------
+   */
   sseStallGraceMs?: number;
 }
 
@@ -266,7 +302,11 @@ export {
   verifyDiscordSignature,
 } from './server-http.ts';
 
-/** ------- HTTPハンドラ一式を組み立てる。戻り値のhandleをnode:http変換層やテストから直接呼ぶ。 ----------- */
+/**
+ * ------------------
+ * HTTPハンドラ一式を組み立てる。戻り値のhandleをnode:http変換層やテストから直接呼ぶ。
+ * ------------------
+ */
 export function createApp(deps: AppDeps) {
   const {store, config, logger} = deps;
   // -----------------------------------------------------------
@@ -297,7 +337,11 @@ export function createApp(deps: AppDeps) {
   }
   const hub = new EventHub(config.sseReplayBufferSize);
   const policy = resolvePublicPolicy(config);
-  /* ------- a2s互換API層（既定無効） ----------- */
+  /*
+   * ------------------
+   * a2s互換API層（既定無効）
+   * ------------------
+   */
   const compat = new CompatApi({
     store,
     config,
@@ -343,13 +387,21 @@ export function createApp(deps: AppDeps) {
     return {role: 'anonymous', presented};
   }
 
-  /** ------- 管理DTO: viewer以上で、かつトークンが提示された場合のみ。 ----------- */
+  /**
+   * ------------------
+   * 管理DTO: viewer以上で、かつトークンが提示された場合のみ。
+   * ------------------
+   */
   function wantsAdminDto(req: Request): boolean {
     const {role, presented} = resolveRole(req);
     return presented && roleRank(role) >= roleRank('viewer');
   }
 
-  /** ------- ロールゲート: 未認証なら401、認証済みだが不足なら403。 ----------- */
+  /**
+   * ------------------
+   * ロールゲート: 未認証なら401、認証済みだが不足なら403。
+   * ------------------
+   */
   function requireRole(
     req: Request,
     min: Role,
@@ -653,7 +705,9 @@ export function createApp(deps: AppDeps) {
         path === '/healthz' &&
         (req.method === 'GET' || req.method === 'HEAD')
       ) {
-        // ------- 意図的に内部構成を何も明かさない。 -----------
+        // ------------------
+        // 意図的に内部構成を何も明かさない。
+        // ------------------
         return json({status: 'ok'});
       }
       if (path === '/api/v1/console-config' && req.method === 'GET') {
@@ -728,7 +782,9 @@ export function createApp(deps: AppDeps) {
                 consecutiveFailures: state.consecutiveFailures,
                 lastAttemptAt: state.lastAttemptAt,
                 lastErrorClass: state.lastErrorClass,
-                // ------- 保存されたエラーテキストには認証情報を含むURLが埋め込まれ得る。 -----------
+                // ------------------
+                // 保存されたエラーテキストには認証情報を含むURLが埋め込まれ得る。
+                // ------------------
                 lastError: state.lastError
                   ? redactSensitiveText(state.lastError)
                   : null,
@@ -923,7 +979,9 @@ export function createApp(deps: AppDeps) {
             400,
           );
         }
-        // ------- メタデータのみ。生本文はAPIから決して返さない。 -----------
+        // ------------------
+        // メタデータのみ。生本文はAPIから決して返さない。
+        // ------------------
         const {items, total} = store.listRawPayloads({sourceId, ...paging});
         return json({items, total, ...paging});
       }
@@ -1226,7 +1284,10 @@ export function createApp(deps: AppDeps) {
             400,
           );
         }
-        if (payload.type === 1) return json({type: 1}); // ------- PING -> PONG -----------
+        // ------------------
+        // PING -> PONG
+        // ------------------
+        if (payload.type === 1) return json({type: 1});
         if (payload.type !== 2) {
           return errorJson(
             'VALIDATION_ERROR',
@@ -1325,7 +1386,11 @@ export function createApp(deps: AppDeps) {
         const replayFrames: string[] = [];
         let replayIndex = 0;
         let closed = false;
-        /* ------- 滞留切断時に閉じる対象。startで確定する。 ----------- */
+        /*
+         * ------------------
+         * 滞留切断時に閉じる対象。startで確定する。
+         * ------------------
+         */
         let streamController: ReadableStreamDefaultController<Uint8Array> | null =
           null;
         let wakePull: (() => void) | null = null;
@@ -1345,7 +1410,11 @@ export function createApp(deps: AppDeps) {
           try {
             controller.close();
           } catch {
-            /* ------- 既に閉じている ----------- */
+            /*
+             * ------------------
+             * 既に閉じている
+             * ------------------
+             */
           }
         };
         const liveQueue = new SseFrameQueue({
@@ -1392,7 +1461,11 @@ export function createApp(deps: AppDeps) {
               try {
                 liveQueue.push(frame);
               } catch (err) {
-                /* ------- ハード上限超過。接続を閉じてから発行元へ知らせる。 ----------- */
+                /*
+                 * ------------------
+                 * ハード上限超過。接続を閉じてから発行元へ知らせる。
+                 * ------------------
+                 */
                 close(controller);
                 throw err;
               }
@@ -1426,7 +1499,11 @@ export function createApp(deps: AppDeps) {
               replayFrames.push(...messages);
             }
             heartbeat = setInterval(() => {
-              /* ------- 滞留中は送らない。滞留を圧迫せず切断材料にもしない。 ----------- */
+              /*
+               * ------------------
+               * 滞留中は送らない。滞留を圧迫せず切断材料にもしない。
+               * ------------------
+               */
               if (liveQueue.pushHeartbeat(': ping\n\n')) notifyPull();
             }, 25_000);
           },

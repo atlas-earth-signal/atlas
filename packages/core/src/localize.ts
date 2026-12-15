@@ -26,23 +26,47 @@
 
 import {BMKG_REGION_JA, PLACE_NAME_JA} from './localize-places.ts';
 
-/** ------- 地名辞書の再export。運用者とテストが辞書を拡張・確認できるようにする。 ----------- */
+/**
+ * ------------------
+ * 地名辞書の再export。運用者とテストが辞書を拡張・確認できるようにする。
+ * ------------------
+ */
 export {BMKG_REGION_JA, PLACE_NAME_JA};
 
-/** ------- ローカライズ結果。未訳部分は原文のまま untranslated に残る。 ----------- */
+/**
+ * ------------------
+ * ローカライズ結果。未訳部分は原文のまま untranslated に残る。
+ * ------------------
+ */
 export interface LocalizedText {
   text: string;
-  /** ------- 辞書/テンプレートに一致せず原文保持されたセグメント。 ----------- */
+  /**
+   * ------------------
+   * 辞書/テンプレートに一致せず原文保持されたセグメント。
+   * ------------------
+   */
   untranslated: string[];
 }
 
-/** ------- ローカライズの任意指定。追加辞書は組み込み辞書より優先する。 ----------- */
+/**
+ * ------------------
+ * ローカライズの任意指定。追加辞書は組み込み辞書より優先する。
+ * ------------------
+ */
 export interface LocalizeOptions {
-  /** ------- 追加地名辞書。キーは小文字化したソース名。 ----------- */
+  /**
+   * ------------------
+   * 追加地名辞書。キーは小文字化したソース名。
+   * ------------------
+   */
   extraPlaceNames?: Record<string, string>;
 }
 
-/* ------- 未翻訳語カウンタ ----------- */
+/*
+ * ------------------
+ * 未翻訳語カウンタ
+ * ------------------
+ */
 
 const untranslatedCounts = new Map<string, number>();
 
@@ -54,7 +78,11 @@ const untranslatedCounts = new Map<string, number>();
 const MAX_UNTRANSLATED_TERMS = 1000;
 const MAX_UNTRANSLATED_TERM_LENGTH = 200;
 
-/** ------- ローカライズ後も原文保持された語を数える（辞書保守用）。 ----------- */
+/**
+ * ------------------
+ * ローカライズ後も原文保持された語を数える（辞書保守用）。
+ * ------------------
+ */
 export function recordUntranslatedTerms(terms: readonly string[]): void {
   for (const term of terms) {
     const key = term.trim().slice(0, MAX_UNTRANSLATED_TERM_LENGTH);
@@ -79,21 +107,37 @@ function dictGet(
   return Object.hasOwn(dict, key) ? dict[key] : undefined;
 }
 
-/** ------- 未翻訳語のスナップショット。頻度の高い順。 ----------- */
+/**
+ * ------------------
+ * 未翻訳語のスナップショット。頻度の高い順。
+ * ------------------
+ */
 export function untranslatedTermSnapshot(): {term: string; count: number}[] {
   return [...untranslatedCounts.entries()]
     .map(([term, count]) => ({term, count}))
     .sort((a, b) => b.count - a.count || a.term.localeCompare(b.term));
 }
 
-/** ------- 未翻訳語カウンタを空にする（テストと運用リセット用）。 ----------- */
+/**
+ * ------------------
+ * 未翻訳語カウンタを空にする（テストと運用リセット用）。
+ * ------------------
+ */
 export function resetUntranslatedTermCounts(): void {
   untranslatedCounts.clear();
 }
 
-/* ------- 方位/単位/時刻 ----------- */
+/*
+ * ------------------
+ * 方位/単位/時刻
+ * ------------------
+ */
 
-/** ------- 16方位の略称（USGS/PTWCの地名文字列）。 ----------- */
+/**
+ * ------------------
+ * 16方位の略称（USGS/PTWCの地名文字列）。
+ * ------------------
+ */
 export const DIRECTION_JA: Readonly<Record<string, string>> = Object.freeze({
   N: '北',
   NNE: '北北東',
@@ -133,7 +177,11 @@ const DIRECTION_WORD_JA: Record<string, string> = {
   central: '中部',
 };
 
-/** ------- BMKGが使うインドネシア語の方位語（しばしば連結される）。 ----------- */
+/**
+ * ------------------
+ * BMKGが使うインドネシア語の方位語（しばしば連結される）。
+ * ------------------
+ */
 export const INDONESIAN_DIRECTION_JA: Readonly<Record<string, string>> =
   Object.freeze({
     utara: '北',
@@ -149,7 +197,11 @@ export const INDONESIAN_DIRECTION_JA: Readonly<Record<string, string>> =
     'barat laut': '北西',
   });
 
-/** ------- マイル -> kmテキスト。丸めて概算と明示する（変換は非可逆）。 ----------- */
+/**
+ * ------------------
+ * マイル -> kmテキスト。丸めて概算と明示する（変換は非可逆）。
+ * ------------------
+ */
 export function milesToKmText(miles: number): string {
   if (!Number.isFinite(miles) || miles < 0) return '約―km';
   return `約${Math.round(miles * 1.609344)}km`;
@@ -301,7 +353,11 @@ function localizePlaceInner(
   return localizePlaceSegment(text, opts, depth);
 }
 
-/** ------- 被演算子自体にカンマを含みうるパターン。null=不一致。 ----------- */
+/**
+ * ------------------
+ * 被演算子自体にカンマを含みうるパターン。null=不一致。
+ * ------------------
+ */
 function localizePlaceWhole(
   text: string,
   opts: LocalizeOptions | undefined,
@@ -366,7 +422,9 @@ function localizePlaceWhole(
     const place = localizePlaceInner(m[1]!, opts, depth + 1);
     return {text: `${place.text}付近`, untranslated: place.untranslated};
   }
-  // ------- "Hokkaido, Japan region": 付近は地名全体に掛かる。 -----------
+  // ------------------
+  // "Hokkaido, Japan region": 付近は地名全体に掛かる。
+  // ------------------
   m = text.match(/^(.+),\s*(.+?)\s+region$/i);
   if (m) {
     const place = localizePlaceInner(m[1]!, opts, depth + 1);
@@ -419,7 +477,9 @@ function localizePlaceSegment(
       untranslated: rest.untranslated,
     };
   }
-  // ------- 未知の固有名詞: 原文保持し、辞書保守のため報告する。 -----------
+  // ------------------
+  // 未知の固有名詞: 原文保持し、辞書保守のため報告する。
+  // ------------------
   return {text, untranslated: [text]};
 }
 
@@ -442,7 +502,11 @@ export function localizeQuakeTitle(
   return localizePlaceName(text, opts);
 }
 
-/* ------- BMKG（インドネシア語） ----------- */
+/*
+ * ------------------
+ * BMKG（インドネシア語）
+ * ------------------
+ */
 
 /**
  * ------------------------------------------------------------------
@@ -507,7 +571,11 @@ const BMKG_POTENSI_JA: [RegExp, string][] = [
   ],
 ];
 
-/** ------- BMKG Potensi（津波の可能性）の定型句。 ----------- */
+/**
+ * ------------------
+ * BMKG Potensi（津波の可能性）の定型句。
+ * ------------------
+ */
 export function localizeBmkgPotensi(input: string): LocalizedText {
   const text = input.replace(/\s+/g, ' ').trim();
   for (const [pattern, ja] of BMKG_POTENSI_JA) {
@@ -516,7 +584,11 @@ export function localizeBmkgPotensi(input: string): LocalizedText {
   return {text, untranslated: text ? [text] : []};
 }
 
-/* ------- CWA（繁体字中国語） ----------- */
+/*
+ * ------------------
+ * CWA（繁体字中国語）
+ * ------------------
+ */
 
 /**
  * ------------------------------------------------------------------
@@ -546,7 +618,11 @@ const CHINESE_PHRASE_JA: [string, string][] = [
   [',', '、'],
 ];
 
-/** ------- CWA繁体字テキストの既知句を日本語へ置換する。未知の漢字は残す。 ----------- */
+/**
+ * ------------------
+ * CWA繁体字テキストの既知句を日本語へ置換する。未知の漢字は残す。
+ * ------------------
+ */
 export function localizeChineseText(input: string): LocalizedText {
   let text = input.replace(/\s+/g, ' ').trim();
   for (const [from, to] of CHINESE_PHRASE_JA) text = text.split(from).join(to);
@@ -557,9 +633,17 @@ export function localizeChineseText(input: string): LocalizedText {
   return {text, untranslated: []};
 }
 
-/* ------- PTWC（英語の津波情報） ----------- */
+/*
+ * ------------------
+ * PTWC（英語の津波情報）
+ * ------------------
+ */
 
-/** ------- PTWC/NTWC情報カテゴリ -> 日本語。 ----------- */
+/**
+ * ------------------
+ * PTWC/NTWC情報カテゴリ -> 日本語。
+ * ------------------
+ */
 export const TSUNAMI_CATEGORY_JA: Readonly<Record<string, string>> =
   Object.freeze({
     warning: '津波警報',

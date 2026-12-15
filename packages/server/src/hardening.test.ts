@@ -101,7 +101,9 @@ describe('http hardening', () => {
         method: 'POST',
         headers: {authorization: `Bearer ${TOKEN}`},
         body: stream,
-        // ------- Node.js（undici互換Fetch）のストリーム本文に必要 -----------
+        // ------------------
+        // Node.js（undici互換Fetch）のストリーム本文に必要
+        // ------------------
         duplex: 'half',
       } as RequestInit),
     );

@@ -11,12 +11,24 @@ import {fdmaAdapter} from './env-fdma.ts';
  * ------------------------------------------------------------------
  */
 export {kawabouAdapter} from './env-river.ts';
-/** ------- 環境・観測アダプタの再export（実装は env-weather.ts）。 ----------- */
+/**
+ * ------------------
+ * 環境・観測アダプタの再export（実装は env-weather.ts）。
+ * ------------------
+ */
 export {soramameAdapter, tideAdapter, wbgtAdapter} from './env-weather.ts';
-/** ------- 消防庁アダプタの再export（実装は env-fdma.ts）。 ----------- */
+/**
+ * ------------------
+ * 消防庁アダプタの再export（実装は env-fdma.ts）。
+ * ------------------
+ */
 export {fdmaAdapter} from './env-fdma.ts';
 
-/** ------- 環境・観測アダプタ一覧。レジストリ構築に使う。 ----------- */
+/**
+ * ------------------
+ * 環境・観測アダプタ一覧。レジストリ構築に使う。
+ * ------------------
+ */
 export const ENV_ADAPTERS: readonly SourceAdapter[] = Object.freeze([
   kawabouAdapter,
   wbgtAdapter,

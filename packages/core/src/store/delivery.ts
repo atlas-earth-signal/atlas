@@ -74,7 +74,11 @@ export abstract class DeliveryStore extends EventStore {
   }
 
   dueDeliveries(now = new Date(), limit = 50): DeliveryJob[] {
-    /* ------- 負のLIMITはSQLiteで無制限になるため必ず正規化する。 ----------- */
+    /*
+     * ------------------
+     * 負のLIMITはSQLiteで無制限になるため必ず正規化する。
+     * ------------------
+     */
     const rows = this.db
       .query(
         "SELECT * FROM delivery_queue WHERE status = 'pending' AND next_attempt_at <= ? ORDER BY created_at, rowid LIMIT ?",
@@ -124,7 +128,11 @@ export abstract class DeliveryStore extends EventStore {
       .run(...params, id);
   }
 
-  /** ------- イベント+チャンネルの直近配信時刻（クールダウン確認用）。 ----------- */
+  /**
+   * ------------------
+   * イベント+チャンネルの直近配信時刻（クールダウン確認用）。
+   * ------------------
+   */
   lastDeliveryAt(eventId: string, channel: string): string | null {
     const r = this.db
       .query(
@@ -168,7 +176,11 @@ export abstract class DeliveryStore extends EventStore {
     };
   }
 
-  /* ------- ダイジェスト集約 ----------- */
+  /*
+   * ------------------
+   * ダイジェスト集約
+   * ------------------
+   */
 
   addDigestItem(
     item: Omit<
@@ -238,7 +250,11 @@ export abstract class DeliveryStore extends EventStore {
     return r.c as number;
   }
 
-  /** ------- バケットの最も早い保留ウィンドウ終了（新項目はそのウィンドウへ参加）。 ----------- */
+  /**
+   * ------------------
+   * バケットの最も早い保留ウィンドウ終了（新項目はそのウィンドウへ参加）。
+   * ------------------
+   */
   pendingDigestWindowEnd(bucketKey: string): string | null {
     const r = this.db
       .query(
@@ -271,7 +287,11 @@ export abstract class DeliveryStore extends EventStore {
     return rows.map(r => r.bucket_key as string);
   }
 
-  /** ------- イベントの保留中ダイジェスト項目（回復オフセット検索用）。 ----------- */
+  /**
+   * ------------------
+   * イベントの保留中ダイジェスト項目（回復オフセット検索用）。
+   * ------------------
+   */
   findPendingDigestItem(eventId: string): DigestItem | null {
     const r = this.db
       .query(
@@ -282,7 +302,11 @@ export abstract class DeliveryStore extends EventStore {
   }
 
   markDigestItemOffset(id: string, now = new Date()): void {
-    /* ------- 保留中かつ未相殺の項目だけ。確定済み項目を変更しない。 ----------- */
+    /*
+     * ------------------
+     * 保留中かつ未相殺の項目だけ。確定済み項目を変更しない。
+     * ------------------
+     */
     this.db
       .query(
         'UPDATE delivery_digest_items SET offset_at=? ' +
@@ -291,7 +315,11 @@ export abstract class DeliveryStore extends EventStore {
       .run(now.toISOString(), id);
   }
 
-  /** ------- バケット全体を延期する（レート制限）: ウィンドウを延ばし繰り越しを数える。 ----------- */
+  /**
+   * ------------------
+   * バケット全体を延期する（レート制限）: ウィンドウを延ばし繰り越しを数える。
+   * ------------------
+   */
   carryDigestBucket(bucketKey: string, windowEndsAt: string): number {
     const res = this.db
       .query(
@@ -301,7 +329,11 @@ export abstract class DeliveryStore extends EventStore {
     return res.changes;
   }
 
-  /** ------- バケットウィンドウを即座に閉じる（初回同期ダイジェスト）。 ----------- */
+  /**
+   * ------------------
+   * バケットウィンドウを即座に閉じる（初回同期ダイジェスト）。
+   * ------------------
+   */
   closeDigestBucket(bucketKey: string, now = new Date()): number {
     const res = this.db
       .query(
@@ -374,7 +406,11 @@ export abstract class DeliveryStore extends EventStore {
     try {
       this.onDecision?.(decision);
     } catch {
-      /* ------- シンクが配信を壊してはならない ----------- */
+      /*
+       * ------------------
+       * シンクが配信を壊してはならない
+       * ------------------
+       */
     }
     return decision;
   }
@@ -451,7 +487,11 @@ export abstract class DeliveryStore extends EventStore {
     return r.c as number;
   }
 
-  /** ------- バケットごとにグループ化した保留中ダイジェスト項目（運用者画面）。 ----------- */
+  /**
+   * ------------------
+   * バケットごとにグループ化した保留中ダイジェスト項目（運用者画面）。
+   * ------------------
+   */
   pendingDigestBuckets(): PendingDigestBucket[] {
     const rows = this.db
       .query(
@@ -480,7 +520,11 @@ export abstract class DeliveryStore extends EventStore {
     }));
   }
 
-  /** ------- admin API向け集約カウンタ（保留、溢れ、判断）。 ----------- */
+  /**
+   * ------------------
+   * admin API向け集約カウンタ（保留、溢れ、判断）。
+   * ------------------
+   */
   deliveryStats(): {
     pendingDigestItems: number;
     pendingDigestBuckets: number;
@@ -505,7 +549,11 @@ export abstract class DeliveryStore extends EventStore {
     };
   }
 
-  /* ------- 配信時間の実測 ----------- */
+  /*
+   * ------------------
+   * 配信時間の実測
+   * ------------------
+   */
 
   /**
    * ------------------------------------------------------------------

@@ -10,23 +10,43 @@ import {sanitizeEvents} from './adapters.ts';
 import {mapLimit, safeErrorText} from './shared.ts';
 import {sourceMeta} from './sources.ts';
 
-/** ------- 1ソース分の取得結果。失敗理由と閉じた件数を運用表示へ渡す。 ----------- */
+/**
+ * ------------------
+ * 1ソース分の取得結果。失敗理由と閉じた件数を運用表示へ渡す。
+ * ------------------
+ */
 export interface IngestResult {
   sourceId: string;
   ok: boolean;
   skipped?: 'circuit-open' | 'not-due' | 'no-credential' | 'in-flight';
   itemCount: number;
   transitions: {event: AtlasEvent; transition: Lifecycle}[];
-  /** ------- 今回のポーリングで active-set の不在により閉じたイベント。 ----------- */
+  /**
+   * ------------------
+   * 今回のポーリングで active-set の不在により閉じたイベント。
+   * ------------------
+   */
   closedCount?: number;
-  /** ------- 部分失敗（読めなかった範囲）。成功ポーリングでも残る。 ----------- */
+  /**
+   * ------------------
+   * 部分失敗（読めなかった範囲）。成功ポーリングでも残る。
+   * ------------------
+   */
   partialErrors?: string[];
-  /** ------- 今回のポーリングで終了判定を保留した理由（保留した場合）。 ----------- */
+  /**
+   * ------------------
+   * 今回のポーリングで終了判定を保留した理由（保留した場合）。
+   * ------------------
+   */
   closureHeld?: 'sudden-drop' | 'truncated' | 'no-coverage' | 'disabled';
   errorClass?: string;
 }
 
-/** ------- 遷移フックへ渡す文脈。初回同期と重複抑制の判断材料になる。 ----------- */
+/**
+ * ------------------
+ * 遷移フックへ渡す文脈。初回同期と重複抑制の判断材料になる。
+ * ------------------
+ */
 export interface TransitionContext {
   initialSync: boolean;
   /**
@@ -36,11 +56,19 @@ export interface TransitionContext {
    * ---------------------------------------------------------
    */
   aggregateOnly?: boolean;
-  /** ------- この主イベント id の経路間重複。配信を抑止する。 ----------- */
+  /**
+   * ------------------
+   * この主イベント id の経路間重複。配信を抑止する。
+   * ------------------
+   */
   duplicateOf?: string | null;
 }
 
-/** ------- Scheduler の依存と任意指定。store とアダプタ一覧は必須である。 ----------- */
+/**
+ * ------------------
+ * Scheduler の依存と任意指定。store とアダプタ一覧は必須である。
+ * ------------------
+ */
 export interface SchedulerOptions {
   store: Store;
   adapters: SourceAdapter[];
@@ -60,12 +88,24 @@ export interface SchedulerOptions {
     transition: Lifecycle,
     ctx: TransitionContext,
   ) => void;
-  /** ------- Active-set 終了判定のキルスイッチ（ATLAS_ACTIVE_SET_CLOSURE）。既定は有効。 ----------- */
+  /**
+   * ------------------
+   * Active-set 終了判定のキルスイッチ（ATLAS_ACTIVE_SET_CLOSURE）。既定は有効。
+   * ------------------
+   */
   activeSetClosure?: boolean;
-  /** ------- 成功した fetch のたびに呼ばれる（初回同期ダイジェスト送出フック）。 ----------- */
+  /**
+   * ------------------
+   * 成功した fetch のたびに呼ばれる（初回同期ダイジェスト送出フック）。
+   * ------------------
+   */
   onSourceSync?: (sourceId: string, initialSync: boolean, now: Date) => void;
   random?: () => number;
-  /** ------- runDue で同時に取得するソース数の上限。既定4。 ----------- */
+  /**
+   * ------------------
+   * runDue で同時に取得するソース数の上限。既定4。
+   * ------------------
+   */
   maxConcurrent?: number;
 }
 
@@ -79,9 +119,17 @@ export interface SchedulerOptions {
  * ---------------------------------------------------------------
  */
 export const ACTIVE_SET_DROP_MIN_PREVIOUS = 20;
-/** ------- 急減ガードの比率。前回件数のこの割合未満なら終了判定を保留する。 ----------- */
+/**
+ * ------------------
+ * 急減ガードの比率。前回件数のこの割合未満なら終了判定を保留する。
+ * ------------------
+ */
 export const ACTIVE_SET_DROP_RATIO = 0.5;
-/** ------- 1ポーリングでこの件数を超える終了はダイジェストとして配信する。 ----------- */
+/**
+ * ------------------
+ * 1ポーリングでこの件数を超える終了はダイジェストとして配信する。
+ * ------------------
+ */
 export const ACTIVE_SET_MASS_CLOSURE = 20;
 
 const MAX_BACKOFF_SEC = 3600;
@@ -380,7 +428,9 @@ export class Scheduler {
       };
     } catch (err) {
       const errorClass = classifyError(err);
-      // ------- 内部エラーはソースの不調として数えない。 -----------
+      // ------------------
+      // 内部エラーはソースの不調として数えない。
+      // ------------------
       const failures =
         errorClass === 'ATLAS_INTERNAL'
           ? state.consecutiveFailures
@@ -458,7 +508,11 @@ export class Scheduler {
     this.timer = null;
   }
 
-  /** ------- 実行中の tick が終わるまで待つ（正常終了用）。 ----------- */
+  /**
+   * ------------------
+   * 実行中の tick が終わるまで待つ（正常終了用）。
+   * ------------------
+   */
   async waitIdle(): Promise<void> {
     await this.tickRunning?.catch(() => undefined);
   }

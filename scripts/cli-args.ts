@@ -9,14 +9,22 @@
 import {realpathSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 
-/** ------- CLI引数の解析結果。値付きフラグ・真偽フラグ・位置引数を分けて持つ。 ----------- */
+/**
+ * ------------------
+ * CLI引数の解析結果。値付きフラグ・真偽フラグ・位置引数を分けて持つ。
+ * ------------------
+ */
 export interface ParsedArgs {
   values: Map<string, string>;
   flags: Set<string>;
   positional: string[];
 }
 
-/** ------- CLI引数を解析する。未知フラグ・値なし・重複は黙って無視せずエラーにする。 ----------- */
+/**
+ * ------------------
+ * CLI引数を解析する。未知フラグ・値なし・重複は黙って無視せずエラーにする。
+ * ------------------
+ */
 export function parseArgs(
   argv: string[],
   spec: {valueFlags: string[]; boolFlags: string[]},

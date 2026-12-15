@@ -20,7 +20,9 @@ describe('instance lock', () => {
     expect(existsSync(`${db}.lock`)).toBe(false);
     writeFileSync(`${db}.lock`, '1\n');
     expect(() => acquireInstanceLock(db)).toThrow(/多重|使用中/);
-    // ------- 死んだpid（非常に大きく、ほぼ確実に未使用）は回収される。 -----------
+    // ------------------
+    // 死んだpid（非常に大きく、ほぼ確実に未使用）は回収される。
+    // ------------------
     writeFileSync(`${db}.lock`, '999999999\n');
     const lock2 = acquireInstanceLock(db);
     expect(lock2).not.toBeNull();

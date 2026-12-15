@@ -19,7 +19,11 @@ import {
  * ------------------------------------------------------------------
  */
 
-/* ------- telecom-outage: ドコモ／ソフトバンク／楽天モバイル ----------- */
+/*
+ * ------------------
+ * telecom-outage: ドコモ／ソフトバンク／楽天モバイル
+ * ------------------
+ */
 
 // ----------------------------------------------------------------
 // ステータスアイコンファイル -> ラベル。ページ凡例由来
@@ -228,7 +232,9 @@ function parseNoticeTelecom(
       const id = m[2]!;
       if (seen.has(id)) continue;
       seen.add(id);
-      // ------- 詳細リンクは事業者の公式オリジンだけを許可する。 -----------
+      // ------------------
+      // 詳細リンクは事業者の公式オリジンだけを許可する。
+      // ------------------
       let detailUrl: string;
       try {
         const url = new URL(m[1]!, baseOrigin);
@@ -296,7 +302,9 @@ function parseSoftbankTelecom(rawJson: string): EventInput[] {
           'ソフトバンクの障害情報 JSON の項目形式を認識できませんでした',
         );
       }
-      // ------- 公式オリジン外の URL を詳細リンクにしない。 -----------
+      // ------------------
+      // 公式オリジン外の URL を詳細リンクにしない。
+      // ------------------
       let detailUrl: string;
       try {
         const parsed = new URL(url, 'https://www.softbank.jp');
@@ -321,7 +329,9 @@ function parseSoftbankTelecom(rawJson: string): EventInput[] {
     }
   }
   if (listed === 0 && data.total_count !== 0) {
-    // ------- 掲載なし。total_count と食い違う場合は不明とする。 -----------
+    // ------------------
+    // 掲載なし。total_count と食い違う場合は不明とする。
+    // ------------------
     throw new SourceFormatError(
       'ソフトバンクの障害情報 JSON の件数が一致しませんでした',
     );
@@ -332,7 +342,9 @@ function parseSoftbankTelecom(rawJson: string): EventInput[] {
 interface TelecomBundle {
   docomoHtml: string | null;
   softbankJson?: string | null;
-  // ------- 旧生ペイロード互換（静的 HTML。再処理用）。 -----------
+  // ------------------
+  // 旧生ペイロード互換（静的 HTML。再処理用）。
+  // ------------------
   softbankHtml?: string | null;
   rakutenHtmls: string[];
   rakutenComplete: boolean;
@@ -345,7 +357,9 @@ function parseTelecomBundle(raw: string): {
   complete: boolean;
   partialErrors: string[];
 } {
-  // ------- 旧生ペイロードは Docomo ページのみである。 -----------
+  // ------------------
+  // 旧生ペイロードは Docomo ページのみである。
+  // ------------------
   if (!raw.trimStart().startsWith('{')) {
     return {
       events: parseDocomoTelecom(raw),
@@ -502,7 +516,9 @@ export const telecomOutageAdapter: SourceAdapter = Object.freeze<SourceAdapter>(
           }
           bundle.rakutenComplete = failuresForPages.length === 0;
           if (failuresForPages.length) {
-            // ------- 部分取得も不明として記録する（閉じない）。 -----------
+            // ------------------
+            // 部分取得も不明として記録する（閉じない）。
+            // ------------------
             bundle.carrierErrors.rakuten =
               '一覧の一部ページを取得できませんでした: ' +
               safeErrorText(failuresForPages[0]);

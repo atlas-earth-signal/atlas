@@ -1,13 +1,21 @@
 import {canonicalKind, isSeverity, SEVERITIES} from './types.ts';
 import type {Kind, Severity} from './types.ts';
 
-/** ------- 環境変数から解析済みの実行時設定。生成は parseConfig のみが行う。 ----------- */
+/**
+ * ------------------
+ * 環境変数から解析済みの実行時設定。生成は parseConfig のみが行う。
+ * ------------------
+ */
 export interface AtlasConfig {
   host: string;
   port: number;
   dbPath: string;
   adminToken: string | null;
-  /** ------- RBACトークン。各16文字以上、全て相異なる。未設定=そのロールは利用不可。 ----------- */
+  /**
+   * ------------------
+   * RBACトークン。各16文字以上、全て相異なる。未設定=そのロールは利用不可。
+   * ------------------
+   */
   operatorToken: string | null;
   viewerToken: string | null;
   /**
@@ -19,9 +27,17 @@ export interface AtlasConfig {
    */
   approvalKinds: Kind[];
   approvalMinSeverity: Severity | null;
-  /** ------- 保留中の承認はこの秒数後に失効する。0=失効しない。 ----------- */
+  /**
+   * ------------------
+   * 保留中の承認はこの秒数後に失効する。0=失効しない。
+   * ------------------
+   */
   approvalTtlSec: number;
-  /** ------- 空=認証情報不要な実装済み全ソース。 ----------- */
+  /**
+   * ------------------
+   * 空=認証情報不要な実装済み全ソース。
+   * ------------------
+   */
   enabledSources: string[];
   deliveryMode: 'dry-run' | 'live';
   webhookUrl: string | null;
@@ -29,24 +45,60 @@ export interface AtlasConfig {
   deliveryCooldownSec: number;
   deliveryMaxAttempts: number;
   deliveryMinSeverity: Severity;
-  /** ------- ダイジェスト集約+ソース別レート制限（既定オン）。 ----------- */
+  /**
+   * ------------------
+   * ダイジェスト集約+ソース別レート制限（既定オン）。
+   * ------------------
+   */
   deliveryAggregation: boolean;
-  /** ------- この深刻度以上では集約を迂回して即時配信する。 ----------- */
+  /**
+   * ------------------
+   * この深刻度以上では集約を迂回して即時配信する。
+   * ------------------
+   */
   deliveryImmediateSeverity: Severity;
-  /** ------- ソース×種別ごとの集約ウィンドウ（秒）。 ----------- */
+  /**
+   * ------------------
+   * ソース×種別ごとの集約ウィンドウ（秒）。
+   * ------------------
+   */
   deliveryDigestWindowSec: number;
-  /** ------- 1つのダイジェストに載せる代表例の数。 ----------- */
+  /**
+   * ------------------
+   * 1つのダイジェストに載せる代表例の数。
+   * ------------------
+   */
   deliveryDigestMaxExamples: number;
-  /** ------- レートウィンドウあたりソースごとの非即時配信上限。0=無制限。 ----------- */
+  /**
+   * ------------------
+   * レートウィンドウあたりソースごとの非即時配信上限。0=無制限。
+   * ------------------
+   */
   deliveryRateLimitCount: number;
   deliveryRateLimitWindowSec: number;
-  /** ------- バケットあたり保留中ダイジェスト項目の上限。0=無制限。 ----------- */
+  /**
+   * ------------------
+   * バケットあたり保留中ダイジェスト項目の上限。0=無制限。
+   * ------------------
+   */
   deliveryDigestMaxPending: number;
-  /** ------- これより古いダイジェストをレート制限を迂回して強制送出する。0=しない。 ----------- */
+  /**
+   * ------------------
+   * これより古いダイジェストをレート制限を迂回して強制送出する。0=しない。
+   * ------------------
+   */
   deliveryDigestMaxAgeSec: number;
-  /** ------- 初回同期の滞留分の扱い: ソースごとに1ダイジェスト、無音、または通常。 ----------- */
+  /**
+   * ------------------
+   * 初回同期の滞留分の扱い: ソースごとに1ダイジェスト、無音、または通常。
+   * ------------------
+   */
   deliveryInitialSync: 'digest' | 'silent' | 'normal';
-  /** ------- ダイジェストから参照される任意のコンソールベースURL。 ----------- */
+  /**
+   * ------------------
+   * ダイジェストから参照される任意のコンソールベースURL。
+   * ------------------
+   */
   consoleUrl: string | null;
   /**
    * ---------------------------------------------------------------
@@ -55,15 +107,35 @@ export interface AtlasConfig {
    * ---------------------------------------------------------------
    */
   flashImageAttach: boolean;
-  /** ------- PNGラスタライズ: auto（試行しSVGへフォールバック）またはoff。 ----------- */
+  /**
+   * ------------------
+   * PNGラスタライズ: auto（試行しSVGへフォールバック）またはoff。
+   * ------------------
+   */
   flashImagePng: 'auto' | 'off';
-  /** ------- PNG描画用CJKフォントのファイル/ディレクトリ。null=自動検出。 ----------- */
+  /**
+   * ------------------
+   * PNG描画用CJKフォントのファイル/ディレクトリ。null=自動検出。
+   * ------------------
+   */
   flashFontPath: string | null;
-  /** ------- Discord botトークン: チャンネル別購読の配信を有効化する。 ----------- */
+  /**
+   * ------------------
+   * Discord botトークン: チャンネル別購読の配信を有効化する。
+   * ------------------
+   */
   discordBotToken: string | null;
-  /** ------- Discordアプリケーション公開鍵（hex）: interactionsエンドポイントを有効化する。 ----------- */
+  /**
+   * ------------------
+   * Discordアプリケーション公開鍵（hex）: interactionsエンドポイントを有効化する。
+   * ------------------
+   */
   discordPublicKey: string | null;
-  /** ------- Discordアプリケーションid（コマンド登録の参照用）。 ----------- */
+  /**
+   * ------------------
+   * Discordアプリケーションid（コマンド登録の参照用）。
+   * ------------------
+   */
   discordApplicationId: string | null;
   retentionEventDays: number;
   retentionRawDays: number;
@@ -73,17 +145,41 @@ export interface AtlasConfig {
      膨らむため、再処理に必要な直近分だけへ絞るための上限。
      ------------------ */
   retentionRawPerSource: number;
-  /** ------- コンソール地図タイル（既定オン。off=自前描画の模式図のみ）。 ----------- */
+  /**
+   * ------------------
+   * コンソール地図タイル（既定オン。off=自前描画の模式図のみ）。
+   * ------------------
+   */
   mapTilesEnabled: boolean;
-  /** ------- 既定タイルレイヤー: gsi-pale | gsi-std | osm | custom | self-hosted。 ----------- */
+  /**
+   * ------------------
+   * 既定タイルレイヤー: gsi-pale | gsi-std | osm | custom | self-hosted。
+   * ------------------
+   */
   mapTileLayer: 'gsi-pale' | 'gsi-std' | 'osm' | 'custom' | 'self-hosted';
-  /** ------- 自己ホストタイルソース: XYZタイルディレクトリまたは.mbtilesファイル。 ----------- */
+  /**
+   * ------------------
+   * 自己ホストタイルソース: XYZタイルディレクトリまたは.mbtilesファイル。
+   * ------------------
+   */
   mapTileSource: string | null;
-  /** ------- 自己ホストレイヤーの帰属表示（MBTilesメタデータを上書き）。 ----------- */
+  /**
+   * ------------------
+   * 自己ホストレイヤーの帰属表示（MBTilesメタデータを上書き）。
+   * ------------------
+   */
   mapTileSourceAttribution: string | null;
-  /** ------- {z}/{x}/{y} を含むカスタムタイルURLテンプレート（custom時は必須）。 ----------- */
+  /**
+   * ------------------
+   * {z}/{x}/{y} を含むカスタムタイルURLテンプレート（custom時は必須）。
+   * ------------------
+   */
   mapTileUrl: string | null;
-  /** ------- カスタムレイヤーに表示する帰属テキスト。 ----------- */
+  /**
+   * ------------------
+   * カスタムレイヤーに表示する帰属テキスト。
+   * ------------------
+   */
   mapTileAttribution: string | null;
   /**
    * ----------------------------------------------------------------
@@ -99,14 +195,30 @@ export interface AtlasConfig {
   publicSources: string[];
   internalSources: string[];
   publicEew: 'off' | 'summary' | 'full';
-  /** ------- ETagとともに通知する公開GETキャッシュ寿命（秒）。 ----------- */
+  /**
+   * ------------------
+   * ETagとともに通知する公開GETキャッシュ寿命（秒）。
+   * ------------------
+   */
   publicCacheMaxAgeSec: number;
-  /** ------- IPごとの公開面レート制限。0=無制限。 ----------- */
+  /**
+   * ------------------
+   * IPごとの公開面レート制限。0=無制限。
+   * ------------------
+   */
   publicRateLimitCount: number;
   publicRateLimitWindowSec: number;
-  /** ------- SSE再生用リングバッファサイズ（メッセージ数）。0=再生なし。 ----------- */
+  /**
+   * ------------------
+   * SSE再生用リングバッファサイズ（メッセージ数）。0=再生なし。
+   * ------------------
+   */
   sseReplayBufferSize: number;
-  /** ------- 公開レート制限のクライアントIPにX-Forwarded-Forを信頼する。 ----------- */
+  /**
+   * ------------------
+   * 公開レート制限のクライアントIPにX-Forwarded-Forを信頼する。
+   * ------------------
+   */
   trustProxy: boolean;
   /**
    * ----------------------------------------------------------------
@@ -143,23 +255,43 @@ export interface AtlasConfig {
   compatAnonymousRateLimitPerMin: number;
   cwaApiKey: string | null;
   dmdssApiKey: string | null;
-  /** ------- ATLAS_DMDSS_CLASSIFICATIONSの生値。ingestが解析する。 ----------- */
+  /**
+   * ------------------
+   * ATLAS_DMDSS_CLASSIFICATIONSの生値。ingestが解析する。
+   * ------------------
+   */
   dmdssClassifications: string | null;
 }
 
-/* ------- 互換APIクライアント設定 ----------- */
+/*
+ * ------------------
+ * 互換APIクライアント設定
+ * ------------------
+ */
 export interface CompatClientConfig {
   name: string;
   token: string;
   eewMode: 'off' | 'summary' | 'full';
-  /* ------- 明示許可された内部経路 ----------- */
+  /*
+   * ------------------
+   * 明示許可された内部経路
+   * ------------------
+   */
   sources: string[];
-  /* ------- null は内部専用を除く全マスター ----------- */
+  /*
+   * ------------------
+   * null は内部専用を除く全マスター
+   * ------------------
+   */
   masters: string[] | null;
   rateLimitPerMin: number;
 }
 
-/** ------- 設定検証の失敗。全問題を problems に列挙し、起動を止める。 ----------- */
+/**
+ * ------------------
+ * 設定検証の失敗。全問題を problems に列挙し、起動を止める。
+ * ------------------
+ */
 export class ConfigError extends Error {
   readonly problems: string[];
 
@@ -195,7 +327,11 @@ function int(
   return n;
 }
 
-/* ------- on/off（true/falseも可）フラグ。既定値を引数で受ける。 ----------- */
+/*
+ * ------------------
+ * on/off（true/falseも可）フラグ。既定値を引数で受ける。
+ * ------------------
+ */
 function boolFlag(
   env: Record<string, string | undefined>,
   key: string,
@@ -210,7 +346,11 @@ function boolFlag(
   return raw === 'on' || raw === 'true';
 }
 
-/* ------- 列挙値。問題文字列は呼び出し側の従来文面をそのまま使う。 ----------- */
+/*
+ * ------------------
+ * 列挙値。問題文字列は呼び出し側の従来文面をそのまま使う。
+ * ------------------
+ */
 function enumValue<T extends string>(
   env: Record<string, string | undefined>,
   key: string,
@@ -229,7 +369,11 @@ function enumValue<T extends string>(
   return raw as T;
 }
 
-/* ------- カンマ区切りid一覧（空白除去・重複排除・順序保持）。 ----------- */
+/*
+ * ------------------
+ * カンマ区切りid一覧（空白除去・重複排除・順序保持）。
+ * ------------------
+ */
 function idList(
   env: Record<string, string | undefined>,
   key: string,
@@ -278,7 +422,11 @@ function isLoopbackHost(host: string): boolean {
   );
 }
 
-/** ------- 設定を解析・検証する。全問題を列挙して即時失敗する。 ----------- */
+/**
+ * ------------------
+ * 設定を解析・検証する。全問題を列挙して即時失敗する。
+ * ------------------
+ */
 export function parseConfig(
   env: Record<string, string | undefined>,
 ): AtlasConfig {
@@ -508,7 +656,11 @@ export function parseConfig(
     'ATLAS_DELIVERY_INITIAL_SYNC must be "digest", "silent", or "normal"',
     problems,
   );
-  /* ------- 互換API設定の解析 ----------- */
+  /*
+   * ------------------
+   * 互換API設定の解析
+   * ------------------
+   */
   const compatApi = boolFlag(env, 'ATLAS_COMPAT_API', false, problems);
   const compatRateLimitPerMin = int(
     env,

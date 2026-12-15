@@ -31,10 +31,18 @@ export interface DigestSummary {
   kind: string;
   initialSync: boolean;
   total: number;
-  /** ------- フラッシュ時点でまだアクティブな項目（new/updated、相殺されていない）。 ----------- */
+  /**
+   * ------------------
+   * フラッシュ時点でまだアクティブな項目（new/updated、相殺されていない）。
+   * ------------------
+   */
   active: number;
   recovered: number;
-  /** ------- 同じウィンドウ内で発生し復旧した。 ----------- */
+  /**
+   * ------------------
+   * 同じウィンドウ内で発生し復旧した。
+   * ------------------
+   */
   offsetPairs: number;
   carried: number;
   forcedByMaxAge: boolean;
@@ -43,11 +51,19 @@ export interface DigestSummary {
   examples: DigestItem[];
   windowStart: string;
   windowEnd: string;
-  /** ------- 代表例のうち最も高い重要度（Embed色用）。 ----------- */
+  /**
+   * ------------------
+   * 代表例のうち最も高い重要度（Embed色用）。
+   * ------------------
+   */
   topSeverity: Severity;
 }
 
-/** ------- ダイジェスト項目群を件数内訳と代表例へ要約する。項目は1件以上前提。 ----------- */
+/**
+ * ------------------
+ * ダイジェスト項目群を件数内訳と代表例へ要約する。項目は1件以上前提。
+ * ------------------
+ */
 export function summarizeDigest(
   items: DigestItem[],
   maxExamples: number,
@@ -103,7 +119,11 @@ export function summarizeDigest(
   };
 }
 
-/** ------- 代表例1件の表示行。相殺済みは「発生→復旧」と示す。 ----------- */
+/**
+ * ------------------
+ * 代表例1件の表示行。相殺済みは「発生→復旧」と示す。
+ * ------------------
+ */
 export function digestExampleLine(item: DigestItem): string {
   const label = item.offsetAt
     ? '発生→復旧'
@@ -113,7 +133,9 @@ export function digestExampleLine(item: DigestItem): string {
   const line =
     `・[${label}/${severityLabelOf(item.severity)}] ${title}` +
     (region ? `（${region}）` : '');
-  // ------- サロゲートペアを割らずに200文字へ収める。 -----------
+  // ------------------
+  // サロゲートペアを割らずに200文字へ収める。
+  // ------------------
   return truncateEmbedText(line, 200);
 }
 
@@ -133,7 +155,11 @@ function digestTitle(
     : `[集約] ${src.displayName}（${kindLabel(summary.kind)}）: ${summary.total}件`;
 }
 
-/** ------- 両チャンネルで共有するプレーンテキストのダイジェスト本文。 ----------- */
+/**
+ * ------------------
+ * 両チャンネルで共有するプレーンテキストのダイジェスト本文。
+ * ------------------
+ */
 export function formatDigestText(
   summary: DigestSummary,
   describeSource: DescribeSource,
@@ -157,7 +183,11 @@ export function formatDigestText(
   return lines.join('\n');
 }
 
-/** ------- ダイジェストEmbed（webhook・bot共通）。 ----------- */
+/**
+ * ------------------
+ * ダイジェストEmbed（webhook・bot共通）。
+ * ------------------
+ */
 export function digestEmbed(
   summary: DigestSummary,
   describeSource: DescribeSource,
@@ -195,7 +225,9 @@ export function digestPayload(
   if (channel === 'discord') {
     return JSON.stringify({
       embeds: [digestEmbed(summary, describeSource, consoleUrl)],
-      // ------- 上流テキスト由来のメンションで通知を飛ばさない。 -----------
+      // ------------------
+      // 上流テキスト由来のメンションで通知を飛ばさない。
+      // ------------------
       allowed_mentions: {parse: []},
     });
   }

@@ -11,7 +11,11 @@ import {expect} from 'expect';
 import {serveNode} from './node-http.ts';
 import type {NodeHttpServer} from './node-http.ts';
 
-/* ------- テスト用ハンドラ付きで一時サーバーを起動する ----------- */
+/*
+ * ------------------
+ * テスト用ハンドラ付きで一時サーバーを起動する
+ * ------------------
+ */
 async function withServer(
   fetchHandler: (req: Request, remoteIp: string | null) => Promise<Response>,
   run: (base: string, server: NodeHttpServer) => Promise<void>,

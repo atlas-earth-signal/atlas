@@ -49,7 +49,11 @@ import type {Obj} from './shared.ts';
  * ------------------------------------------------------------------
  */
 
-/* ------- P2P地震情報 ----------- */
+/*
+ * ------------------
+ * P2P地震情報
+ * ------------------
+ */
 const P2P_KIND: Record<number, Kind> = {
   551: 'quake',
   552: 'tsunami',
@@ -92,7 +96,11 @@ const P2P_TSUNAMI_STATUS: Record<string, string> = {
   Watch: 'watch',
   Warning: 'warning',
 };
-/** ------- P2P地震情報の津波状態コードに対する日本語表示。公式用語を保つ。 ----------- */
+/**
+ * ------------------
+ * P2P地震情報の津波状態コードに対する日本語表示。公式用語を保つ。
+ * ------------------
+ */
 export const P2P_TSUNAMI_LABEL_JA: Readonly<Record<string, string>> =
   Object.freeze({
     none: '心配なし',
@@ -128,16 +136,24 @@ function p2pIntensityPoints(it: Obj): {
   return out;
 }
 
-/** ------- P2P地震情報（気象庁再配信）のアダプタ。地震・津波・感知情報を扱う。 ----------- */
+/**
+ * ------------------
+ * P2P地震情報（気象庁再配信）のアダプタ。地震・津波・感知情報を扱う。
+ * ------------------
+ */
 export const p2pAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
   id: 'p2p',
   pollIntervalSec: 30,
   requiresCredential: false,
   async fetch(ctx) {
-    // ------- P2P API は1要求につきコード1件のみ受け付ける。各々取得して統合する。 -----------
-    // ------- 地震（551）は深掘り時に100件まで取り、過去分を補完する。 -----------
+    // ------------------
+    // P2P API は1要求につきコード1件のみ受け付ける。各々取得して統合する。
+    // 地震（551）は深掘り時に100件まで取り、過去分を補完する。
+    // ------------------
     const deep = shouldDeepFetch('p2p', ctx.now);
-    // ------- 4コードを並行取得する。1件の失敗で全体を落とし、部分集合を現在集合と誤読しない。 -----------
+    // ------------------
+    // 4コードを並行取得する。1件の失敗で全体を落とし、部分集合を現在集合と誤読しない。
+    // ------------------
     const batches = await mapLimit([551, 552, 556, 9611], 4, async code => {
       const limit = code === 551 && deep ? 100 : 5;
       const {body} = await fetchText(
@@ -166,7 +182,9 @@ export const p2pAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
     return parsed.slice(0, 500).flatMap(rawItem => {
       const it = obj(rawItem);
       const code = num(it.code);
-      // ------- 未知コードを地震として捏造しない。 -----------
+      // ------------------
+      // 未知コードを地震として捏造しない。
+      // ------------------
       if (code === null || !(code in P2P_KIND)) return [];
       const eq = obj(it.earthquake);
       const hypo = obj(eq.hypocenter);
@@ -229,7 +247,9 @@ export const p2pAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
             depthRaw !== null && depthRaw < 0 ? null : depthOrNull(depthRaw),
           latitude: latitudeOrNull(num(hypo.latitude)),
           longitude: longitudeOrNull(num(hypo.longitude)),
-          // ------- 発生時刻はearthquake.time（it.timeは発表時刻）。 -----------
+          // ------------------
+          // 発生時刻はearthquake.time（it.timeは発表時刻）。
+          // ------------------
           occurredAt: normalizeJstTimestamp(
             str(eq.time) ?? str(eq.originTime) ?? str(it.time),
           ),
@@ -237,7 +257,9 @@ export const p2pAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
             code,
             maxScale:
               maxScaleRaw !== null && maxScaleRaw > 0 ? maxScaleRaw : null,
-            // ------- 観測点別震度と津波区分（分布図・embed・公開DTO用）。 -----------
+            // ------------------
+            // 観測点別震度と津波区分（分布図・embed・公開DTO用）。
+            // ------------------
             ...(intensityPoints.length ? {intensityPoints} : {}),
             ...(tsunamiStatus ? {tsunamiStatus} : {}),
             // --------------------------------------------------------
@@ -261,7 +283,11 @@ export const p2pAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
   },
 });
 
-/* ------- Wolfx EEW（HTTP。WS はパーサを共有） ----------- */
+/*
+ * ------------------
+ * Wolfx EEW（HTTP。WS はパーサを共有）
+ * ------------------
+ */
 export function parseWolfx(raw: string, sourceId: string): EventInput[] {
   const it = obj(parseJson(raw));
   if (!it.EventID && !it.Title) return [];
@@ -409,7 +435,11 @@ export function parseWolfx(raw: string, sourceId: string): EventInput[] {
   ];
 }
 
-/** ------- Wolfx 経由の緊急地震速報（HTTP取得）アダプタ。 ----------- */
+/**
+ * ------------------
+ * Wolfx 経由の緊急地震速報（HTTP取得）アダプタ。
+ * ------------------
+ */
 export const wolfxHttpAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
   id: 'wolfx-http',
   pollIntervalSec: 30,
@@ -418,7 +448,11 @@ export const wolfxHttpAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
   parse: raw => parseWolfx(raw, 'wolfx-http'),
 });
 
-/* ------- GDACS（世界災害警報） ----------- */
+/*
+ * ------------------
+ * GDACS（世界災害警報）
+ * ------------------
+ */
 /**
  * -----------------------------------------------------------------
  * GDACS RSS。Green/Orange/Red 警報レベル付きの自動複合災害影響
@@ -442,7 +476,11 @@ const GDACS_LEVEL_JA: Record<string, string> = {
   Red: '赤（高）',
 };
 
-/** ------- 固定の GDACS 重大度表現をローカライズする。不明なテキストは保持する。 ----------- */
+/**
+ * ------------------
+ * 固定の GDACS 重大度表現をローカライズする。不明なテキストは保持する。
+ * ------------------
+ */
 function gdacsSeverityJa(text: string): string {
   return text
     .replace(
@@ -460,7 +498,11 @@ function gdacsSeverityJa(text: string): string {
     .replace(/maximum wind speed of ([\d.]+) km\/h/, '最大風速 $1 km/h');
 }
 
-/** ------- GDACS 世界災害警報のアダプタ。自動推定である旨を本文に明記する。 ----------- */
+/**
+ * ------------------
+ * GDACS 世界災害警報のアダプタ。自動推定である旨を本文に明記する。
+ * ------------------
+ */
 export const gdacsAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
   id: 'gdacs',
   pollIntervalSec: 600,
@@ -512,7 +554,9 @@ export const gdacsAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
           level === 'Red' ? 'critical' : level === 'Orange' ? 'high' : 'low',
         latitude: latitudeOrNull(num(xmlTagText(block, 'geo:lat'))),
         longitude: longitudeOrNull(num(xmlTagText(block, 'geo:long'))),
-        // ------- 不正な日付で RangeError を投げず、その項目だけ時刻なしにする。 -----------
+        // ------------------
+        // 不正な日付で RangeError を投げず、その項目だけ時刻なしにする。
+        // ------------------
         occurredAt:
           isoOrNull(fromDate) ?? isoOrNull(xmlTagText(block, 'pubDate')),
         expiresAt: isoOrNull(toDate)
@@ -523,7 +567,9 @@ export const gdacsAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
           alertLevel: level,
           episodeId: xmlTagText(block, 'gdacs:episodeid'),
           url: xmlTagText(block, 'link'),
-          // ------- GDACS の影響推定は自動で未審査である。 -----------
+          // ------------------
+          // GDACS の影響推定は自動で未審査である。
+          // ------------------
           reviewStatus: 'preliminary',
           sourceUpdatedAt: isoOrNull(xmlTagText(block, 'pubDate')),
           ...localizationMeta(
@@ -541,7 +587,11 @@ export const gdacsAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
   },
 });
 
-/* ------- GeoJSON 海外地震（USGS / EMSC） ----------- */
+/*
+ * ------------------
+ * GeoJSON 海外地震（USGS / EMSC）
+ * ------------------
+ */
 /**
  * ------------------------------------------------------------------
  * USGS フィーチャは properties.title/place を持つ
@@ -616,7 +666,9 @@ function parseGeoJson(raw: string, sourceId: string): EventInput[] {
           reviewStatus,
           sourceStatus,
           sourceUpdatedAt,
-          // ------- 存在する場合の EMSC 寄与機関（審査フラグではない）。 -----------
+          // ------------------
+          // 存在する場合の EMSC 寄与機関（審査フラグではない）。
+          // ------------------
           auth: str(p.auth),
           ...localizationMeta({title: rawTitle, place: rawPlace}, [
             placeLoc,
@@ -627,12 +679,18 @@ function parseGeoJson(raw: string, sourceId: string): EventInput[] {
     });
 }
 
-/** ------- 米国地質調査所（USGS）地震情報のアダプタ。地名は日本語化する。 ----------- */
+/**
+ * ------------------
+ * 米国地質調査所（USGS）地震情報のアダプタ。地名は日本語化する。
+ * ------------------
+ */
 export const usgsAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
   id: 'usgs',
   pollIntervalSec: 60,
   requiresCredential: false,
-  // ------- 深掘り時は過去1週間分を取り、欠けた過去地震を補完する。 -----------
+  // ------------------
+  // 深掘り時は過去1週間分を取り、欠けた過去地震を補完する。
+  // ------------------
   async fetch(ctx) {
     const deep = shouldDeepFetch('usgs', ctx.now);
     const span = deep ? '4.5_week' : '4.5_day';
@@ -646,12 +704,18 @@ export const usgsAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
   parse: raw => parseGeoJson(raw, 'usgs'),
 });
 
-/** ------- 欧州地中海地震センター（EMSC）地震情報のアダプタ。 ----------- */
+/**
+ * ------------------
+ * 欧州地中海地震センター（EMSC）地震情報のアダプタ。
+ * ------------------
+ */
 export const emscAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
   id: 'emsc',
   pollIntervalSec: 60,
   requiresCredential: false,
-  // ------- 深掘り時は100件まで取り、欠けた過去地震を補完する。 -----------
+  // ------------------
+  // 深掘り時は100件まで取り、欠けた過去地震を補完する。
+  // ------------------
   async fetch(ctx) {
     const deep = shouldDeepFetch('emsc', ctx.now);
     const limit = deep ? 100 : 10;
@@ -665,7 +729,11 @@ export const emscAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
   parse: raw => parseGeoJson(raw, 'emsc'),
 });
 
-/* ------- BMKG（インドネシア） ----------- */
+/*
+ * ------------------
+ * BMKG（インドネシア）
+ * ------------------
+ */
 export const bmkgAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
   id: 'bmkg',
   pollIntervalSec: 60,
@@ -701,7 +769,9 @@ export const bmkgAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
         longitude: longitudeOrNull(coords[1]),
         occurredAt: isoOrNull(str(g.DateTime)),
         metadata: {
-          // ------- BMKG のリストには自動／審査済みの区別がない。 -----------
+          // ------------------
+          // BMKG のリストには自動／審査済みの区別がない。
+          // ------------------
           reviewStatus: null,
           ...localizationMeta(
             {
@@ -717,7 +787,11 @@ export const bmkgAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
   },
 });
 
-/* ------- CWA（台湾、認証情報必須） ----------- */
+/*
+ * ------------------
+ * CWA（台湾、認証情報必須）
+ * ------------------
+ */
 export const cwaAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
   id: 'cwa',
   pollIntervalSec: 60,
@@ -732,7 +806,9 @@ export const cwaAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
       err.status = 401;
       throw err;
     }
-    // ------- 認証情報は Authorization ヘッダに入れ、URL には決して入れない。 -----------
+    // ------------------
+    // 認証情報は Authorization ヘッダに入れ、URL には決して入れない。
+    // ------------------
     return fetchText(
       ctx,
       'https://opendata.cwa.gov.tw/api/v1/rest/datastore/E-A0015-001',
@@ -756,7 +832,9 @@ export const cwaAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
       const depthKm = depthOrNull(
         num(info.FocalDepth) ?? num(epi.Depth) ?? num(info.Depth),
       );
-      // ------- OriginTime はオフセットなしの台湾現地時間（UTC+8）。 -----------
+      // ------------------
+      // OriginTime はオフセットなしの台湾現地時間（UTC+8）。
+      // ------------------
       const origin = str(info.OriginTime);
       const occurredAt =
         origin && /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(origin)
@@ -792,7 +870,11 @@ export const cwaAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
   },
 });
 
-/* ------- PTWC Atom フィード ----------- */
+/*
+ * ------------------
+ * PTWC Atom フィード
+ * ------------------
+ */
 /**
  * ------------------------------------------------------------------
  * 実際の PTWC/NTWC Atom の形。フィードタイトルが速報カテゴリ
@@ -820,7 +902,11 @@ function stripXmlTags(html: string): string {
     .join('\n');
 }
 
-/** ------- 太平洋津波警報センター（PTWC）のアダプタ。発表時刻と対象地域を保つ。 ----------- */
+/**
+ * ------------------
+ * 太平洋津波警報センター（PTWC）のアダプタ。発表時刻と対象地域を保つ。
+ * ------------------
+ */
 export const ptwcAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
   id: 'ptwc',
   pollIntervalSec: 300,
@@ -843,7 +929,9 @@ export const ptwcAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
       const block = m[1]!;
       const rawTitle = xmlTagText(block, 'title');
       if (!rawTitle) continue;
-      // ------- summary は XHTML。br を改行として残すため生の内側を読む。 -----------
+      // ------------------
+      // summary は XHTML。br を改行として残すため生の内側を読む。
+      // ------------------
       const rawSummary =
         block.match(/<summary(?:\s[^>]*)?>([\s\S]*?)<\/summary>/)?.[1] ?? null;
       const summaryText = rawSummary ? stripXmlTags(rawSummary) : '';

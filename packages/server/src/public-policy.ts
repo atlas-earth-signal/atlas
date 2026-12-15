@@ -42,7 +42,11 @@ import {
 export interface PublicPolicy {
   eewMode: AtlasConfig['publicEew'];
   isPublicSource(sourceId: string): boolean;
-  /** ------- 公開面から隠れる全カタログid。 ----------- */
+  /**
+   * ------------------
+   * 公開面から隠れる全カタログid。
+   * ------------------
+   */
   internalSourceIds(): string[];
   /**
    * -------------------------------------------------------------
@@ -58,7 +62,11 @@ export interface PublicPolicy {
    （本文・マグニチュード・深さ・座標・内部id）を落とす。
    公開面と互換クライアント面（eewMode=summary）で共用する。
    ------------------ */
-/** ------- EEWをsummary表示用にマスクする。 ----------- */
+/**
+ * ------------------
+ * EEWをsummary表示用にマスクする。
+ * ------------------
+ */
 export function maskEewSummary(event: AtlasEvent): AtlasEvent {
   return {
     ...event,
@@ -83,7 +91,11 @@ export function maskEewSummary(event: AtlasEvent): AtlasEvent {
   };
 }
 
-/** ------- 設定から公開面ポリシーを決める。どの情報源を無認証で見せるかの単一の判定元。 ----------- */
+/**
+ * ------------------
+ * 設定から公開面ポリシーを決める。どの情報源を無認証で見せるかの単一の判定元。
+ * ------------------
+ */
 export function resolvePublicPolicy(
   config: Pick<AtlasConfig, 'publicSources' | 'internalSources' | 'publicEew'>,
 ): PublicPolicy {
@@ -108,7 +120,11 @@ export function resolvePublicPolicy(
   };
 }
 
-/** ------- カタログ既定＋EEW summaryのポリシー（env上書きなし）。 ----------- */
+/**
+ * ------------------
+ * カタログ既定＋EEW summaryのポリシー（env上書きなし）。
+ * ------------------
+ */
 export const DEFAULT_PUBLIC_POLICY: PublicPolicy = resolvePublicPolicy({
   publicSources: [],
   internalSources: [],

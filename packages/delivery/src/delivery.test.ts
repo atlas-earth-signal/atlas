@@ -12,7 +12,9 @@ const describeSource = () => ({
 
 function setup(env: Record<string, string> = {}) {
   const store = new Store(':memory:');
-  // ------- 従来のイベント単位の挙動。集約は別途扱う。 -----------
+  // ------------------
+  // 従来のイベント単位の挙動。集約は別途扱う。
+  // ------------------
   const config = parseConfig({ATLAS_DELIVERY_AGGREGATION: 'off', ...env});
   const delivery = new Delivery({
     store,

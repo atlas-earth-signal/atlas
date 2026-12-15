@@ -13,16 +13,24 @@
  * -----------------------------------------------------------------
  */
 export function stripPictographs(text: string): string {
-  // ------- 絵文字と結合子・異体字セレクタをまとめて落とすため許容する -----------
+  // ------------------
+  // 絵文字と結合子・異体字セレクタをまとめて落とすため許容する
+  // ------------------
   // eslint-disable-next-line no-misleading-character-class
   return text.replace(/[\u{1F000}-\u{1FAFF}\u200D\uFE0F]/gu, '');
 }
 
-/** ------- SVGテキスト用のエスケープ。絵文字・制御文字・孤立サロゲートも落とす。 ----------- */
+/**
+ * ------------------
+ * SVGテキスト用のエスケープ。絵文字・制御文字・孤立サロゲートも落とす。
+ * ------------------
+ */
 export function escapeXml(text: string): string {
   return stripPictographs(text)
     .replace(
-      // ------- 制御文字の検出・除去自体が目的のため許容する -----------
+      // ------------------
+      // 制御文字の検出・除去自体が目的のため許容する
+      // ------------------
       // eslint-disable-next-line no-control-regex
       /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u202A-\u202E\u2066-\u2069\uFFFE\uFFFF]/g,
       '',
@@ -38,7 +46,11 @@ export function escapeXml(text: string): string {
     .replace(/'/g, '&apos;');
 }
 
-/** ------- em単位のおおよその送り幅：CJK/全角1、ASCII約0.55、空白0.3。 ----------- */
+/**
+ * ------------------
+ * em単位のおおよその送り幅：CJK/全角1、ASCII約0.55、空白0.3。
+ * ------------------
+ */
 export function charEm(ch: string): number {
   const cp = ch.codePointAt(0) ?? 0;
   if (ch === ' ') return 0.3;
@@ -69,7 +81,11 @@ export function charEm(ch: string): number {
   return 0.6;
 }
 
-/** ------- 文字列全体の推定送り幅（em）。折り返しとフォント収めの物差し。 ----------- */
+/**
+ * ------------------
+ * 文字列全体の推定送り幅（em）。折り返しとフォント収めの物差し。
+ * ------------------
+ */
 export function textEm(text: string): number {
   let sum = 0;
   for (const ch of text) sum += charEm(ch);
@@ -133,7 +149,9 @@ export function wrapText(
       ? Math.max(1, Math.ceil(totalEm / 2))
       : maxEm;
   while (rest && lines.length < maxLines) {
-    // ------- 均す場合でも最終行は全幅を使える。 -----------
+    // ------------------
+    // 均す場合でも最終行は全幅を使える。
+    // ------------------
     const limit = lines.length === maxLines - 1 ? maxEm : lineEm;
     if (textEm(rest) <= limit) {
       lines.push(rest);
@@ -211,17 +229,25 @@ export function wrapText(
         cut = best;
       }
     } catch {
-      // ------- Segmenter非対応環境では従来の改行位置を使う。 -----------
+      // ------------------
+      // Segmenter非対応環境では従来の改行位置を使う。
+      // ------------------
     }
-    // ------- 禁則：開き括弧で改行しない。 -----------
+    // ------------------
+    // 禁則：開き括弧で改行しない。
+    // ------------------
     while (cut > 1 && '（「『'.includes(rest[cut - 1]!)) cut--;
-    // ------- 禁則：閉じ句読点で改行しない。 -----------
+    // ------------------
+    // 禁則：閉じ句読点で改行しない。
+    // ------------------
     while (cut < rest.length && '、。・）」』！？'.includes(rest[cut]!)) cut++;
     lines.push(rest.slice(0, cut).trimEnd());
     rest = rest.slice(cut).trimStart();
   }
   if (rest && lines.length) {
-    // ------- 末尾を削る際もサロゲートペアを割らない。 -----------
+    // ------------------
+    // 末尾を削る際もサロゲートペアを割らない。
+    // ------------------
     const chars = [...lines[lines.length - 1]!];
     while (chars.length && textEm(chars.join('')) + 1 > maxEm) chars.pop();
     lines[lines.length - 1] = `${chars.join('')}…`;
@@ -229,7 +255,11 @@ export function wrapText(
   return lines;
 }
 
-/** ------- 空白（改行/タブ含む）を潰し、絵文字を落とす。 ----------- */
+/**
+ * ------------------
+ * 空白（改行/タブ含む）を潰し、絵文字を落とす。
+ * ------------------
+ */
 export function cleanText(
   text: string | null | undefined,
   maxCodePoints = 1000,
@@ -270,7 +300,11 @@ export function fitFont(
   return {text, font: minFont};
 }
 
-/** ------- カード共通フォントスタック（速報カード・分布図）。 ----------- */
+/**
+ * ------------------
+ * カード共通フォントスタック（速報カード・分布図）。
+ * ------------------
+ */
 export const FONT_STACK =
   "'Noto Sans CJK JP','Noto Sans JP','Hiragino Kaku Gothic ProN','Yu Gothic UI','Yu Gothic',sans-serif";
 
@@ -293,7 +327,11 @@ function jstDate(iso: string | null | undefined): Date | null {
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
 
-/** ------- 「2026年12月12日 14時05分ごろ (JST)」、解析不能ならnull。 ----------- */
+/**
+ * ------------------
+ * 「2026年12月12日 14時05分ごろ (JST)」、解析不能ならnull。
+ * ------------------
+ */
 export function formatJst(iso: string | null | undefined): string | null {
   const d = jstDate(iso);
   if (!d) return null;
@@ -303,7 +341,11 @@ export function formatJst(iso: string | null | undefined): string | null {
   );
 }
 
-/** ------- 短いヘッダー時刻：「12月12日 14:05」（カードではJSTが前提）。 ----------- */
+/**
+ * ------------------
+ * 短いヘッダー時刻：「12月12日 14:05」（カードではJSTが前提）。
+ * ------------------
+ */
 export function formatJstShort(iso: string | null | undefined): string | null {
   const d = jstDate(iso);
   if (!d) return null;
@@ -313,7 +355,11 @@ export function formatJstShort(iso: string | null | undefined): string | null {
   );
 }
 
-/** ------- 分布図パネル用の日付・時刻部品。 ----------- */
+/**
+ * ------------------
+ * 分布図パネル用の日付・時刻部品。
+ * ------------------
+ */
 export function jstParts(iso: string | null | undefined): {
   date: string;
   time: string;
@@ -326,7 +372,11 @@ export function jstParts(iso: string | null | undefined): {
   return {date, time, full: `${date} ${time}:${pad2(d.getUTCSeconds())}`};
 }
 
-/** ------- Embed フィールド用の「2026-12-12 14:05 JST」。 ----------- */
+/**
+ * ------------------
+ * Embed フィールド用の「2026-12-12 14:05 JST」。
+ * ------------------
+ */
 export function jstText(iso: string | null | undefined): string {
   const d = jstDate(iso);
   if (!d) return '不明';

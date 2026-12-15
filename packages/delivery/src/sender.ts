@@ -36,22 +36,42 @@ export interface FlashImageCacheEntry {
   png: Uint8Array | null;
 }
 
-/** ------- sendDeliveryJobの依存。画像キャッシュとPNG警告状態はバッチで共有する。 ----------- */
+/**
+ * ------------------
+ * sendDeliveryJobの依存。画像キャッシュとPNG警告状態はバッチで共有する。
+ * ------------------
+ */
 export interface SenderContext {
   config: AtlasConfig;
   store: Store;
   logger: Logger;
   fetchFn: typeof fetch;
   describeSource: DescribeSource;
-  /** ------- 同一イベント×遷移の画像をバッチ内で使い回す。 ----------- */
+  /**
+   * ------------------
+   * 同一イベント×遷移の画像をバッチ内で使い回す。
+   * ------------------
+   */
   imageCache: Map<string, Promise<FlashImageCacheEntry>>;
-  /** ------- PNG不可の警告を1回だけ出すための状態。 ----------- */
+  /**
+   * ------------------
+   * PNG不可の警告を1回だけ出すための状態。
+   * ------------------
+   */
   pngWarned: {value: boolean};
-  /** ------- バックオフのジッタ用（テストで固定可能）。 ----------- */
+  /**
+   * ------------------
+   * バックオフのジッタ用（テストで固定可能）。
+   * ------------------
+   */
   random: () => number;
 }
 
-/** ------- 送信1回の結果。retryは待機秒数付きで呼び出し側が再試行を積む。 ----------- */
+/**
+ * ------------------
+ * 送信1回の結果。retryは待機秒数付きで呼び出し側が再試行を積む。
+ * ------------------
+ */
 export type SendOutcome =
   | {kind: 'sent'}
   | {kind: 'failed'; message: string}
@@ -90,7 +110,9 @@ export function retryAfterSec(
         sec = parsed.retry_after;
       }
     } catch {
-      // ------- JSONでない本文は無視する。 -----------
+      // ------------------
+      // JSONでない本文は無視する。
+      // ------------------
     }
   }
   if (sec === null || !Number.isFinite(sec)) return null;
@@ -110,7 +132,11 @@ export function sanitizeErrorMessage(message: string): string {
     .slice(0, 300);
 }
 
-/** ------- 指数バックオフ（ジッタ付き、上限30分）。 ----------- */
+/**
+ * ------------------
+ * 指数バックオフ（ジッタ付き、上限30分）。
+ * ------------------
+ */
 export function backoffSec(attempts: number, random: () => number): number {
   const base = Math.min(30 * 2 ** Math.max(1, attempts), 1800);
   // ------------------
@@ -245,7 +271,9 @@ export async function sendDeliveryJob(
         body = form;
       }
     } else {
-      // ------- 添付無効化後に残った画像参照を外す。 -----------
+      // ------------------
+      // 添付無効化後に残った画像参照を外す。
+      // ------------------
       if (job.channel !== 'webhook') {
         body = replaceEmbedImage(job.payload, null);
       }
@@ -284,7 +312,9 @@ export async function sendDeliveryJob(
   }
 
   if (res.ok) {
-    // ------- 本文を読み切って接続を解放する。 -----------
+    // ------------------
+    // 本文を読み切って接続を解放する。
+    // ------------------
     await res.text().catch(() => '');
     return {kind: 'sent'};
   }

@@ -48,7 +48,9 @@ describe('approvals helpers', () => {
     );
     expect(next[0]?.status).toBe('pending');
     expect(next[1]?.status).toBe('approved');
-    // ------- 未知のidでは一覧を変更しない。 -----------
+    // ------------------
+    // 未知のidでは一覧を変更しない。
+    // ------------------
     expect(applyDecision(items, item({id: 'zz'}))).toBe(items);
   });
 

@@ -435,7 +435,10 @@ async function main(): Promise<void> {
 
   for (const client of wsClients) client.start();
   ingestTick();
-  deliveryTick(); // ------- 再起動復旧: 期限到来ジョブ／ダイジェストを速やかに送る -----------
+  // ------------------
+  // 再起動復旧: 期限到来ジョブ／ダイジェストを速やかに送る
+  // ------------------
+  deliveryTick();
   maintenanceTick();
   const ingestTimer = setInterval(ingestTick, 5000);
   const deliveryTimer = setInterval(deliveryTick, 5000);
@@ -505,7 +508,11 @@ async function main(): Promise<void> {
       try {
         store.close();
       } catch {
-        /* ------- 既に閉じている ----------- */
+        /*
+         * ------------------
+         * 既に閉じている
+         * ------------------
+         */
       }
       instanceLock?.release();
       process.exit(0);
@@ -517,7 +524,11 @@ async function main(): Promise<void> {
     try {
       store.close();
     } catch {
-      /* ------- 既に閉じている ----------- */
+      /*
+       * ------------------
+       * 既に閉じている
+       * ------------------
+       */
     }
     instanceLock?.release();
   };

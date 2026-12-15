@@ -26,12 +26,20 @@ import {
  * ------------------------------------------------------------------
  */
 
-/* ------- xroad: JARTIC 交通量（観測のみ、イベントなし） ----------- */
+/*
+ * ------------------
+ * xroad: JARTIC 交通量（観測のみ、イベントなし）
+ * ------------------
+ */
 /* ================================================================== */
 
 const XROAD_WFS_URL = 'https://api.jartic-open-traffic.org/geoserver';
 
-/** ------- JARTIC 時刻コード（YYYYMMDDHHMM、JST、5分刻み、遅延調整済み）。 ----------- */
+/**
+ * ------------------
+ * JARTIC 時刻コード（YYYYMMDDHHMM、JST、5分刻み、遅延調整済み）。
+ * ------------------
+ */
 export function xroadLatestTimeCode(now: Date, lagMinutes = 30): number {
   const lag = Number.isFinite(lagMinutes)
     ? Math.min(1440, Math.max(0, lagMinutes))
@@ -75,7 +83,9 @@ export const xroadAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
   id: 'xroad',
   pollIntervalSec: 600,
   requiresCredential: false,
-  // ------- 全国 GeoJSON は大きいため、この経路だけ上限を広げる。 -----------
+  // ------------------
+  // 全国 GeoJSON は大きいため、この経路だけ上限を広げる。
+  // ------------------
   fetch: ctx =>
     fetchText(ctx, xroadMeasureUrl(xroadLatestTimeCode(ctx.now)), {}, 30_000, {
       maxBytes: 64 * 1024 * 1024,
@@ -110,12 +120,19 @@ export const xroadAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
         '交通量 WFS の応答に有効な観測点がありません',
       );
     }
-    return []; // ------- 観測のみ。ベースライン異常検出が存在するまでイベントなし -----------
+    // ------------------
+    // 観測のみ。ベースライン異常検出が存在するまでイベントなし
+    // ------------------
+    return [];
   },
 });
 
 /* ================================================================== */
-/* ------- mlit-road: MLIT 道路通行止め＋NEXCO 東日本 RSS ----------- */
+/*
+ * ------------------
+ * mlit-road: MLIT 道路通行止め＋NEXCO 東日本 RSS
+ * ------------------
+ */
 /* ================================================================== */
 
 const MLIT_ROAD_BASE = 'https://www.road-info-prvs.mlit.go.jp/roadinfo/pc';
@@ -260,7 +277,9 @@ function parseMlitRoad(raw: string): {
     const page = obj(pageRaw);
     const html = strOr(page.html);
     const region = strOr(page.region);
-    // ------- 既知の10地域以外でスコープを偽装させない。 -----------
+    // ------------------
+    // 既知の10地域以外でスコープを偽装させない。
+    // ------------------
     if (
       !MLIT_REGIONS.some(([code]) => code === region) ||
       seenRegions.has(region)
@@ -352,9 +371,14 @@ function parseMlitRoad(raw: string): {
       try {
         link = assertPublicHttpUrl(rawLink).toString();
       } catch {
-        link = null; // ------- 不正・非公開 URL はリンクとして残さない。 -----------
+        // ------------------
+        // 不正・非公開 URL はリンクとして残さない。
+        // ------------------
+        link = null;
       }
-      // ------- 解除／可能性／渋滞予測は対象外である。 -----------
+      // ------------------
+      // 解除／可能性／渋滞予測は対象外である。
+      // ------------------
       if (['解除', '可能性', '渋滞予測'].some(w => title.includes(w))) continue;
       if (!title.includes('通行止') && !title.includes('閉鎖')) continue;
       const pubDate = xmlTagText(block, 'pubDate') ?? '';

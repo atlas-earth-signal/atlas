@@ -31,20 +31,32 @@ import {capCodePoints, jstText} from './text.ts';
  * ------------------------------------------------------------------
  */
 
-/** ------- 出典表示名・帰属の参照（取り込みカタログから）。 ----------- */
+/**
+ * ------------------
+ * 出典表示名・帰属の参照（取り込みカタログから）。
+ * ------------------
+ */
 export type DescribeSource = (sourceId: string) => {
   displayName: string;
   attribution: string | null;
 };
 
-/** ------- Discord Embedのフィールド1件分。inlineは横並び表示の可否。 ----------- */
+/**
+ * ------------------
+ * Discord Embedのフィールド1件分。inlineは横並び表示の可否。
+ * ------------------
+ */
 export interface DiscordEmbedField {
   name: string;
   value: string;
   inline: boolean;
 }
 
-/** ------- 送信するDiscord Embed。制限の強制はenforceEmbedLimitsが担う。 ----------- */
+/**
+ * ------------------
+ * 送信するDiscord Embed。制限の強制はenforceEmbedLimitsが担う。
+ * ------------------
+ */
 export interface DiscordEmbed {
   title: string;
   description?: string;
@@ -54,7 +66,11 @@ export interface DiscordEmbed {
   fields?: DiscordEmbedField[];
   timestamp?: string;
   footer?: {text: string};
-  /** ------- 添付画像の大表示（attachment://ファイル名）。 ----------- */
+  /**
+   * ------------------
+   * 添付画像の大表示（attachment://ファイル名）。
+   * ------------------
+   */
   image?: {url: string};
   thumbnail?: {url: string};
 }
@@ -78,13 +94,19 @@ export const DISCORD_EMBED_LIMITS = {
   total: 6000,
 } as const;
 
-/** ------- 境界を優先して切り詰め、切れた場合は「…」を付ける。 ----------- */
+/**
+ * ------------------
+ * 境界を優先して切り詰め、切れた場合は「…」を付ける。
+ * ------------------
+ */
 export function truncateEmbedText(text: string, max: number): string {
   if (!Number.isFinite(max) || max <= 0) return '';
   max = Math.floor(max);
   if (text.length <= max) return text;
   if (max === 1) return '…';
-  // ------- 上限内に収まるコードポイント列を取る（ペアを割らない）。 -----------
+  // ------------------
+  // 上限内に収まるコードポイント列を取る（ペアを割らない）。
+  // ------------------
   let head = '';
   for (const ch of text) {
     if (head.length + ch.length > max - 1) break;
@@ -111,7 +133,9 @@ export function cleanEmbedText(text: string | null | undefined): string {
   if (!text) return '';
   return capCodePoints(text, 20000)
     .replace(
-      // ------- 制御文字の検出・除去自体が目的のため許容する -----------
+      // ------------------
+      // 制御文字の検出・除去自体が目的のため許容する
+      // ------------------
       // eslint-disable-next-line no-control-regex
       /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u202A-\u202E\u2066-\u2069\uFFFE\uFFFF]/g,
       '',
@@ -185,7 +209,9 @@ export function enforceEmbedLimits(input: DiscordEmbed): DiscordEmbed {
       (s, f) => s + f.name.length + f.value.length,
       0,
     );
-  // ------- 合計超過は説明→末尾フィールドの順に縮める。 -----------
+  // ------------------
+  // 合計超過は説明→末尾フィールドの順に縮める。
+  // ------------------
   if (total() > DISCORD_EMBED_LIMITS.total && embed.description) {
     const excess = total() - DISCORD_EMBED_LIMITS.total;
     embed.description = truncateEmbedText(
@@ -212,7 +238,11 @@ function field(name: string, value: string, inline = true): DiscordEmbedField {
   return {name, value, inline};
 }
 
-/** ------- https のコンソールURLだけを通す（長さも制限）。 ----------- */
+/**
+ * ------------------
+ * https のコンソールURLだけを通す（長さも制限）。
+ * ------------------
+ */
 function httpsUrlOrNull(url: string | null | undefined): string | null {
   return url && url.length <= 2048 && /^https:\/\//.test(url) ? url : null;
 }
@@ -353,7 +383,11 @@ export function buildAlertEmbed(
   });
 }
 
-/** ------- buildDigestEmbedへの入力。件数内訳・代表例・帰属を呼び出し側が揃える。 ----------- */
+/**
+ * ------------------
+ * buildDigestEmbedへの入力。件数内訳・代表例・帰属を呼び出し側が揃える。
+ * ------------------
+ */
 export interface DigestEmbedInput {
   title: string;
   total: number;
@@ -369,7 +403,11 @@ export interface DigestEmbedInput {
   timestamp: string;
 }
 
-/** ------- 集約ダイジェストのembed（webhook・bot共通）。 ----------- */
+/**
+ * ------------------
+ * 集約ダイジェストのembed（webhook・bot共通）。
+ * ------------------
+ */
 export function buildDigestEmbed(input: DigestEmbedInput): DiscordEmbed {
   const count = (v: number) =>
     Number.isFinite(v) ? `${Math.max(0, Math.floor(v))}件` : '0件';

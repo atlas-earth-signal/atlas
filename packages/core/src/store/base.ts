@@ -9,7 +9,11 @@ import type {AtlasEvent, DeliveryDecision, IncidentSource} from '../types.ts';
 import {toEvent} from './rows.ts';
 import type {Row} from './rows.ts';
 
-/* ------- limit の正規化。NaN/負数で無制限取得に化けさせない。 ----------- */
+/*
+ * ------------------
+ * limit の正規化。NaN/負数で無制限取得に化けさせない。
+ * ------------------
+ */
 export function clampLimit(
   value: number | undefined,
   fallback: number,
@@ -22,7 +26,11 @@ export function clampLimit(
   );
 }
 
-/** ------- 一覧取得の offset を正規化する。NaN・負数は0として扱う。 ----------- */
+/**
+ * ------------------
+ * 一覧取得の offset を正規化する。NaN・負数は0として扱う。
+ * ------------------
+ */
 export function clampOffset(value: number | undefined): number {
   const n = Math.trunc(value ?? 0);
   return Number.isFinite(n) && n > 0 ? n : 0;
@@ -62,7 +70,11 @@ export abstract class StoreBase {
     return this.db.transaction(fn)();
   }
 
-  /** ------- インシデントのメンバー経路。プライマリが先、次に優先度順。 ----------- */
+  /**
+   * ------------------
+   * インシデントのメンバー経路。プライマリが先、次に優先度順。
+   * ------------------
+   */
   incidentSources(incidentId: string): IncidentSource[] {
     const rows = this.db
       .query(
@@ -72,7 +84,11 @@ export abstract class StoreBase {
     return sortIncidentSources(rows.map(toEvent));
   }
 
-  /** ------- インシデントメンバーのsources[]を埋める（一括、1クエリ）。 ----------- */
+  /**
+   * ------------------
+   * インシデントメンバーのsources[]を埋める（一括、1クエリ）。
+   * ------------------
+   */
   protected withSources(events: AtlasEvent[]): AtlasEvent[] {
     const ids = [
       ...new Set(
@@ -80,7 +96,11 @@ export abstract class StoreBase {
       ),
     ];
     if (!ids.length) return events;
-    /* ------- SQLiteの変数上限を避けるため500件ずつ取得する。 ----------- */
+    /*
+     * ------------------
+     * SQLiteの変数上限を避けるため500件ずつ取得する。
+     * ------------------
+     */
     const rows: Row[] = [];
     for (let i = 0; i < ids.length; i += 500) {
       const chunk = ids.slice(i, i + 500);

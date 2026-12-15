@@ -64,7 +64,9 @@ describe('config / types validation', () => {
   test('loopback variants do not require the admin token', () => {
     expect(parseConfig({ATLAS_HOST: 'LOCALHOST'}).host).toBe('LOCALHOST');
     expect(parseConfig({ATLAS_HOST: '127.0.0.2'}).host).toBe('127.0.0.2');
-    // ------- check-public の私的IPパターンに一致しないよう組み立てる。 -----------
+    // ------------------
+    // check-public の私的IPパターンに一致しないよう組み立てる。
+    // ------------------
     expect(() =>
       parseConfig({ATLAS_HOST: ['192', '168', '1', '10'].join('.')}),
     ).toThrow(/ADMIN/);
@@ -172,7 +174,11 @@ describe('incident matching hardening', () => {
       externalId: 'u1',
       metadata: {eventId: '20261212090000'},
     });
-    /* ------- usgs の metadata.eventId は JMA EventID ではない。 ----------- */
+    /*
+     * ------------------
+     * usgs の metadata.eventId は JMA EventID ではない。
+     * ------------------
+     */
     expect(matchIncident(eewA, eewB).reason).not.toBe('shared-event-id');
   });
 });
@@ -297,7 +303,11 @@ describe('store hardening', () => {
       }),
       t0,
     );
-    /* ------- 代表（p2p）を解決済みにして保持期間外へ送る。 ----------- */
+    /*
+     * ------------------
+     * 代表（p2p）を解決済みにして保持期間外へ送る。
+     * ------------------
+     */
     store.upsertEvent(quake({state: 'resolved'}), t0);
     const later = new Date(t0.getTime() + 100 * 86400_000);
     expect(store.prune(90, 0, later).events).toBe(1);

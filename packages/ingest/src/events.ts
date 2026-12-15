@@ -36,7 +36,11 @@ export function localizationMeta(
   return {original, untranslatedTerms: untranslated};
 }
 
-/** ------- 海外地震向け本文文（速報補足は言い換えの重複を落とす）。 ----------- */
+/**
+ * ------------------
+ * 海外地震向け本文文（速報補足は言い換えの重複を落とす）。
+ * ------------------
+ */
 export function quakeBodyJa(
   regionJa: string | null,
   depthKm: number | null,
@@ -58,21 +62,37 @@ export function quakeBodyJa(
  */
 const DEEP_FETCH_INTERVAL_MS = 3600_000;
 const deepFetchLastAt = new Map<string, number>();
-/** ------- 過去地震の深掘り取得をしてよい時刻か判定する（間隔制限）。 ----------- */
+/**
+ * ------------------
+ * 過去地震の深掘り取得をしてよい時刻か判定する（間隔制限）。
+ * ------------------
+ */
 export function shouldDeepFetch(sourceId: string, now: Date): boolean {
   const last = deepFetchLastAt.get(sourceId);
   return last === undefined || now.getTime() - last >= DEEP_FETCH_INTERVAL_MS;
 }
-/** ------- 深掘り取得の実施時刻を記録し、次回まで間隔を空ける。 ----------- */
+/**
+ * ------------------
+ * 深掘り取得の実施時刻を記録し、次回まで間隔を空ける。
+ * ------------------
+ */
 export function markDeepFetch(sourceId: string, now: Date): void {
   deepFetchLastAt.set(sourceId, now.getTime());
 }
-/** ------- 深掘り取得の間隔記録を空にする（テスト用）。 ----------- */
+/**
+ * ------------------
+ * 深掘り取得の間隔記録を空にする（テスト用）。
+ * ------------------
+ */
 export function resetDeepFetchForTest(): void {
   deepFetchLastAt.clear();
 }
 
-/* ------- 保存直前の最終検証 ----------- */
+/*
+ * ------------------
+ * 保存直前の最終検証
+ * ------------------
+ */
 
 const SEVERITIES = new Set(['info', 'low', 'medium', 'high', 'critical']);
 const MAX_EVENTS_PER_BATCH = 50_000;

@@ -72,7 +72,9 @@ def process(geom, tol, min_diag, min_area):
     return out
 
 def encode(rings):
-    # ------- リングごとに量子化（x1000）座標をデルタ符号化し、リングを';'でつなぐ -----------
+    # ------------------
+    # リングごとに量子化（x1000）座標をデルタ符号化し、リングを';'でつなぐ
+    # ------------------
     parts=[]
     for r in rings:
         q=[(round(x*1000),round(y*1000)) for x,y in r]
@@ -82,14 +84,18 @@ def encode(rings):
         parts.append(",".join(vals))
     return ";".join(parts)
 
-# ------- 日本の都道府県 -----------
+# ------------------
+# 日本の都道府県
+# ------------------
 d=json.loads(read_capped(os.environ.get('NE_ADMIN1','ne_10m_admin_1_states_provinces.geojson')))
 jp=[f for f in d['features'] if f['properties'].get('iso_a2')=='JP']
 jp.sort(key=lambda f:f['properties']['iso_3166_2'])
 prefs=[]; total=0
 for f in jp:
     p=f['properties']
-    # ------- name_local欠落は静岡（JP-22）だけ補完し、他は誤寄せせず失敗させる -----------
+    # ------------------
+    # name_local欠落は静岡（JP-22）だけ補完し、他は誤寄せせず失敗させる
+    # ------------------
     name=p.get('name_local')
     if not name:
         if p.get('iso_3166_2')=='JP-22':
@@ -103,7 +109,9 @@ for f in jp:
     prefs.append((name, round(c[0],3), round(c[1],3), encode(rings)))
 print(f'日本の海岸線ポイント: {total}件')
 
-# ------- 世界の国々（概観のみ） -----------
+# ------------------
+# 世界の国々（概観のみ）
+# ------------------
 w=json.loads(read_capped(os.environ.get('NE_ADMIN0','ne_50m_admin_0_countries.geojson')))
 world=[]; wtotal=0
 for f in w['features']:
@@ -137,9 +145,17 @@ chunks.append('''/**
 
 export interface PrefectureShape {
   name: string;
-  /** ------- ラベル位置 [lon, lat]（最大ポリゴンの重心）。 ----------- */
+  /**
+   * ------------------
+   * ラベル位置 [lon, lat]（最大ポリゴンの重心）。
+   * ------------------
+   */
   label: [number, number];
-  /** ------- 差分符号化リング。decodeRings()で復号する。 ----------- */
+  /**
+   * ------------------
+   * 差分符号化リング。decodeRings()で復号する。
+   * ------------------
+   */
   rings: string;
 }
 
@@ -149,14 +165,22 @@ for name,lon,lat,enc in prefs:
         chunks.append(f'  {{ name: "{name}", label: [{lon}, {lat}], rings: "{enc}" }},\n')
 chunks.append('''];
 
-/** ------- 世界各国の輪郭（概観用）、差分符号化リング。 ----------- */
+/**
+ * ------------------
+ * 世界各国の輪郭（概観用）、差分符号化リング。
+ * ------------------
+ */
 export const WORLD_RINGS: string[] = [
 ''')
 for enc in world:
         chunks.append(f'  "{enc}",\n')
 chunks.append('''];
 
-/** ------- 差分符号化リングを [lon, lat] 点配列へ復号する。 ----------- */
+/**
+ * ------------------
+ * 差分符号化リングを [lon, lat] 点配列へ復号する。
+ * ------------------
+ */
 export function decodeRings(encoded: string): [number, number][][] {
   if (!encoded) return [];
   return encoded.split(";").map((ring) => {
@@ -188,7 +212,11 @@ export function worldRings(): [number, number][][] {
   return worldCache;
 }
 
-/** ------- 概観ラベル用の主要都市（公知の地理的事実）。 ----------- */
+/**
+ * ------------------
+ * 概観ラベル用の主要都市（公知の地理的事実）。
+ * ------------------
+ */
 export const JP_CITIES: { name: string; lon: number; lat: number }[] = [
   { name: "札幌", lon: 141.35, lat: 43.06 }, { name: "旭川", lon: 142.36, lat: 43.77 },
   { name: "函館", lon: 140.73, lat: 41.77 }, { name: "青森", lon: 140.74, lat: 40.82 },

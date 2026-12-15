@@ -1,4 +1,8 @@
-/* ------- マスターデータ配置ツールのテスト ----------- */
+/*
+ * ------------------
+ * マスターデータ配置ツールのテスト
+ * ------------------
+ */
 import {describe, test} from 'node:test';
 import {expect} from 'expect';
 import {existsSync, mkdtempSync, writeFileSync} from 'node:fs';

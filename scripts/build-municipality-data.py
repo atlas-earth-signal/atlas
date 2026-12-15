@@ -32,7 +32,9 @@ from geo_build_common import atomic_write, download_capped, read_capped
 
 BASE_URL = "https://nlftp.mlit.go.jp/ksj/gml/data/N03/N03-2025"
 TOL = 0.006
-# ------- 小島嶼の除去条件（対角と面積の両方が小さいリング）。 -----------
+# ------------------
+# 小島嶼の除去条件（対角と面積の両方が小さいリング）。
+# ------------------
 MIN_DIAG = 0.01
 MIN_AREA = 0.00002
 
@@ -89,7 +91,9 @@ def ring_area(r):
 
 
 def encode_ring(ring):
-    # ------- 0.001度へ量子化し、初点絶対値＋差分で符号化する。 -----------
+    # ------------------
+    # 0.001度へ量子化し、初点絶対値＋差分で符号化する。
+    # ------------------
     pts = []
     for x, y in ring:
         q = (round(x * 1000), round(y * 1000))
@@ -117,7 +121,9 @@ def load_prefecture(zip_dir, code):
         atomic_write(path, data, mode="wb")
     with zipfile.ZipFile(io.BytesIO(data)) as zf:
         geojson_name = next(n for n in zf.namelist() if n.endswith(".geojson"))
-        # ------- zip bomb対策: 展開後サイズに上限を付ける -----------
+        # ------------------
+        # zip bomb対策: 展開後サイズに上限を付ける
+        # ------------------
         info = zf.getinfo(geojson_name)
         if info.file_size > 512 * 1024 * 1024:
             raise ValueError(f"GeoJSONが大きすぎます: {info.file_size} バイト")
@@ -134,7 +140,9 @@ def main():
             pref = props.get("N03_001")
             city = props.get("N03_004")
             ward = props.get("N03_005")
-            # ------- 市区町村名の無い区域（所属未定地等）は描かない。 -----------
+            # ------------------
+            # 市区町村名の無い区域（所属未定地等）は描かない。
+            # ------------------
             if not pref or not city:
                 continue
             encoded = []

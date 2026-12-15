@@ -37,7 +37,11 @@ async function fetchJson(path: string, signal: AbortSignal): Promise<unknown> {
   return res.json() as Promise<unknown>;
 }
 
-/* ------- 日時表示。不正な値は原文を出し、"Invalid Date" を出さない。 ----------- */
+/*
+ * ------------------
+ * 日時表示。不正な値は原文を出し、"Invalid Date" を出さない。
+ * ------------------
+ */
 function dateText(iso: string): string {
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleString('ja-JP');
@@ -57,7 +61,11 @@ function tabFromHash(): Tab {
   return TABS.find(t => t.hash === window.location.hash)?.id ?? 'overview';
 }
 
-/** ------- コンソールのルート。概要・地図・アーカイブ・承認・配信判定のタブを切り替える。 ----------- */
+/**
+ * ------------------
+ * コンソールのルート。概要・地図・アーカイブ・承認・配信判定のタブを切り替える。
+ * ------------------
+ */
 export function App() {
   const [tab, setTab] = useState<Tab>(tabFromHash);
   const [events, setEvents] = useState<EventDto[]>([]);

@@ -131,7 +131,11 @@ describe('console hardening', () => {
   test('event ordering compares instants, not timestamp strings', () => {
     const a = ev({id: 'a', occurredAt: '2026-12-12T10:00:00+09:00'});
     const b = ev({id: 'b', occurredAt: '2026-12-12T05:00:00Z'});
-    /* ------- b（05Z）は a（01Z）より新しい。 ----------- */
+    /*
+     * ------------------
+     * b（05Z）は a（01Z）より新しい。
+     * ------------------
+     */
     expect([a, b].sort(compareEvents).map(e => e.id)).toEqual(['b', 'a']);
   });
 

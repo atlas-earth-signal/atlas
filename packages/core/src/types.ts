@@ -1,4 +1,8 @@
-/** ------- 深刻度の全値。弱い順に並び、順位比較の基準になる。 ----------- */
+/**
+ * ------------------
+ * 深刻度の全値。弱い順に並び、順位比較の基準になる。
+ * ------------------
+ */
 export const SEVERITIES = Object.freeze([
   'info',
   'low',
@@ -6,7 +10,11 @@ export const SEVERITIES = Object.freeze([
   'high',
   'critical',
 ] as const);
-/** ------- イベント深刻度。配信閾値と承認ゲートの比較に使う。 ----------- */
+/**
+ * ------------------
+ * イベント深刻度。配信閾値と承認ゲートの比較に使う。
+ * ------------------
+ */
 export type Severity = (typeof SEVERITIES)[number];
 
 /* ------------------
@@ -17,7 +25,11 @@ export function severityRank(s: Severity): number {
   return SEVERITIES.indexOf(s);
 }
 
-/** ------- 値が既知の深刻度かどうかを判定する型ガード。 ----------- */
+/**
+ * ------------------
+ * 値が既知の深刻度かどうかを判定する型ガード。
+ * ------------------
+ */
 export function isSeverity(value: unknown): value is Severity {
   return (
     typeof value === 'string' &&
@@ -25,7 +37,11 @@ export function isSeverity(value: unknown): value is Severity {
   );
 }
 
-/** ------- 正規のイベント種別（34）。従来のATLAS設計から引き継いだ。 ----------- */
+/**
+ * ------------------
+ * 正規のイベント種別（34）。従来のATLAS設計から引き継いだ。
+ * ------------------
+ */
 export const KINDS = Object.freeze([
   'quake',
   'eew',
@@ -62,12 +78,20 @@ export const KINDS = Object.freeze([
   'global-alert',
   'tide-info',
 ] as const);
-/** ------- 正規のイベント種別。KINDS のいずれかである。 ----------- */
+/**
+ * ------------------
+ * 正規のイベント種別。KINDS のいずれかである。
+ * ------------------
+ */
 export type Kind = (typeof KINDS)[number];
 
 const KIND_ALIASES: Record<string, Kind> = {earthquake: 'quake'};
 
-/** ------- 種別表記を正規化する。別名 earthquake は quake、未知は null。 ----------- */
+/**
+ * ------------------
+ * 種別表記を正規化する。別名 earthquake は quake、未知は null。
+ * ------------------
+ */
 export function canonicalKind(kind: string | null | undefined): Kind | null {
   if (!kind) return null;
   const normalized = kind.trim().toLowerCase();
@@ -78,20 +102,36 @@ export function canonicalKind(kind: string | null | undefined): Kind | null {
     : null;
 }
 
-/** ------- 値が既知のイベント種別かどうかを判定する型ガード。 ----------- */
+/**
+ * ------------------
+ * 値が既知のイベント種別かどうかを判定する型ガード。
+ * ------------------
+ */
 export function isKind(value: unknown): value is Kind {
   return (
     typeof value === 'string' && (KINDS as readonly string[]).includes(value)
   );
 }
 
-/** ------- 報告時点の状態。active は継続中、resolved は終了を表す。 ----------- */
+/**
+ * ------------------
+ * 報告時点の状態。active は継続中、resolved は終了を表す。
+ * ------------------
+ */
 export type EventState = 'active' | 'resolved';
-/** ------- 保存時の遷移。new/updated/recovered/expired 以外は配信しない。 ----------- */
+/**
+ * ------------------
+ * 保存時の遷移。new/updated/recovered/expired 以外は配信しない。
+ * ------------------
+ */
 export type Lifecycle =
   'new' | 'updated' | 'unchanged' | 'recovered' | 'expired';
 
-/** ------- ingestアダプタが生成する正規化イベント。 ----------- */
+/**
+ * ------------------
+ * ingestアダプタが生成する正規化イベント。
+ * ------------------
+ */
 export interface EventInput {
   sourceId: string;
   externalId?: string | null;
@@ -110,7 +150,11 @@ export interface EventInput {
   metadata?: Record<string, unknown>;
 }
 
-/** ------- 保存済みイベント。id・指紋・受信時刻は store が確定させる。 ----------- */
+/**
+ * ------------------
+ * 保存済みイベント。id・指紋・受信時刻は store が確定させる。
+ * ------------------
+ */
 export interface AtlasEvent extends Required<Omit<EventInput, 'metadata'>> {
   id: string;
   fingerprint: string;
@@ -142,14 +186,22 @@ export interface AtlasEvent extends Required<Omit<EventInput, 'metadata'>> {
   sources?: IncidentSource[];
 }
 
-/** ------- 経路横断インシデント内の1経路の報告。 ----------- */
+/**
+ * ------------------
+ * 経路横断インシデント内の1経路の報告。
+ * ------------------
+ */
 export interface IncidentSource {
   sourceId: string;
   externalId: string | null;
   eventId: string;
   firstSeenAt: string;
   lastSeenAt: string;
-  /** ------- この経路の内容変更時刻。意味は AtlasEvent.updatedAt と同じ。 ----------- */
+  /**
+   * ------------------
+   * この経路の内容変更時刻。意味は AtlasEvent.updatedAt と同じ。
+   * ------------------
+   */
   updatedAt?: string;
   primary: boolean;
   representative: boolean;
@@ -174,10 +226,18 @@ export const REVIEW_STATUSES = Object.freeze([
   'reviewed',
   'final',
 ] as const);
-/** ------- 報告値の確定度。速報値・精査値・最終報のいずれかである。 ----------- */
+/**
+ * ------------------
+ * 報告値の確定度。速報値・精査値・最終報のいずれかである。
+ * ------------------
+ */
 export type ReviewStatus = (typeof REVIEW_STATUSES)[number];
 
-/** ------- metadata から確定度を読む。示されていなければ null（推測しない）。 ----------- */
+/**
+ * ------------------
+ * metadata から確定度を読む。示されていなければ null（推測しない）。
+ * ------------------
+ */
 export function reviewStatusOf(
   metadata: Record<string, unknown> | null | undefined,
 ): ReviewStatus | null {
@@ -187,7 +247,11 @@ export function reviewStatusOf(
     : null;
 }
 
-/** ------- マグニチュード尺度ラベル（mb、Mw、ML、芮氏規模等）。表示用に無害化済み。 ----------- */
+/**
+ * ------------------
+ * マグニチュード尺度ラベル（mb、Mw、ML、芮氏規模等）。表示用に無害化済み。
+ * ------------------
+ */
 export function magnitudeTypeOf(
   metadata: Record<string, unknown> | null | undefined,
 ): string | null {
@@ -200,7 +264,11 @@ export function magnitudeTypeOf(
   return /^(?=.*\p{L})[\p{L}\p{N}]{1,10}$/u.test(t) ? t : null;
 }
 
-/** ------- 確定度の日本語表示（速報値・精査値・最終報）。 ----------- */
+/**
+ * ------------------
+ * 確定度の日本語表示（速報値・精査値・最終報）。
+ * ------------------
+ */
 export function reviewStatusLabelJa(status: ReviewStatus): string {
   return status === 'preliminary'
     ? '速報値'
@@ -243,11 +311,19 @@ export function valueStatusNoteJa(
   }
 }
 
-/** ------- ソースの健全性。失敗は unknown とし「異常なし」と混同しない。 ----------- */
+/**
+ * ------------------
+ * ソースの健全性。失敗は unknown とし「異常なし」と混同しない。
+ * ------------------
+ */
 export type SourceHealth =
   'unknown' | 'ok' | 'error' | 'disabled' | 'not-implemented';
 
-/** ------- ソースごとの取得状態。連続失敗とサーキット開放時刻を含む。 ----------- */
+/**
+ * ------------------
+ * ソースごとの取得状態。連続失敗とサーキット開放時刻を含む。
+ * ------------------
+ */
 export interface SourceState {
   sourceId: string;
   health: SourceHealth;
@@ -261,17 +337,33 @@ export interface SourceState {
   lastItemCount: number | null;
 }
 
-/** ------- 配信キュー1件。payload は送信時点の確定内容である。 ----------- */
+/**
+ * ------------------
+ * 配信キュー1件。payload は送信時点の確定内容である。
+ * ------------------
+ */
 export interface DeliveryJob {
   id: string;
-  /** ------- 代表イベントid（ダイジェストでは最高深刻度の例）。 ----------- */
+  /**
+   * ------------------
+   * 代表イベントid（ダイジェストでは最高深刻度の例）。
+   * ------------------
+   */
   eventId: string;
   channel: 'webhook' | 'discord' | 'discord-bot';
   transition: Lifecycle | 'digest';
-  /** ------- "event"=単一イベント配信、"digest"=集約要約。 ----------- */
+  /**
+   * ------------------
+   * "event"=単一イベント配信、"digest"=集約要約。
+   * ------------------
+   */
   jobType: 'event' | 'digest';
   sourceId: string | null;
-  /** ------- 高深刻度迂回ジョブ。ソース別レート制限から除外される。 ----------- */
+  /**
+   * ------------------
+   * 高深刻度迂回ジョブ。ソース別レート制限から除外される。
+   * ------------------
+   */
   immediate: boolean;
   metadata: Record<string, unknown>;
   payload: string;
@@ -283,7 +375,11 @@ export interface DeliveryJob {
   sentAt: string | null;
 }
 
-/** ------- ダイジェスト集約ウィンドウに保持された1つのイベント遷移。 ----------- */
+/**
+ * ------------------
+ * ダイジェスト集約ウィンドウに保持された1つのイベント遷移。
+ * ------------------
+ */
 export interface DigestItem {
   id: string;
   bucketKey: string;
@@ -296,9 +392,17 @@ export interface DigestItem {
   region: string | null;
   occurredAt: string | null;
   initialSync: boolean;
-  /** ------- ダイジェスト送信前に回復/失効した（"occurred -> recovered"）。 ----------- */
+  /**
+   * ------------------
+   * ダイジェスト送信前に回復/失効した（"occurred -> recovered"）。
+   * ------------------
+   */
   offsetAt: string | null;
-  /** ------- この項目がソース別レート制限で延期された回数。 ----------- */
+  /**
+   * ------------------
+   * この項目がソース別レート制限で延期された回数。
+   * ------------------
+   */
   carriedCount: number;
   status: 'pending' | 'digested' | 'dropped-overflow' | 'suppressed-initial';
   windowEndsAt: string;
@@ -306,7 +410,11 @@ export interface DigestItem {
   createdAt: string;
 }
 
-/** ------- 配信判断の全種別。監査記録の decision 値として使う。 ----------- */
+/**
+ * ------------------
+ * 配信判断の全種別。監査記録の decision 値として使う。
+ * ------------------
+ */
 export const DELIVERY_DECISION_KINDS = Object.freeze([
   'immediate',
   'aggregated',
@@ -324,10 +432,18 @@ export const DELIVERY_DECISION_KINDS = Object.freeze([
   'duplicate-suppressed',
 ] as const);
 
-/** ------- 配信判断の種別。即時・集約・抑制・承認待ち等を区別する。 ----------- */
+/**
+ * ------------------
+ * 配信判断の種別。即時・集約・抑制・承認待ち等を区別する。
+ * ------------------
+ */
 export type DeliveryDecisionKind = (typeof DELIVERY_DECISION_KINDS)[number];
 
-/** ------- スロットリング/集約判断の監査記録（dry-run含む）。 ----------- */
+/**
+ * ------------------
+ * スロットリング/集約判断の監査記録（dry-run含む）。
+ * ------------------
+ */
 export interface DeliveryDecision {
   id: string;
   eventId: string | null;
@@ -338,21 +454,41 @@ export interface DeliveryDecision {
   decision: DeliveryDecisionKind;
   detail: string | null;
   jobId: string | null;
-  /** ------- 判断が生成した場合の、紐付く配信ジョブのステータス。 ----------- */
+  /**
+   * ------------------
+   * 判断が生成した場合の、紐付く配信ジョブのステータス。
+   * ------------------
+   */
   jobStatus: DeliveryJob['status'] | null;
-  /** ------- 紐付くジョブがdry-runとして記録された場合にtrue（実際には未送信）。 ----------- */
+  /**
+   * ------------------
+   * 紐付くジョブがdry-runとして記録された場合にtrue（実際には未送信）。
+   * ------------------
+   */
   dryRun: boolean | null;
   createdAt: string;
 }
 
-/** ------- バケットごとに集約した保留中ダイジェスト項目。運用者画面用。 ----------- */
+/**
+ * ------------------
+ * バケットごとに集約した保留中ダイジェスト項目。運用者画面用。
+ * ------------------
+ */
 export interface PendingDigestBucket {
   bucketKey: string;
   sourceId: string;
-  /** ------- バケット内の相異なる種別（初回同期バケットは種別を跨ぐ）。 ----------- */
+  /**
+   * ------------------
+   * バケット内の相異なる種別（初回同期バケットは種別を跨ぐ）。
+   * ------------------
+   */
   kinds: string[];
   count: number;
-  /** ------- ウィンドウ内で回復/失効した項目（オフセットの組）。 ----------- */
+  /**
+   * ------------------
+   * ウィンドウ内で回復/失効した項目（オフセットの組）。
+   * ------------------
+   */
   offsetCount: number;
   initialSyncCount: number;
   maxCarriedCount: number;
@@ -360,31 +496,55 @@ export interface PendingDigestBucket {
   oldestCreatedAt: string;
 }
 
-/** ------- APIロール。強い順: admin > operator > viewer > anonymous。 ----------- */
+/**
+ * ------------------
+ * APIロール。強い順: admin > operator > viewer > anonymous。
+ * ------------------
+ */
 export const ROLES = Object.freeze([
   'admin',
   'operator',
   'viewer',
   'anonymous',
 ] as const);
-/** ------- APIロール。admin が最強で anonymous が最弱である。 ----------- */
+/**
+ * ------------------
+ * APIロール。admin が最強で anonymous が最弱である。
+ * ------------------
+ */
 export type Role = (typeof ROLES)[number];
 
-/** ------- ロール比較用の数値順位（大きいほど権限が強い）。 ----------- */
+/**
+ * ------------------
+ * ロール比較用の数値順位（大きいほど権限が強い）。
+ * ------------------
+ */
 export function roleRank(role: Role): number {
   const index = ROLES.indexOf(role);
-  /* ------- 未知のロールは最弱。indexOf の -1 で最強に化けさせない。 ----------- */
+  /*
+   * ------------------
+   * 未知のロールは最弱。indexOf の -1 で最強に化けさせない。
+   * ------------------
+   */
   return index < 0 ? 0 : ROLES.length - index;
 }
 
-/** ------- 値が既知のAPIロールかどうかを判定する型ガード。 ----------- */
+/**
+ * ------------------
+ * 値が既知のAPIロールかどうかを判定する型ガード。
+ * ------------------
+ */
 export function isRole(value: unknown): value is Role {
   return (
     typeof value === 'string' && (ROLES as readonly string[]).includes(value)
   );
 }
 
-/** ------- 承認要求の状態。pending 以外は決定済みとして扱う。 ----------- */
+/**
+ * ------------------
+ * 承認要求の状態。pending 以外は決定済みとして扱う。
+ * ------------------
+ */
 export type ApprovalStatus = 'pending' | 'approved' | 'rejected' | 'expired';
 
 /**
@@ -403,28 +563,52 @@ export interface ApprovalRequest {
   severity: Severity;
   initialSync: boolean;
   status: ApprovalStatus;
-  /** ------- 遷移がゲートされた時に取ったイベントスナップショット。 ----------- */
+  /**
+   * ------------------
+   * 遷移がゲートされた時に取ったイベントスナップショット。
+   * ------------------
+   */
   event: AtlasEvent;
   createdAt: string;
-  /** ------- null=失効なし（ATLAS_APPROVAL_TTL_SEC=0）。 ----------- */
+  /**
+   * ------------------
+   * null=失効なし（ATLAS_APPROVAL_TTL_SEC=0）。
+   * ------------------
+   */
   expiresAt: string | null;
   decidedAt: string | null;
-  /** ------- 決定したロール。TTL失効の場合は "system"。 ----------- */
+  /**
+   * ------------------
+   * 決定したロール。TTL失効の場合は "system"。
+   * ------------------
+   */
   decidedByRole: Role | 'system' | null;
   decisionNote: string | null;
 }
 
-/** ------- 生ペイロードのメタデータ（本文は決して含まない）。運用者一覧用。 ----------- */
+/**
+ * ------------------
+ * 生ペイロードのメタデータ（本文は決して含まない）。運用者一覧用。
+ * ------------------
+ */
 export interface RawPayloadMeta {
   id: string;
   sourceId: string;
   fetchedAt: string;
   contentType: string | null;
-  /** ------- 保存本文サイズ（バイト）。ペイロードは保存時に1MB上限。 ----------- */
+  /**
+   * ------------------
+   * 保存本文サイズ（バイト）。ペイロードは保存時に1MB上限。
+   * ------------------
+   */
   byteLength: number;
 }
 
-/** ------- イベント種別に対するDiscordチャンネル購読（bot配信）。 ----------- */
+/**
+ * ------------------
+ * イベント種別に対するDiscordチャンネル購読（bot配信）。
+ * ------------------
+ */
 export interface DiscordSubscription {
   guildId: string | null;
   channelId: string;
@@ -443,25 +627,49 @@ export interface DiscordSubscription {
    送出されなかった遷移（リスナー不在・重複抑制・互換API無効）は
    compatSentAt が null のまま残る。
    ------------------ */
-/** ------- 配信時間の実測サンプル1件。時刻はいずれもISO 8601（UTC）。 ----------- */
+/**
+ * ------------------
+ * 配信時間の実測サンプル1件。時刻はいずれもISO 8601（UTC）。
+ * ------------------
+ */
 export interface DeliveryLatencySample {
   id: string;
   eventId: string;
   sourceId: string;
   kind: string;
   transition: string;
-  /** ------- 情報源時刻（発生／発表）。不明な種別・報告ではnull。 ----------- */
+  /**
+   * ------------------
+   * 情報源時刻（発生／発表）。不明な種別・報告ではnull。
+   * ------------------
+   */
   sourceAt: string | null;
-  /** ------- ATLASが内容変更を検知して保存した時刻（updatedAt）。 ----------- */
+  /**
+   * ------------------
+   * ATLASが内容変更を検知して保存した時刻（updatedAt）。
+   * ------------------
+   */
   detectedAt: string;
-  /** ------- 配信判定（即時・集約・抑制等）が確定した時刻。 ----------- */
+  /**
+   * ------------------
+   * 配信判定（即時・集約・抑制等）が確定した時刻。
+   * ------------------
+   */
   decidedAt: string;
-  /** ------- 互換APIのSSEフレームを最初に送出した時刻。未送出はnull。 ----------- */
+  /**
+   * ------------------
+   * 互換APIのSSEフレームを最初に送出した時刻。未送出はnull。
+   * ------------------
+   */
   compatSentAt: string | null;
   createdAt: string;
 }
 
-/** ------- 1段階分の所要時間集計（秒）。サンプルが無い段階はnull。 ----------- */
+/**
+ * ------------------
+ * 1段階分の所要時間集計（秒）。サンプルが無い段階はnull。
+ * ------------------
+ */
 export interface LatencyStageStats {
   count: number;
   medianSec: number | null;
@@ -469,17 +677,41 @@ export interface LatencyStageStats {
   maxSec: number | null;
 }
 
-/** ------- 種別ごとの配信時間集計。段階は情報源時刻を起点とする。 ----------- */
+/**
+ * ------------------
+ * 種別ごとの配信時間集計。段階は情報源時刻を起点とする。
+ * ------------------
+ */
 export interface KindLatencyStats {
   kind: string;
-  /** ------- 集計対象サンプル数（情報源時刻があり妥当な範囲のもの）。 ----------- */
+  /**
+   * ------------------
+   * 集計対象サンプル数（情報源時刻があり妥当な範囲のもの）。
+   * ------------------
+   */
   samples: number;
-  /** ------- 情報源時刻が無い／範囲外で集計から除いたサンプル数。 ----------- */
+  /**
+   * ------------------
+   * 情報源時刻が無い／範囲外で集計から除いたサンプル数。
+   * ------------------
+   */
   excluded: number;
-  /** ------- 情報源時刻→検知。 ----------- */
+  /**
+   * ------------------
+   * 情報源時刻→検知。
+   * ------------------
+   */
   detection: LatencyStageStats;
-  /** ------- 情報源時刻→配信判定。 ----------- */
+  /**
+   * ------------------
+   * 情報源時刻→配信判定。
+   * ------------------
+   */
   decision: LatencyStageStats;
-  /** ------- 情報源時刻→互換API送出。送出されたものだけが対象。 ----------- */
+  /**
+   * ------------------
+   * 情報源時刻→互換API送出。送出されたものだけが対象。
+   * ------------------
+   */
   compat: LatencyStageStats;
 }

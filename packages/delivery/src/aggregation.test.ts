@@ -60,7 +60,9 @@ describe('delivery aggregation', () => {
       expect(delivery.enqueue(makeEvent(), 'new', at(i % 30)).length).toBe(0);
     }
     expect(store.pendingDigestItems().length).toBe(1300);
-    // ------- ウィンドウ（最初の項目から60秒）はまだ閉じていない。 -----------
+    // ------------------
+    // ウィンドウ（最初の項目から60秒）はまだ閉じていない。
+    // ------------------
     expect((await delivery.processDue(at(59))).digests).toBe(0);
     const counts = await delivery.processDue(at(60));
     expect(counts.digests).toBe(1);
@@ -100,10 +102,16 @@ describe('delivery aggregation', () => {
       );
       immediate += jobs.length;
     }
-    expect(immediate).toBe(35); // ------- high 30件 + critical 5件、設計上イベント単位 -----------
+    // ------------------
+    // high 30件 + critical 5件、設計上イベント単位
+    // ------------------
+    expect(immediate).toBe(35);
     const counts = await delivery.processDue(at(61));
     expect(counts.digests).toBe(1);
-    expect(counts.dryRun).toBe(36); // ------- 即時35件 + ダイジェスト1件 -----------
+    // ------------------
+    // 即時35件 + ダイジェスト1件
+    // ------------------
+    expect(counts.dryRun).toBe(36);
     const digest = store.listDeliveries(100).find(j => j.jobType === 'digest');
     expect(digest!.metadata.total).toBe(700);
     store.close();
@@ -154,7 +162,9 @@ describe('delivery aggregation', () => {
       ATLAS_DELIVERY_RATE_LIMIT_WINDOW_SEC: '600',
       ATLAS_DELIVERY_DIGEST_WINDOW_SEC: '60',
     });
-    // ------- 3種別→3バケットだが、10分あたり配信は2件まで。 -----------
+    // ------------------
+    // 3種別→3バケットだが、10分あたり配信は2件まで。
+    // ------------------
     for (const kind of ['road-closure', 'river', 'flood'] as const) {
       delivery.enqueue(makeEvent({kind}), 'new', at(0));
     }
@@ -163,7 +173,9 @@ describe('delivery aggregation', () => {
     expect(counts.carried).toBe(1);
     expect(store.pendingDigestItems().length).toBe(1);
     expect(store.deliveryStats().decisions.carried).toBe(1);
-    // ------- レートウィンドウ内：再び繰り越し、破棄しない。 -----------
+    // ------------------
+    // レートウィンドウ内：再び繰り越し、破棄しない。
+    // ------------------
     counts = await delivery.processDue(at(660));
     expect(counts.digests).toBe(1);
     expect(store.pendingDigestItems().length).toBe(0);
@@ -196,7 +208,10 @@ describe('delivery aggregation', () => {
       ATLAS_DELIVERY_DIGEST_MAX_AGE_SEC: '300',
     });
     delivery.enqueue(makeEvent({kind: 'river'}), 'new', at(0));
-    await delivery.processDue(at(60)); // ------- 唯一のスロットを消費する -----------
+    // ------------------
+    // 唯一のスロットを消費する
+    // ------------------
+    await delivery.processDue(at(60));
     delivery.enqueue(makeEvent(), 'new', at(61));
     let counts = await delivery.processDue(at(121));
     expect(counts.carried).toBe(1);
@@ -366,7 +381,9 @@ describe('delivery aggregation', () => {
 describe('stale backlog immediate-bypass guard', () => {
   test('old high-severity event updated after initial sync is aggregated, not immediate', async () => {
     const {store, delivery, makeEvent} = setup();
-    // ------- 数か月前に発令された避難指示、初回同期で初めて検知。 -----------
+    // ------------------
+    // 数か月前に発令された避難指示、初回同期で初めて検知。
+    // ------------------
     const event = makeEvent({
       sourceId: 'evac-portal',
       kind: 'evacuation',
@@ -378,9 +395,14 @@ describe('stale backlog immediate-bypass guard', () => {
       delivery.enqueue(event, 'new', at(0), {initialSync: true}).length,
     ).toBe(0);
     await delivery.processDue(at(61));
-    // ------- 後のポーリング：内容が変化し、もはや初回同期ではない。 -----------
+    // ------------------
+    // 後のポーリング：内容が変化し、もはや初回同期ではない。
+    // ------------------
     const jobs = delivery.enqueue(event, 'updated', at(3600));
-    expect(jobs.length).toBe(0); // ------- 集約され、即時ではない -----------
+    // ------------------
+    // 集約され、即時ではない
+    // ------------------
+    expect(jobs.length).toBe(0);
     expect(store.deliveryStats().decisions.immediate ?? 0).toBe(0);
     expect(store.pendingDigestItems().length).toBe(1);
     store.close();
@@ -395,7 +417,9 @@ describe('stale backlog immediate-bypass guard', () => {
       title: '避難情報 和歌山市 レベル4',
       occurredAt: null,
     });
-    // ------- firstSeenAt = T0。41分後の更新で迂回してはならない。 -----------
+    // ------------------
+    // firstSeenAt = T0。41分後の更新で迂回してはならない。
+    // ------------------
     expect(delivery.enqueue(stale, 'updated', at(41 * 60)).length).toBe(0);
     const fresh = makeEvent({
       sourceId: 'wolfx-ws',
@@ -414,7 +438,9 @@ describe('stale backlog immediate-bypass guard', () => {
 describe('mass active-set closure delivery', () => {
   test('aggregateOnly recovery joins the digest even at high severity', async () => {
     const {store, delivery, makeEvent} = setup();
-    // ------- 新しい高重要度の避難解除：通常は即時。 -----------
+    // ------------------
+    // 新しい高重要度の避難解除：通常は即時。
+    // ------------------
     const single = makeEvent({
       sourceId: 'evac-yahoo',
       kind: 'evacuation',
@@ -425,7 +451,9 @@ describe('mass active-set closure delivery', () => {
     expect(
       delivery.enqueue(single, 'recovered', at(60)).length,
     ).toBeGreaterThan(0);
-    // ------- 大量閉鎖：同じ重要度だが、1件のダイジェストに集約。 -----------
+    // ------------------
+    // 大量閉鎖：同じ重要度だが、1件のダイジェストに集約。
+    // ------------------
     for (let i = 0; i < 30; i++) {
       const event = makeEvent({
         sourceId: 'evac-yahoo',
@@ -442,7 +470,9 @@ describe('mass active-set closure delivery', () => {
     expect(store.pendingDigestItems().length).toBe(30);
     const counts = await delivery.processDue(at(120 + 61));
     expect(counts.digests).toBe(1);
-    // ------- ドライラン：ダイジェストは記録され、送信されない。 -----------
+    // ------------------
+    // ドライラン：ダイジェストは記録され、送信されない。
+    // ------------------
     const digest = store.listDeliveries(10).find(j => j.jobType === 'digest');
     expect(digest?.status).toBe('dry-run');
     expect(digest?.metadata.recovered).toBe(30);
@@ -487,7 +517,9 @@ describe('cross-route duplicate suppression', () => {
     expect(suppressed?.eventId).toBe(duplicate.id);
     expect(suppressed?.detail).toContain(primary.id);
     expect(store.deliveryStats().decisions['duplicate-suppressed']).toBe(1);
-    // ------- 主ジョブのみ存在。processDue がドライランとして記録する。 -----------
+    // ------------------
+    // 主ジョブのみ存在。processDue がドライランとして記録する。
+    // ------------------
     const counts = await delivery.processDue(at(60));
     expect(counts.dryRun).toBe(1);
     store.close();

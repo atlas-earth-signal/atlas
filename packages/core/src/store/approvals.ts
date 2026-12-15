@@ -31,7 +31,11 @@ export abstract class ApprovalStore extends DeliveryStore {
     },
     now = new Date(),
   ): ApprovalRequest {
-    /* ------- 検索→挿入を直列化し、保留中要求の重複を作らない。 ----------- */
+    /*
+     * ------------------
+     * 検索→挿入を直列化し、保留中要求の重複を作らない。
+     * ------------------
+     */
     return this.transaction(() => this.createApprovalInner(input, now));
   }
 
@@ -137,7 +141,11 @@ export abstract class ApprovalStore extends DeliveryStore {
     note: string | null,
     now = new Date(),
   ): ApprovalRequest | null {
-    /* ------- 決定と監査記録を原子的に行う。 ----------- */
+    /*
+     * ------------------
+     * 決定と監査記録を原子的に行う。
+     * ------------------
+     */
     return this.transaction(() =>
       this.decideApprovalInner(id, status, role, note, now),
     );
@@ -182,7 +190,11 @@ export abstract class ApprovalStore extends DeliveryStore {
     return approval;
   }
 
-  /** ------- TTLを過ぎた保留中要求を失効させる（自動却下相当）。 ----------- */
+  /**
+   * ------------------
+   * TTLを過ぎた保留中要求を失効させる（自動却下相当）。
+   * ------------------
+   */
   expireApprovals(now = new Date()): ApprovalRequest[] {
     return this.transaction(() => this.expireApprovalsInner(now));
   }

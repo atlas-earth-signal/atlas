@@ -13,23 +13,31 @@
 export function redactSensitiveText(text: string): string {
   return (
     text
-      // ------- Discord/Slack式webhook URL: パストークンが秘密情報。 -----------
+      // ------------------
+      // Discord/Slack式webhook URL: パストークンが秘密情報。
+      // ------------------
       .replace(
         /(discord(?:app)?\.com\/api\/webhooks\/\d+\/)[^\s"'<>]+/gi,
         '$1[redacted]',
       )
       .replace(/(hooks\.slack\.com\/services\/)[^\s"'<>]+/gi, '$1[redacted]')
-      // ------- URLユーザー情報: scheme://user:pass@host -----------
+      // ------------------
+      // URLユーザー情報: scheme://user:pass@host
+      // ------------------
       .replace(
         /(\b[a-z][a-z0-9+.-]*:\/\/)[^\s/@:"'<>]+(?::[^\s/@:"'<>]*)?@/gi,
         '$1[redacted]@',
       )
-      // ------- 認証情報らしいクエリパラメータ。 -----------
+      // ------------------
+      // 認証情報らしいクエリパラメータ。
+      // ------------------
       .replace(
         /([?&](?:api[_-]?key|access[_-]?token|auth|token|secret|password|key)=)[^&\s"'<>]+/gi,
         '$1[redacted]',
       )
-      // ------- メッセージ内に引用されたAuthorizationヘッダー値。 -----------
+      // ------------------
+      // メッセージ内に引用されたAuthorizationヘッダー値。
+      // ------------------
       .replace(
         /\b(authorization\s*[:=]\s*)(?:Bearer|Bot|Basic|Digest)\s+[^\s,;"'<>]+/gi,
         '$1[redacted]',
@@ -38,9 +46,13 @@ export function redactSensitiveText(text: string): string {
         /\b(Bearer|Bot|Basic)\s+[A-Za-z0-9._~+/=-]{8,}/g,
         '$1 [redacted]',
       )
-      // ------- Cookieヘッダー（セッション値を含む）。 -----------
+      // ------------------
+      // Cookieヘッダー（セッション値を含む）。
+      // ------------------
       .replace(/\b((?:set-)?cookie\s*[:=]\s*)[^\r\n]+/gi, '$1[redacted]')
-      // ------- JWT形式（ヘッダー名なしで引用された場合）。 -----------
+      // ------------------
+      // JWT形式（ヘッダー名なしで引用された場合）。
+      // ------------------
       .replace(
         /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g,
         '[redacted]',
@@ -54,7 +66,9 @@ export function redactSensitiveText(text: string): string {
         /([A-Za-z0-9_-]*(?:api[_-]?key|access[_-]?token|auth[_-]?token|token|secret|password|passwd|credential|private[_-]?key)[A-Za-z0-9_-]*)(\s*[:=]\s*)[^\s,;"'<>]+/gi,
         '$1$2[redacted]',
       )
-      // ------- x-api-key等のヘッダー形式。 -----------
+      // ------------------
+      // x-api-key等のヘッダー形式。
+      // ------------------
       .replace(
         /\b(x-(?:api-key|auth-token|access-token)\s*[:=]\s*)[^\s,;"'<>]+/gi,
         '$1[redacted]',
@@ -62,7 +76,11 @@ export function redactSensitiveText(text: string): string {
   );
 }
 
-/** ------- Error -> 秘匿化メッセージ。ログと運用者向けAPIに安全。 ----------- */
+/**
+ * ------------------
+ * Error -> 秘匿化メッセージ。ログと運用者向けAPIに安全。
+ * ------------------
+ */
 export function safeErrorMessage(err: unknown): string {
   return redactSensitiveText(err instanceof Error ? err.message : String(err));
 }

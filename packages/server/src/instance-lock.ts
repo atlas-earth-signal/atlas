@@ -36,7 +36,11 @@ export interface InstanceLock {
   release(): void;
 }
 
-/* ------- pid未書き込みロックを生存中とみなす猶予（ms）。 ----------- */
+/*
+ * ------------------
+ * pid未書き込みロックを生存中とみなす猶予（ms）。
+ * ------------------
+ */
 const EMPTY_LOCK_GRACE_MS = 5_000;
 
 function pidAlive(pid: number): boolean {
@@ -48,7 +52,11 @@ function pidAlive(pid: number): boolean {
   }
 }
 
-/** ------- DBパスに対する多重起動ロックを取得する。保持者が生きていれば例外を投げる。 ----------- */
+/**
+ * ------------------
+ * DBパスに対する多重起動ロックを取得する。保持者が生きていれば例外を投げる。
+ * ------------------
+ */
 export function acquireInstanceLock(dbPath: string): InstanceLock | null {
   if (dbPath === ':memory:') return null;
   const path = `${dbPath}.lock`;
@@ -75,7 +83,11 @@ export function acquireInstanceLock(dbPath: string): InstanceLock | null {
               unlinkSync(path);
             }
           } catch {
-            /* ------- 既にない ----------- */
+            /*
+             * ------------------
+             * 既にない
+             * ------------------
+             */
           }
         },
       };
@@ -90,7 +102,11 @@ export function acquireInstanceLock(dbPath: string): InstanceLock | null {
         mtimeMs = st.mtimeMs;
         holder = Number(readFileSync(path, 'utf8').trim());
       } catch {
-        /* ------- 読めない。再試行で表面化する ----------- */
+        /*
+         * ------------------
+         * 読めない。再試行で表面化する
+         * ------------------
+         */
       }
       if (holder === process.pid) {
         throw new Error(
@@ -139,18 +155,30 @@ export function acquireInstanceLock(dbPath: string): InstanceLock | null {
           try {
             renameSync(aside, path);
           } catch {
-            /* ------- 戻せない場合は残す ----------- */
+            /*
+             * ------------------
+             * 戻せない場合は残す
+             * ------------------
+             */
           }
         }
       } catch {
-        /* ------- 次の試行で表面化する ----------- */
+        /*
+         * ------------------
+         * 次の試行で表面化する
+         * ------------------
+         */
       }
     }
   }
   throw new Error(`インスタンスロック（${path}）を取得できませんでした。`);
 }
 
-/** ------- ロックファイルが存在するかだけを見る（保持者の生死は見ない）。 ----------- */
+/**
+ * ------------------
+ * ロックファイルが存在するかだけを見る（保持者の生死は見ない）。
+ * ------------------
+ */
 export function instanceLockExists(dbPath: string): boolean {
   return dbPath !== ':memory:' && existsSync(`${dbPath}.lock`);
 }
@@ -159,7 +187,11 @@ export function instanceLockExists(dbPath: string): boolean {
    ロック保持者が生存しているか。復元スクリプト等が、稼働中
    サーバーのDBへ書き込む前に確認するために使う。
    ------------------ */
-/** ------- ロック保持プロセスが生きているか。復元前に稼働中DBを避けるために使う。 ----------- */
+/**
+ * ------------------
+ * ロック保持プロセスが生きているか。復元前に稼働中DBを避けるために使う。
+ * ------------------
+ */
 export function instanceLockHolderAlive(dbPath: string): boolean {
   if (dbPath === ':memory:') return false;
   try {

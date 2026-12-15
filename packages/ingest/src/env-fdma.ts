@@ -24,16 +24,26 @@ import {
  * ------------------------------------------------------------------
  */
 
-/** ------- 全角数字 -> 半角。報告タイトル用（共通実装）。 ----------- */
+/**
+ * ------------------
+ * 全角数字 -> 半角。報告タイトル用（共通実装）。
+ * ------------------
+ */
 const normalizeFullWidthDigits = normalizeDigits;
 
-/** ------- 令和N年M月D日 -> ISO 日付（JST 真夜中）、または null。 ----------- */
+/**
+ * ------------------
+ * 令和N年M月D日 -> ISO 日付（JST 真夜中）、または null。
+ * ------------------
+ */
 function reiwaDateIso(year: string, month: string, day: string): string | null {
   const reiwaYear = Number(year);
   if (!Number.isInteger(reiwaYear) || reiwaYear < 1 || reiwaYear > 99) {
     return null;
   }
-  // ------- 実在する暦日だけを通す（2月31日等を弾く）。 -----------
+  // ------------------
+  // 実在する暦日だけを通す（2月31日等を弾く）。
+  // ------------------
   return jstIsoOrNull(2018 + reiwaYear, Number(month), Number(day));
 }
 
@@ -76,7 +86,10 @@ function parseFdmaIndex(html: string): FdmaIndexEntry[] {
     /<a href="(\/disaster\/info\/items\/[^"]+\.pdf)"[^>]*>([\s\S]*?)<\/a>/g,
   )) {
     const path = m[1]!;
-    if (seen.has(path)) continue; // ------- インデックスは各報告を2回掲載する -----------
+    // ------------------
+    // インデックスは各報告を2回掲載する
+    // ------------------
+    if (seen.has(path)) continue;
     seen.add(path);
     const title = capText(
       normalizeFullWidthDigits(
@@ -161,7 +174,11 @@ function validateExtraction(value: unknown): FdmaReportExtraction {
   };
 }
 
-/** ------- 消防庁 災害情報一覧のアダプタ。直近報はPDF被害表も検証する。 ----------- */
+/**
+ * ------------------
+ * 消防庁 災害情報一覧のアダプタ。直近報はPDF被害表も検証する。
+ * ------------------
+ */
 export const fdmaAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
   id: 'fdma',
   pollIntervalSec: 3600,
@@ -173,7 +190,9 @@ export const fdmaAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
       .filter(e => {
         if (e.occurredAt === null) return true;
         const age = ctx.now.getTime() - Date.parse(e.occurredAt);
-        // ------- 未来日付の報告を「直近」として取得しない。 -----------
+        // ------------------
+        // 未来日付の報告を「直近」として取得しない。
+        // ------------------
         return age >= -86400_000 && age <= FDMA_RECENT_MS;
       })
       .slice(0, FDMA_MAX_PDFS_PER_POLL);
@@ -187,7 +206,9 @@ export const fdmaAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
         return;
       }
       try {
-        // ------- 上限付きで読みながら判定する（全量読んでから捨てない）。 -----------
+        // ------------------
+        // 上限付きで読みながら判定する（全量読んでから捨てない）。
+        // ------------------
         const data = await fetchBytes(
           ctx,
           pdfUrl,
@@ -198,7 +219,9 @@ export const fdmaAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
         FDMA_PDF_CACHE.set(cacheKey, extraction);
         reports[entry.path] = extraction;
       } catch {
-        // ------- 1報告の PDF が失敗しても、そのイベントは見出しのみのまま。 -----------
+        // ------------------
+        // 1報告の PDF が失敗しても、そのイベントは見出しのみのまま。
+        // ------------------
       }
     });
     return {
@@ -207,7 +230,9 @@ export const fdmaAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
     };
   },
   parse(raw) {
-    // ------- 旧生ペイロードはインデックス HTML のみである。 -----------
+    // ------------------
+    // 旧生ペイロードはインデックス HTML のみである。
+    // ------------------
     const bundle = raw.trimStart().startsWith('{') ? obj(parseJson(raw)) : null;
     const indexHtml = bundle ? str(bundle.indexHtml) : raw;
     if (!indexHtml) {

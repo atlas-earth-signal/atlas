@@ -18,7 +18,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm audit --audit-level=high
-      # ------- verifyにはcheck-public（作業ツリーの秘密情報／個人情報スキャン）が含まれる -----------
+      # ------------------
+      # verifyにはcheck-public（作業ツリーの秘密情報／個人情報スキャン）が含まれる
+      # ------------------
       - run: npm run verify
   secret-history-scan:
     # ------------------------------------------------------------------

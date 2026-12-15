@@ -32,7 +32,11 @@ describe('SseFrameQueue', () => {
   test('synchronous burst over 1000 frames is kept in order', () => {
     let stalls = 0;
     const queue = new SseFrameQueue({onStall: () => stalls++});
-    /* ------- pullが回らない同一tickで1,500件を一括投入する ----------- */
+    /*
+     * ------------------
+     * pullが回らない同一tickで1,500件を一括投入する
+     * ------------------
+     */
     for (let i = 0; i < 1500; i++) queue.push(`event: x\ndata: ${i}\n\n`);
     expect(queue.length).toBe(1500);
     expect(stalls).toBe(0);
@@ -61,7 +65,11 @@ describe('SseFrameQueue', () => {
     byFrames.push('b');
     byFrames.push('c');
     expect(() => byFrames.push('d')).toThrow();
-    /* ------- 拒否されたフレームは投入されていない ----------- */
+    /*
+     * ------------------
+     * 拒否されたフレームは投入されていない
+     * ------------------
+     */
     expect(byFrames.length).toBe(3);
     byFrames.dispose();
 
@@ -76,7 +84,11 @@ describe('SseFrameQueue', () => {
     expect(byBytes.length).toBe(1);
     byBytes.dispose();
 
-    /* ------- 既定のハード上限は実測最大バーストより十分大きい ----------- */
+    /*
+     * ------------------
+     * 既定のハード上限は実測最大バーストより十分大きい
+     * ------------------
+     */
     expect(SSE_HARD_FRAME_LIMIT).toBeGreaterThan(3091);
     expect(SSE_HARD_BYTE_LIMIT).toBeGreaterThan(1024 * 1024);
     expect(SSE_SOFT_FRAME_LIMIT).toBe(100);
@@ -124,7 +136,11 @@ describe('SseFrameQueue', () => {
   });
 
   test('small backlog with no draining is also stalled', async () => {
-    /* ------- ソフト上限以下でも読まない接続は有界に終了する ----------- */
+    /*
+     * ------------------
+     * ソフト上限以下でも読まない接続は有界に終了する
+     * ------------------
+     */
     let stalls = 0;
     const queue = new SseFrameQueue({
       onStall: () => stalls++,
@@ -133,13 +149,21 @@ describe('SseFrameQueue', () => {
     });
     queue.push('frame-0');
     queue.push('frame-1');
-    /* ------- 上限以下は無排出判定10回（猶予30ms×10）で切断 ----------- */
+    /*
+     * ------------------
+     * 上限以下は無排出判定10回（猶予30ms×10）で切断
+     * ------------------
+     */
     await sleep(150);
     expect(stalls).toBe(0);
     await waitFor(() => stalls === 1);
     queue.dispose();
 
-    /* ------- ハートビート1件だけが読まれない場合も同様 ----------- */
+    /*
+     * ------------------
+     * ハートビート1件だけが読まれない場合も同様
+     * ------------------
+     */
     let heartbeatStalls = 0;
     const idle = new SseFrameQueue({
       onStall: () => heartbeatStalls++,
@@ -158,11 +182,19 @@ describe('SseFrameQueue', () => {
       stallGraceMs: 40,
     });
     for (let i = 0; i < 100; i++) queue.push(`frame-${i}`);
-    /* ------- ソフト上限分以上を排出したので猶予が延長される ----------- */
+    /*
+     * ------------------
+     * ソフト上限分以上を排出したので猶予が延長される
+     * ------------------
+     */
     for (let i = 0; i < 15; i++) queue.shift();
     await sleep(70);
     expect(stalls).toBe(0);
-    /* ------- その後排出が止まれば次の猶予満了で切断される ----------- */
+    /*
+     * ------------------
+     * その後排出が止まれば次の猶予満了で切断される
+     * ------------------
+     */
     await waitFor(() => stalls === 1);
     queue.dispose();
   });

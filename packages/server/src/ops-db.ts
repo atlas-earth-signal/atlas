@@ -40,7 +40,11 @@ export const EXPECTED_TABLES = [
   'schema_migrations',
 ] as const;
 
-/** ------- DBファイルの検査結果。整合性・スキーマ版・テーブル件数・sha256を含む。 ----------- */
+/**
+ * ------------------
+ * DBファイルの検査結果。整合性・スキーマ版・テーブル件数・sha256を含む。
+ * ------------------
+ */
 export interface DbReport {
   path: string;
   sizeBytes: number;
@@ -54,14 +58,22 @@ export interface DbReport {
   sha256: string;
 }
 
-/** ------- バックアップ作成の結果。バックアップとマニフェストのパス、検査結果を持つ。 ----------- */
+/**
+ * ------------------
+ * バックアップ作成の結果。バックアップとマニフェストのパス、検査結果を持つ。
+ * ------------------
+ */
 export interface BackupResult {
   backupPath: string;
   manifestPath: string;
   report: DbReport;
 }
 
-/* ------- DB全体をメモリへ読まずチャンク単位でハッシュする ----------- */
+/*
+ * ------------------
+ * DB全体をメモリへ読まずチャンク単位でハッシュする
+ * ------------------
+ */
 function sha256File(path: string): string {
   const hash = createHash('sha256');
   const fd = openSync(path, 'r');
@@ -82,7 +94,11 @@ function sqlStringLiteral(value: string): string {
   return `'${value.replaceAll("'", "''")}'`;
 }
 
-/** ------- 変更せずにデータベースファイルを調べる（読み取り専用オープン）。 ----------- */
+/**
+ * ------------------
+ * 変更せずにデータベースファイルを調べる（読み取り専用オープン）。
+ * ------------------
+ */
 export function inspectDb(path: string): DbReport {
   const abs = resolve(path);
   if (!existsSync(abs)) {
@@ -163,7 +179,11 @@ export function inspectDb(path: string): DbReport {
   }
 }
 
-/** ------- レポートが使用可能なATLAS DBを表していない限り日本語エラーを投げる。 ----------- */
+/**
+ * ------------------
+ * レポートが使用可能なATLAS DBを表していない限り日本語エラーを投げる。
+ * ------------------
+ */
 export function assertUsableDb(report: DbReport, role: string): void {
   if (report.integrity !== 'ok') {
     throw new Error(
@@ -225,7 +245,11 @@ export function backupDb(sourcePath: string, destPath: string): BackupResult {
       tool: 'atlas backup-db',
       createdAt: new Date().toISOString(),
       createdAtJst: jstIso(new Date()),
-      /* ------- 実パスは共有時に個人インフラ情報になるため名前だけ ----------- */
+      /*
+       * ------------------
+       * 実パスは共有時に個人インフラ情報になるため名前だけ
+       * ------------------
+       */
       sourceFile: basename(src),
       backupFile: basename(dest),
       sizeBytes: report.sizeBytes,
@@ -233,30 +257,50 @@ export function backupDb(sourcePath: string, destPath: string): BackupResult {
       schemaVersion: report.schemaVersion,
       tables: report.tables,
     };
-    /* ------- 既存マニフェストを黙って上書きしない ----------- */
+    /*
+     * ------------------
+     * 既存マニフェストを黙って上書きしない
+     * ------------------
+     */
     writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, {
       flag: 'wx',
     });
     return {backupPath: dest, manifestPath, report};
   } catch (err) {
-    /* ------- 不完全なバックアップ／マニフェストを残さない ----------- */
+    /*
+     * ------------------
+     * 不完全なバックアップ／マニフェストを残さない
+     * ------------------
+     */
     rmSync(dest, {force: true});
     rmSync(manifestPath, {force: true});
     throw err;
   }
 }
 
-/** ------- JSTタイムスタンプ付き既定バックアップファイル名。 ----------- */
+/**
+ * ------------------
+ * JSTタイムスタンプ付き既定バックアップファイル名。
+ * ------------------
+ */
 export function defaultBackupName(now: Date = new Date()): string {
   const stamp = jstIso(now).replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
   return `atlas-backup-${stamp}.db`;
 }
 
-/** ------- 復元の結果。復元先・検査結果・置き換えた旧DBの安全コピーのパスを持つ。 ----------- */
+/**
+ * ------------------
+ * 復元の結果。復元先・検査結果・置き換えた旧DBの安全コピーのパスを持つ。
+ * ------------------
+ */
 export interface RestoreResult {
   targetPath: string;
   report: DbReport;
-  /** ------- 置き換えられたDBの安全コピー（存在した場合）。 ----------- */
+  /**
+   * ------------------
+   * 置き換えられたDBの安全コピー（存在した場合）。
+   * ------------------
+   */
   safetyCopyPath: string | null;
 }
 
@@ -339,12 +383,18 @@ export function restoreDb(
         db.close();
       }
     } catch {
-      // ------- 対象は置き換え中の破損ファイルかもしれない。生バイトを保持する。 -----------
+      // ------------------
+      // 対象は置き換え中の破損ファイルかもしれない。生バイトを保持する。
+      // ------------------
       rmSync(safetyCopyPath, {force: true});
       copyFileSync(target, safetyCopyPath);
     }
   }
-  /* ------- 予測可能な一時ファイル名を使わない（symlink競合対策） ----------- */
+  /*
+   * ------------------
+   * 予測可能な一時ファイル名を使わない（symlink競合対策）
+   * ------------------
+   */
   const tmp = join(
     dirname(target),
     `.${basename(target)}.restore-${process.pid}-${randomUUID()}.tmp`,
@@ -370,7 +420,11 @@ export function restoreDb(
     for (const [, asidePath] of moved) rmSync(asidePath, {force: true});
     return {targetPath: target, report: restored, safetyCopyPath};
   } catch (err) {
-    /* ------- 検証失敗時は安全コピーとWALから旧状態へ戻す ----------- */
+    /*
+     * ------------------
+     * 検証失敗時は安全コピーとWALから旧状態へ戻す
+     * ------------------
+     */
     rmSync(tmp, {force: true});
     if (safetyCopyPath && existsSync(safetyCopyPath)) {
       rmSync(target, {force: true});
@@ -383,7 +437,11 @@ export function restoreDb(
   }
 }
 
-/** ------- 復元ドリルの結果。復元後に見えるイベント数と配信待ちジョブの残存確認を含む。 ----------- */
+/**
+ * ------------------
+ * 復元ドリルの結果。復元後に見えるイベント数と配信待ちジョブの残存確認を含む。
+ * ------------------
+ */
 export interface DrillResult {
   backupPath: string;
   restoredPath: string;

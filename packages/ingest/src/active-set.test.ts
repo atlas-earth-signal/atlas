@@ -113,7 +113,9 @@ describe('active-set closure (scheduler)', () => {
     expect((resolved[0]!.metadata.closure as {reason: string}).reason).toBe(
       'active-set-absent',
     );
-    // ------- lastSeenAt はイベントを最後に実際に確認した時刻のまま残る。 -----------
+    // ------------------
+    // lastSeenAt はイベントを最後に実際に確認した時刻のまま残る。
+    // ------------------
     expect(resolved[0]!.lastSeenAt).toBe(at(0).toISOString());
     expect(seen.filter(s => s.transition === 'recovered').length).toBe(1);
     store.close();
@@ -154,7 +156,9 @@ describe('active-set closure (scheduler)', () => {
     const result = await scheduler.runSource(adapter, at(10), true);
     expect(result.ok).toBe(true);
     expect(result.partialErrors?.length).toBe(1);
-    // ------- 読めた docomo は閉じ、不明な softbank は残る。 -----------
+    // ------------------
+    // 読めた docomo は閉じ、不明な softbank は残る。
+    // ------------------
     expect(store.listEvents({status: 'active'}).map(e => e.region)).toEqual([
       '大阪府',
     ]);
@@ -196,7 +200,9 @@ describe('active-set closure (scheduler)', () => {
         events: [evac('01', '札幌市'), evac('02', '青森市')],
         coverage: {scopes: ['pref:01', 'pref:02'], complete: false},
       },
-      // ------- 今回のポーリングで読めたのは北海道のみで、札幌は消えている。 -----------
+      // ------------------
+      // 今回のポーリングで読めたのは北海道のみで、札幌は消えている。
+      // ------------------
       {events: [], coverage: {scopes: ['pref:01'], complete: false}},
     ]);
     const {store, scheduler} = harness(adapter);
@@ -232,8 +238,14 @@ describe('active-set closure (scheduler)', () => {
     const few = many.slice(0, 10);
     const adapter = fakeAdapter('telecom-outage', [
       {events: many},
-      {events: few}, // ------- 30 -> 10: 保留 -----------
-      {events: few}, // ------- 一貫しているため残り20件を閉じる -----------
+      // ------------------
+      // 30 -> 10: 保留
+      // ------------------
+      {events: few},
+      // ------------------
+      // 一貫しているため残り20件を閉じる
+      // ------------------
+      {events: few},
     ]);
     const {store, scheduler} = harness(adapter);
     await scheduler.runSource(adapter, at(0), true);
@@ -251,7 +263,10 @@ describe('active-set closure (scheduler)', () => {
     const many = Array.from({length: 100}, (_, i) => outage(`地域${i}`));
     const adapter = fakeAdapter('telecom-outage', [
       {events: many},
-      {events: many.slice(0, 70)}, // ------- 30件閉じ、減少率0.7のため保留しない -----------
+      // ------------------
+      // 30件閉じ、減少率0.7のため保留しない
+      // ------------------
+      {events: many.slice(0, 70)},
     ]);
     const {store, scheduler, seen} = harness(adapter);
     await scheduler.runSource(adapter, at(0), true);
@@ -277,7 +292,9 @@ describe('active-set closure (scheduler)', () => {
   });
 
   test('non-active-set sources never close by absence', async () => {
-    // ------- usgs は上限付き履歴リスト。不在は入替えであり復旧ではない。 -----------
+    // ------------------
+    // usgs は上限付き履歴リスト。不在は入替えであり復旧ではない。
+    // ------------------
     const adapter: SourceAdapter = {
       id: 'usgs',
       pollIntervalSec: 60,
@@ -326,7 +343,10 @@ describe('active-set closure (store rules)', () => {
       ).event;
     const inScope = mk('a', 'mlit:81');
     const nexco = mk('b', 'nexco-east');
-    const unscoped = mk('c'); // ------- scopeKey なしの行 -----------
+    // ------------------
+    // scopeKey なしの行
+    // ------------------
+    const unscoped = mk('c');
     const otherKind = store.upsertEvent(
       {
         sourceId: 'mlit-road',
@@ -339,7 +359,9 @@ describe('active-set closure (store rules)', () => {
       at(0),
     ).event;
 
-    // ------- 部分取得: 対象範囲内のスコープだけを閉じる。 -----------
+    // ------------------
+    // 部分取得: 対象範囲内のスコープだけを閉じる。
+    // ------------------
     let closed = store.closeMissingActiveSetEvents({
       sourceId: 'mlit-road',
       kinds: ['road-closure'],
@@ -354,7 +376,9 @@ describe('active-set closure (store rules)', () => {
     expect(store.getEvent(unscoped.id)!.status).toBe('active');
     expect(store.getEvent(otherKind.id)!.status).toBe('active');
 
-    // ------- 対象スコープを全て取得: unscoped は閉じ、NEXCO はまだ閉じない。 -----------
+    // ------------------
+    // 対象スコープを全て取得: unscoped は閉じ、NEXCO はまだ閉じない。
+    // ------------------
     closed = store.closeMissingActiveSetEvents({
       sourceId: 'mlit-road',
       kinds: ['road-closure'],
@@ -408,7 +432,10 @@ describe('active-set closure (store rules)', () => {
       },
       at(0),
     ).event;
-    const expired = store.expireStaleEvents(staleExpireRules(), at(60 * 80)); // ------- 80時間後: 警告用セーフティネットは72時間 -----------
+    // ------------------
+    // 80時間後: 警告用セーフティネットは72時間
+    // ------------------
+    const expired = store.expireStaleEvents(staleExpireRules(), at(60 * 80));
     expect(expired.map(e => e.id)).toEqual([old.id]);
     expect(store.getEvent(fresh.id)!.status).toBe('active');
     expect(store.getEvent(otherSource.id)!.status).toBe('active');
@@ -503,8 +530,14 @@ describe('active-set catalogue and adapter coverage', () => {
     const bundle = JSON.stringify({
       pages: [
         {prefCode: '01', html: '<p>現在、避難情報はありません</p>'},
-        {prefCode: '02', html: '<div id="citylist"></div>'}, // ------- 読み取り不可 -----------
-        {prefCode: '03', html: '<html>maintenance</html>'}, // ------- 認識不可 -----------
+        // ------------------
+        // 読み取り不可
+        // ------------------
+        {prefCode: '02', html: '<div id="citylist"></div>'},
+        // ------------------
+        // 認識不可
+        // ------------------
+        {prefCode: '03', html: '<html>maintenance</html>'},
       ],
     });
     const parsed = evacYahooAdapter.parseActiveSet!(bundle);
@@ -535,7 +568,9 @@ describe('active-set catalogue and adapter coverage', () => {
   });
 
   test('power-outage: coverage is parsed operator scopes only', () => {
-    // ------- 障害のない事業者スコープが1つ。その他は全て不在。 -----------
+    // ------------------
+    // 障害のない事業者スコープが1つ。その他は全て不在。
+    // ------------------
     const bundle = JSON.stringify({
       fetchedAt: '2026-12-12T01:00:00.000Z',
       feeds: [

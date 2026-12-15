@@ -31,7 +31,11 @@ type LoadState =
   | {status: 'error'; message: string}
   | {status: 'ok'; data: DeliveryDecisionsResponse};
 
-/** ------- 配信判定画面。判定カウンタ・集約待ちグループ・判定履歴を表示する。 ----------- */
+/**
+ * ------------------
+ * 配信判定画面。判定カウンタ・集約待ちグループ・判定履歴を表示する。
+ * ------------------
+ */
 export function DeliveryView({
   sourceNames,
 }: {
@@ -64,7 +68,11 @@ export function DeliveryView({
       }
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const raw: unknown = await res.json();
-      /* ------- 形の壊れた応答でも画面を落とさず空として扱う。 ----------- */
+      /*
+       * ------------------
+       * 形の壊れた応答でも画面を落とさず空として扱う。
+       * ------------------
+       */
       const stats = isRecord(raw) && isRecord(raw.stats) ? raw.stats : {};
       const items = itemsOf<DeliveryDecisionsResponse['items'][number]>(raw);
       setState({

@@ -19,10 +19,16 @@ import type {Obj} from './shared.ts';
  * ------------------------------------------------------------------
  */
 
-/* ------- 川の防災情報（MLIT 河川水位） ----------- */
+/*
+ * ------------------
+ * 川の防災情報（MLIT 河川水位）
+ * ------------------
+ */
 const KAWABOU_FILES = 'https://www.river.go.jp/kawabou/file/files';
 const KAWABOU_SYSTEM = 'https://www.river.go.jp/kawabou/file/system';
-// ------- 都道府県コード（北海道は101-105に分割、その他は prefNo*100+1）。 -----------
+// ------------------
+// 都道府県コード（北海道は101-105に分割、その他は prefNo*100+1）。
+// ------------------
 const KAWABOU_PREF_CODES: number[] = [
   101,
   102,
@@ -38,11 +44,15 @@ const KAWABOU_SHARD_COUNT = 5;
 // 得られる最も具体的な可読地域である。
 // -----------------------------------------------------------------
 function kawabouPrefectureName(prefCode: number): string | null {
-  // ------- 北海道サブコード101-105、その他は prefNo*100+1。 -----------
+  // ------------------
+  // 北海道サブコード101-105、その他は prefNo*100+1。
+  // ------------------
   const prefNo = prefCode < 200 ? 1 : Math.floor(prefCode / 100);
   return PREFECTURE_NAMES[prefNo - 1] ?? null;
 }
-// ------- 超過レベルコード（stgOvlvl）-> 状態名。高い順。 -----------
+// ------------------
+// 超過レベルコード（stgOvlvl）-> 状態名。高い順。
+// ------------------
 const KAWABOU_LEVEL_STATES: [number, string][] = [
   [90, '氾濫発生水位超過'],
   [70, '氾濫危険水位超過'],
@@ -58,7 +68,11 @@ function kawabouStateName(ovlvl: number): string {
   return '平常';
 }
 
-/** ------- "2026/12/10 00:35" -> rsyslist 日付パス "20261210/0030/"（10分切り捨て）。 ----------- */
+/**
+ * ------------------
+ * "2026/12/10 00:35" -> rsyslist 日付パス "20261210/0030/"（10分切り捨て）。
+ * ------------------
+ */
 function kawabouDatePath(crntObsTime: unknown): string {
   const m =
     typeof crntObsTime === 'string'
@@ -71,7 +85,11 @@ function kawabouDatePath(crntObsTime: unknown): string {
   return `${m[1]}${m[2]}${m[3]}/${m[4]}${String(minute).padStart(2, '0')}/`;
 }
 
-/** ------- 観測時刻 "2026/12/10 00:30"（JST）-> ISO 8601、または null。 ----------- */
+/**
+ * ------------------
+ * 観測時刻 "2026/12/10 00:30"（JST）-> ISO 8601、または null。
+ * ------------------
+ */
 function kawabouObsTimeIso(obsTime: unknown): string | null {
   const m =
     typeof obsTime === 'string'
@@ -80,7 +98,11 @@ function kawabouObsTimeIso(obsTime: unknown): string | null {
   return m ? jstIsoOrNull(+m[1]!, +m[2]!, +m[3]!, +m[4]!, +m[5]!) : null;
 }
 
-/** ------- 水系コードは数字列のみを URL とスコープへ使う。 ----------- */
+/**
+ * ------------------
+ * 水系コードは数字列のみを URL とスコープへ使う。
+ * ------------------
+ */
 function validRsysCd(value: unknown): string | null {
   const text =
     typeof value === 'number' && Number.isInteger(value)
@@ -91,7 +113,11 @@ function validRsysCd(value: unknown): string | null {
   return /^\d{1,12}$/.test(text) ? text : null;
 }
 
-/** ------- 観測局コードは短い英数字列のみを受け付ける。 ----------- */
+/**
+ * ------------------
+ * 観測局コードは短い英数字列のみを受け付ける。
+ * ------------------
+ */
 function validStationCd(value: unknown): string | null {
   const text =
     typeof value === 'number' && Number.isFinite(value)
@@ -156,7 +182,11 @@ function slimKawabouTm(tm: Obj): Obj {
   };
 }
 
-/** ------- 川の防災情報のアダプタ。水位・雨量・ダムを水系単位で巡回する。 ----------- */
+/**
+ * ------------------
+ * 川の防災情報のアダプタ。水位・雨量・ダムを水系単位で巡回する。
+ * ------------------
+ */
 export const kawabouAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
   id: 'kawabou',
   pollIntervalSec: 600,
@@ -184,7 +214,10 @@ export const kawabouAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
       try {
         return obj(parseJson((await fetchText(ctx, url, {}, 15_000)).body));
       } catch {
-        return null; // ------- ファイル単位の失敗。そのファイルだけを除外 -----------
+        // ------------------
+        // ファイル単位の失敗。そのファイルだけを除外
+        // ------------------
+        return null;
       }
     };
 
@@ -275,7 +308,11 @@ export const kawabouAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
           : null;
       for (const rawRvr of arr(obj(system.tm).rvrInfo).slice(0, 500)) {
         const rvr = obj(rawRvr);
-        /* ------- 河川水位（tmStg）: 全観測所スナップショット ----------- */
+        /*
+         * ------------------
+         * 河川水位（tmStg）: 全観測所スナップショット
+         * ------------------
+         */
         // --------------------------------------------------------
         // 掲載された全観測局がイベント1件（dam と同じスナップ
         // ショット意味論。Webクライアントは river 全量シードと counts の
@@ -350,7 +387,11 @@ export const kawabouAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
             },
           });
         }
-        /* ------- 雨量（tmRn）: river metric=rain スナップショット ----------- */
+        /*
+         * ------------------
+         * 雨量（tmRn）: river metric=rain スナップショット
+         * ------------------
+         */
         // --------------------------------------------------------
         // a2s の river 全量（約1.4万件）は水位観測局だけでは
         // 届かず、雨量観測局（metric=rain）を含む。同じ水系別
@@ -399,7 +440,11 @@ export const kawabouAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
             },
           });
         }
-        /* ------- ダム諸量（tmDam） ----------- */
+        /*
+         * ------------------
+         * ダム諸量（tmDam）
+         * ------------------
+         */
         // --------------------------------------------------------
         // スナップショット意味論（tide と同様）。掲載された各ダムが
         // イベント1件で、その水系シャードが読まれたとき（約50分ごと）
@@ -423,7 +468,9 @@ export const kawabouAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
           const inflow = valid(e.allSink, e.allSinkCcd);
           const outflow = valid(e.allDisch, e.allDischCcd);
           const discharging = outflow !== null && outflow > 0;
-          // ------- 時刻が読めなくても掲載自体は残す（不在として閉じない）。 -----------
+          // ------------------
+          // 時刻が読めなくても掲載自体は残す（不在として閉じない）。
+          // ------------------
           const observedAt =
             kawabouObsTimeIso(e.obsTime) ??
             kawabouObsTimeIso(data.crnt_obs_time);
@@ -456,7 +503,9 @@ export const kawabouAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
             severity: 'info',
             occurredAt: observedAt,
             metadata: {
-              // ------- a2s互換のスナップショットフィールド。 -----------
+              // ------------------
+              // a2s互換のスナップショットフィールド。
+              // ------------------
               damCode: code,
               observedAt,
               discharging,

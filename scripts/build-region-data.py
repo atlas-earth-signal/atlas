@@ -45,7 +45,9 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 def fetch(url, cache_path):
     if os.path.exists(cache_path):
         return read_capped(cache_path)
-    # ------- 連続取得で403になる場合があるため間隔と再試行を入れる。 -----------
+    # ------------------
+    # 連続取得で403になる場合があるため間隔と再試行を入れる。
+    # ------------------
     import time
     import urllib.error
     data = None
@@ -83,7 +85,9 @@ def decode_rings(encoded):
 
 
 def point_in_ring(lon, lat, ring):
-    # ------- 偶奇規則でリング内外を判定する。 -----------
+    # ------------------
+    # 偶奇規則でリング内外を判定する。
+    # ------------------
     inside = False
     j = len(ring) - 1
     for i in range(len(ring)):
@@ -142,7 +146,9 @@ def parse_shapefile(shp, dbf):
             # --------------------------------------------------------
             step = max(1, len(ring) // 1500)
             rings.append(ring[::step])
-        # ------- 外周と穴は向きで区別せず、偶奇規則で判定する。 -----------
+        # ------------------
+        # 外周と穴は向きで区別せず、偶奇規則で判定する。
+        # ------------------
         xs = [p[0] for ring in rings for p in ring]
         ys = [p[1] for ring in rings for p in ring]
         # ------------------------------------------------------------
@@ -169,7 +175,9 @@ def parse_shapefile(shp, dbf):
 
 
 def point_in_region(lon, lat, region):
-    # ------- バケット化した辺で偶奇規則の内外判定を行う。 -----------
+    # ------------------
+    # バケット化した辺で偶奇規則の内外判定を行う。
+    # ------------------
     inside = False
     for x1, y1, x2, y2 in region["buckets"].get(
             int(math.floor(lat / 0.05)), []):
@@ -203,7 +211,9 @@ def interior_samples(rings, grid=28):
         crossings.sort()
         for ix in range(grid):
             lon = min_lon + (ix + 0.5) / grid * (max_lon - min_lon)
-            # ------- 交点の偶奇で内部かどうかを決める。 -----------
+            # ------------------
+            # 交点の偶奇で内部かどうかを決める。
+            # ------------------
             inside = False
             for crossing in crossings:
                 if lon < crossing:
@@ -241,7 +251,9 @@ def main():
     import io
     import zipfile
     archive = zipfile.ZipFile(io.BytesIO(data))
-    # ------- zip bomb対策: 展開後サイズに上限を付ける -----------
+    # ------------------
+    # zip bomb対策: 展開後サイズに上限を付ける
+    # ------------------
     for info in archive.infolist():
         if info.file_size > 512 * 1024 * 1024:
             raise ValueError(f"ZIP内のファイルが大きすぎます: {info.filename}")
@@ -314,7 +326,9 @@ def main():
     for item in fallback[:20]:
         print("  ", item)
 
-    # ------- 割り当ては2文字の36進数で詰める（区域数188 < 36^2）。 -----------
+    # ------------------
+    # 割り当ては2文字の36進数で詰める（区域数188 < 36^2）。
+    # ------------------
     digits = "0123456789abcdefghijklmnopqrstuvwxyz"
     packed = "".join(
         "--" if a < 0 else digits[a // 36] + digits[a % 36] for a in assignment)
@@ -339,7 +353,11 @@ def main():
  * ------------------------------------------------------------------
  */
 
-/** ------- 細分区域名（気象庁発表区域名）。 ----------- */
+/**
+ * ------------------
+ * 細分区域名（気象庁発表区域名）。
+ * ------------------
+ */
 export const JP_INTENSITY_REGIONS: readonly string[] = [
   {names},
 ];

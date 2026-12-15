@@ -92,7 +92,11 @@ export const jmaAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
   },
 });
 
-/* ------- JMA 防災情報 XML フィード ----------- */
+/*
+ * ------------------
+ * JMA 防災情報 XML フィード
+ * ------------------
+ */
 /**
  * ------------------------------------------------------------------
  * 公開 Atom フィード4件（eqvol / extra / regular / other）。
@@ -120,7 +124,11 @@ const JMA_FEEDS = [
   ['other', 'https://www.data.jma.go.jp/developer/xml/feed/other.xml'],
 ] as const;
 
-/** ------- 同じ報告の別変種と重複する電文コード。 ----------- */
+/**
+ * ------------------
+ * 同じ報告の別変種と重複する電文コード。
+ * ------------------
+ */
 const JMA_DUPLICATE_CODES = new Set([
   // -----------------------------------------------------------------
   // VPWW53（特別警報・警報・注意報）は集約版。54 は H27 版、
@@ -141,7 +149,9 @@ const JMA_DUPLICATE_CODES = new Set([
   // -----------------------------------------------------------------
   'VPWP50',
   'VPWS50',
-  // ------- 解説情報の変種は気象情報の見出しと重複する。 -----------
+  // ------------------
+  // 解説情報の変種は気象情報の見出しと重複する。
+  // ------------------
   'VPFJ51',
   'VPCJ51',
 ]);
@@ -182,7 +192,9 @@ function collapseJmaSetSeries(events: EventInput[]): EventInput[] {
       continue;
     }
     const kept = out[index]!;
-    // ------- オフセット表記が違っても実時刻で比較する。 -----------
+    // ------------------
+    // オフセット表記が違っても実時刻で比較する。
+    // ------------------
     const eventMs = Date.parse(event.occurredAt ?? '');
     const keptMs = Date.parse(kept.occurredAt ?? '');
     if (!Number.isNaN(eventMs) && (Number.isNaN(keptMs) || eventMs > keptMs)) {
@@ -282,11 +294,18 @@ function jmaSeverity(
     case 'tide-info':
       return 'low';
     default:
-      return undefined; // ------- inferSeverity が判定する（quake/eew/tsunami/...） -----------
+      // ------------------
+      // inferSeverity が判定する（quake/eew/tsunami/...）
+      // ------------------
+      return undefined;
   }
 }
 
-/** ------- 【...】見出し接頭辞から報告種別接尾辞を除いた地域。 ----------- */
+/**
+ * ------------------
+ * 【...】見出し接頭辞から報告種別接尾辞を除いた地域。
+ * ------------------
+ */
 function jmaRegion(
   content: string | null,
   author: string | null,
@@ -303,7 +322,11 @@ function jmaRegion(
   return head && head !== '天気概況' ? head : author;
 }
 
-/** ------- 気象庁XMLフィードをイベントへ変換する。項目がなければ形式エラー。 ----------- */
+/**
+ * ------------------
+ * 気象庁XMLフィードをイベントへ変換する。項目がなければ形式エラー。
+ * ------------------
+ */
 export function parseJmaXmlFeed(raw: string, feedName: string): EventInput[] {
   if (!raw.includes('<feed') && !raw.includes('<entry')) {
     throw new SourceFormatError(
@@ -347,7 +370,9 @@ export function parseJmaXmlFeed(raw: string, feedName: string): EventInput[] {
     const keptPair = tsunamiPairKey
       ? tsunamiPairIndex.get(tsunamiPairKey)
       : undefined;
-    // ------- 保持済みが新電文、または今回が現行電文なら劣化コピーを捨てる。 -----------
+    // ------------------
+    // 保持済みが新電文、または今回が現行電文なら劣化コピーを捨てる。
+    // ------------------
     if (keptPair && (keptPair.isNew || !isNewTsunamiTelegramCode(code))) {
       continue;
     }
@@ -424,7 +449,9 @@ export function parseJmaXmlFeed(raw: string, feedName: string): EventInput[] {
     };
     if (tsunamiPairKey) {
       if (keptPair) {
-        // ------- 現行電文を先に保持していた場合は新電文で置き換える。 -----------
+        // ------------------
+        // 現行電文を先に保持していた場合は新電文で置き換える。
+        // ------------------
         out[keptPair.index] = event;
         tsunamiPairIndex.set(tsunamiPairKey, {
           index: keptPair.index,
@@ -441,11 +468,17 @@ export function parseJmaXmlFeed(raw: string, feedName: string): EventInput[] {
       out.push(event);
     }
   }
-  // ------- 履歴ウィンドウの再生を防ぐため系列ごとに最新だけ残す。 -----------
+  // ------------------
+  // 履歴ウィンドウの再生を防ぐため系列ごとに最新だけ残す。
+  // ------------------
   return collapseJmaSetSeries(out);
 }
 
-/** ------- 気象庁XMLフィード群のアダプタ。詳細取得で本文を補う。 ----------- */
+/**
+ * ------------------
+ * 気象庁XMLフィード群のアダプタ。詳細取得で本文を補う。
+ * ------------------
+ */
 export const jmaXmlAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
   id: 'jma-xml',
   // --------------------------------------------------------------
@@ -455,7 +488,9 @@ export const jmaXmlAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
   pollIntervalSec: 120,
   requiresCredential: false,
   async fetch(ctx) {
-    // ------- 4フィードを並行取得する。1件の失敗で全体を落とす（部分集合で系列を誤判定しない）。 -----------
+    // ------------------
+    // 4フィードを並行取得する。1件の失敗で全体を落とす（部分集合で系列を誤判定しない）。
+    // ------------------
     const parts = await mapLimit(JMA_FEEDS, 4, async ([name, url]) => {
       const {body} = await fetchText(ctx, url);
       return `<!-- atlas-feed:${name} -->\n${body}`;
@@ -523,7 +558,9 @@ export const jmaXmlAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
         queueDetail(e);
       }
     }
-    // ------- 取得上限を超えた分でもキャッシュ済み詳細は適用する。 -----------
+    // ------------------
+    // 取得上限を超えた分でもキャッシュ済み詳細は適用する。
+    // ------------------
     for (const e of candidates) {
       const url = e.metadata!.telegramUrl as string;
       if (!details.has(url)) {
@@ -538,7 +575,11 @@ export const jmaXmlAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
         jmaDetailCacheSet(url, detail);
         details.set(url, detail);
       } catch {
-        /* ------- 今回のポーリングは見出しのみのイベント。次回再試行 ----------- */
+        /*
+         * ------------------
+         * 今回のポーリングは見出しのみのイベント。次回再試行
+         * ------------------
+         */
       }
     });
     const detailParts = [...details.entries()].map(
@@ -585,7 +626,11 @@ export const jmaXmlAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
         tsunamiDetailCacheSet(url, detail);
         tsunamiDetails.set(url, detail);
       } catch {
-        /* ------- 今回のポーリングは見出しのみのイベント。次回再試行 ----------- */
+        /*
+         * ------------------
+         * 今回のポーリングは見出しのみのイベント。次回再試行
+         * ------------------
+         */
       }
     });
     const tsunamiParts = [...tsunamiDetails.entries()].map(
@@ -598,7 +643,9 @@ export const jmaXmlAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
     };
   },
   parse(raw) {
-    // ------- 津波詳細マーカーを先に切り離し、残りを従来どおり処理する。 -----------
+    // ------------------
+    // 津波詳細マーカーを先に切り離し、残りを従来どおり処理する。
+    // ------------------
     const tsunamiDetails = new Map<string, TsunamiDetail>();
     const tsunamiChunks = raw.split(/<!-- atlas-jma-tsunami:(\S+) -->\n?/);
     const rawWithoutTsunami = tsunamiChunks[0]!;
@@ -609,7 +656,11 @@ export const jmaXmlAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
         );
         if (detail) tsunamiDetails.set(tsunamiChunks[i]!, detail);
       } catch {
-        /* ------- 不正な形式の summary。見出しのみ ----------- */
+        /*
+         * ------------------
+         * 不正な形式の summary。見出しのみ
+         * ------------------
+         */
       }
     }
     const details = new Map<string, JmaDetail>();
@@ -624,12 +675,18 @@ export const jmaXmlAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
         );
         if (detail) details.set(chunks[i]!, detail);
       } catch {
-        /* ------- 不正な形式の summary。見出しのみ ----------- */
+        /*
+         * ------------------
+         * 不正な形式の summary。見出しのみ
+         * ------------------
+         */
       }
     }
     let out: EventInput[];
     if (!feedRaw.includes('<!-- atlas-feed:')) {
-      // ------- マーカーなし＝素の eqvol フィード（旧生ペイロード／fixture）。 -----------
+      // ------------------
+      // マーカーなし＝素の eqvol フィード（旧生ペイロード／fixture）。
+      // ------------------
       out = parseJmaXmlFeed(feedRaw, 'eqvol');
     } else {
       out = [];
@@ -637,7 +694,9 @@ export const jmaXmlAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
       for (let i = 1; i + 1 < feedChunks.length; i += 2) {
         out.push(...parseJmaXmlFeed(feedChunks[i + 1]!, feedChunks[i]!));
       }
-      // ------- 同じ系列が複数フィードに出ても最新電文1件に集約する。 -----------
+      // ------------------
+      // 同じ系列が複数フィードに出ても最新電文1件に集約する。
+      // ------------------
       out = collapseJmaSetSeries(out);
     }
     // --------------------------------------------------------------

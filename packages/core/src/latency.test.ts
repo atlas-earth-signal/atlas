@@ -30,10 +30,18 @@ describe('delivery latency samples', () => {
           T0,
         );
       }
-      /* ------- 送出時刻は最初の1回だけ保持する。 ----------- */
+      /*
+       * ------------------
+       * 送出時刻は最初の1回だけ保持する。
+       * ------------------
+       */
       store.markLatencyCompatSent('ev-10', 'new', new Date(iso(12)));
       store.markLatencyCompatSent('ev-10', 'new', new Date(iso(99)));
-      /* ------- 情報源時刻なし・未来・古すぎるものは除外して数える。 ----------- */
+      /*
+       * ------------------
+       * 情報源時刻なし・未来・古すぎるものは除外して数える。
+       * ------------------
+       */
       store.recordLatencySample(
         {
           eventId: 'ev-none',
@@ -153,7 +161,11 @@ describe('power-outage previous households', () => {
       expect(third.event.metadata.previousHouseholds).toBe(100);
       expect(third.event.updatedAt).toBe(second.event.updatedAt);
 
-      /* ------- 有効集合クローズ（復旧）でも前回戸数を残す。 ----------- */
+      /*
+       * ------------------
+       * 有効集合クローズ（復旧）でも前回戸数を残す。
+       * ------------------
+       */
       const closed = store.closeMissingActiveSetEvents({
         sourceId: 'power-outage',
         kinds: ['power-outage'],

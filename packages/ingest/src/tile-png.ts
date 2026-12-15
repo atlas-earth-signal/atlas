@@ -12,15 +12,31 @@ import {obj} from './shared.ts';
  */
 
 const JMATILE_BASE = 'https://www.jma.go.jp/bosai/jmatile/data';
-/** ------- 気象庁タイル配信の基底URL。取得URL組み立てで共有する。 ----------- */
+/**
+ * ------------------
+ * 気象庁タイル配信の基底URL。取得URL組み立てで共有する。
+ * ------------------
+ */
 export {JMATILE_BASE};
 
-/** ------- タイル1辺のピクセル数。気象庁タイルの仕様値である。 ----------- */
+/**
+ * ------------------
+ * タイル1辺のピクセル数。気象庁タイルの仕様値である。
+ * ------------------
+ */
 export const TILE_SIZE = 256;
-/** ------- 使うタイルのズームレベル。座標変換と取得URLで共有する。 ----------- */
+/**
+ * ------------------
+ * 使うタイルのズームレベル。座標変換と取得URLで共有する。
+ * ------------------
+ */
 export const TILE_ZOOM = 8;
 
-/** ------- 雷活動（thns）凡例色（0xRRGGBB）-> レベル1..4。 ----------- */
+/**
+ * ------------------
+ * 雷活動（thns）凡例色（0xRRGGBB）-> レベル1..4。
+ * ------------------
+ */
 export const LIGHTNING_COLOR_LEVELS: Readonly<Record<number, number>> =
   Object.freeze({
     0xfaf500: 1,
@@ -28,7 +44,11 @@ export const LIGHTNING_COLOR_LEVELS: Readonly<Record<number, number>> =
     0xff2800: 3,
     0xc800ff: 4,
   });
-/** ------- 雷活動度レベル（0〜4）の日本語表示。 ----------- */
+/**
+ * ------------------
+ * 雷活動度レベル（0〜4）の日本語表示。
+ * ------------------
+ */
 export const LIGHTNING_LEVEL_NAMES: Readonly<Record<number, string>> =
   Object.freeze({
     0: '活動なし',
@@ -38,7 +58,11 @@ export const LIGHTNING_LEVEL_NAMES: Readonly<Record<number, string>> =
     4: '激しい雷',
   });
 
-/** ------- キキクル危険度凡例色（0xRRGGBB）-> レベル2..5（警戒レベル尺度）。 ----------- */
+/**
+ * ------------------
+ * キキクル危険度凡例色（0xRRGGBB）-> レベル2..5（警戒レベル尺度）。
+ * ------------------
+ */
 export const RISK_COLOR_LEVELS: Readonly<Record<number, number>> =
   Object.freeze({
     0xf2e700: 2,
@@ -46,7 +70,11 @@ export const RISK_COLOR_LEVELS: Readonly<Record<number, number>> =
     0xaa00aa: 4,
     0x0c000c: 5,
   });
-/** ------- キキクル危険度レベル（2〜5）の日本語表示。警戒レベル尺度に合わせる。 ----------- */
+/**
+ * ------------------
+ * キキクル危険度レベル（2〜5）の日本語表示。警戒レベル尺度に合わせる。
+ * ------------------
+ */
 export const RISK_LEVEL_NAMES: Readonly<Record<number, string>> = Object.freeze(
   {
     2: '注意',
@@ -56,7 +84,11 @@ export const RISK_LEVEL_NAMES: Readonly<Record<number, string>> = Object.freeze(
   },
 );
 
-/** ------- 主要島と南西諸島をカバーする zoom-8 タイル（245枚）。 ----------- */
+/**
+ * ------------------
+ * 主要島と南西諸島をカバーする zoom-8 タイル（245枚）。
+ * ------------------
+ */
 export function tileCoords(): {x: number; y: number}[] {
   const coords: {x: number; y: number}[] = [];
   for (let x = 219; x < 233; x++)
@@ -66,7 +98,11 @@ export function tileCoords(): {x: number; y: number}[] {
   return coords;
 }
 
-/** ------- タイル中心の緯度・経度を返す。都道府県集約の判定点に使う。 ----------- */
+/**
+ * ------------------
+ * タイル中心の緯度・経度を返す。都道府県集約の判定点に使う。
+ * ------------------
+ */
 export function tileCenterLatLon(
   x: number,
   y: number,
@@ -79,7 +115,11 @@ export function tileCenterLatLon(
   return {latitude, longitude};
 }
 
-/** ------- UTC 14桁タイムスタンプ（YYYYMMDDHHMMSS）-> ISO 8601、または null。 ----------- */
+/**
+ * ------------------
+ * UTC 14桁タイムスタンプ（YYYYMMDDHHMMSS）-> ISO 8601、または null。
+ * ------------------
+ */
 export function time14ToIso(t: unknown): string | null {
   if (typeof t !== 'string' || !/^\d{14}$/.test(t)) return null;
   const [y, mo, d, h, mi, s] = [
@@ -91,7 +131,9 @@ export function time14ToIso(t: unknown): string | null {
     +t.slice(12, 14),
   ];
   const date = new Date(Date.UTC(y, mo - 1, d, h, mi, s));
-  // ------- Date.UTC が正規化してしまう13月などの繰り上がりを拒否する。 -----------
+  // ------------------
+  // Date.UTC が正規化してしまう13月などの繰り上がりを拒否する。
+  // ------------------
   if (
     date.getUTCFullYear() !== y ||
     date.getUTCMonth() !== mo - 1 ||
@@ -104,7 +146,11 @@ export function time14ToIso(t: unknown): string | null {
   return date.toISOString();
 }
 
-/** ------- タイルフレームの基準時刻・有効時刻・要素一覧。 ----------- */
+/**
+ * ------------------
+ * タイルフレームの基準時刻・有効時刻・要素一覧。
+ * ------------------
+ */
 export interface TileFrame {
   basetime: string;
   validtime: string;
@@ -150,7 +196,10 @@ export function parseTargetTimes(
         'タイル時刻一覧の項目に basetime/validtime/elements がありません',
       );
     }
-    if (basetime !== validtime) continue; // ------- 予報フレーム -----------
+    // ------------------
+    // 予報フレーム
+    // ------------------
+    if (basetime !== validtime) continue;
     if (!requiredElements.every(el => elements.includes(el))) continue;
     const validtimeIso = time14ToIso(validtime);
     if (validtimeIso === null || time14ToIso(basetime) === null) {
@@ -175,7 +224,11 @@ export function parseTargetTimes(
   return best;
 }
 
-/* ------- PNG タイルのデコード ----------- */
+/*
+ * ------------------
+ * PNG タイルのデコード
+ * ------------------
+ */
 
 function paeth(a: number, b: number, c: number): number {
   const p = a + b - c;
@@ -340,7 +393,9 @@ function parsePng(data: Uint8Array): PngImage {
   }
   let raw: Uint8Array;
   try {
-    // ------- 256x256 RGBA の最大展開量で打ち切る（展開爆弾対策）。 -----------
+    // ------------------
+    // 256x256 RGBA の最大展開量で打ち切る（展開爆弾対策）。
+    // ------------------
     raw = inflateSync(Buffer.concat(idat.map(c => Buffer.from(c))), {
       maxOutputLength: height * (1 + width * 4),
     });
@@ -360,7 +415,9 @@ export function pngMaxLevel(
   data: Uint8Array,
   colorLevels: Record<number, number>,
 ): number {
-  // ------- ピクセル単位デコードと検証を共有し、二重実装の差異をなくす。 -----------
+  // ------------------
+  // ピクセル単位デコードと検証を共有し、二重実装の差異をなくす。
+  // ------------------
   let maxLevel = 0;
   for (const level of pngPixelLevels(data, colorLevels)) {
     if (level > maxLevel) maxLevel = level;
@@ -368,7 +425,11 @@ export function pngMaxLevel(
   return maxLevel;
 }
 
-/* ------- ピクセル単位の危険度（都道府県集約用） ----------- */
+/*
+ * ------------------
+ * ピクセル単位の危険度（都道府県集約用）
+ * ------------------
+ */
 
 /**
  * -----------------------------------------------------------------

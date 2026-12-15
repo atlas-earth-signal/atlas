@@ -37,7 +37,11 @@ export function decideTransition(
   return 'unchanged';
 }
 
-/** ------- 有効期限切れ、または陳腐化上限を超えたアクティブイベントか判定する。 ----------- */
+/**
+ * ------------------
+ * 有効期限切れ、または陳腐化上限を超えたアクティブイベントか判定する。
+ * ------------------
+ */
 export function isExpired(
   event: Pick<AtlasEvent, 'status' | 'expiresAt' | 'lastSeenAt'>,
   now: Date,
@@ -49,7 +53,11 @@ export function isExpired(
     const expires = Date.parse(event.expiresAt);
     if (Number.isFinite(expires) && expires <= now.getTime()) return true;
   }
-  /* ------- 0以下/NaNの陳腐化上限で全件失効させない。 ----------- */
+  /*
+   * ------------------
+   * 0以下/NaNの陳腐化上限で全件失効させない。
+   * ------------------
+   */
   if (
     staleAfterSec !== null &&
     Number.isFinite(staleAfterSec) &&

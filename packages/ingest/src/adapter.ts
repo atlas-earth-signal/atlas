@@ -1,16 +1,28 @@
 import type {EventInput} from '@atlas/core';
 import {capText, jstIsoOrNull} from './shared.ts';
 
-/** ------- アダプタ取得時の文脈。時刻と認証情報は呼び出し側が注入する。 ----------- */
+/**
+ * ------------------
+ * アダプタ取得時の文脈。時刻と認証情報は呼び出し側が注入する。
+ * ------------------
+ */
 export interface FetchContext {
   fetchFn: typeof fetch;
   now: Date;
-  /** ------- 環境変数形式キーによるソース認証情報（例: ATLAS_CWA_API_KEY）。 ----------- */
+  /**
+   * ------------------
+   * 環境変数形式キーによるソース認証情報（例: ATLAS_CWA_API_KEY）。
+   * ------------------
+   */
   credentials: Record<string, string | null>;
   userAgent: string;
 }
 
-/** ------- 取得した生ペイロード。本文と Content-Type をそのまま保持する。 ----------- */
+/**
+ * ------------------
+ * 取得した生ペイロード。本文と Content-Type をそのまま保持する。
+ * ------------------
+ */
 export interface RawPayload {
   body: string;
   contentType: string | null;
@@ -71,7 +83,11 @@ export interface SourceAdapter {
   };
 }
 
-/** ------- 運用分類用のエラーコード。表示文ではなく機械可読な値である。 ----------- */
+/**
+ * ------------------
+ * 運用分類用のエラーコード。表示文ではなく機械可読な値である。
+ * ------------------
+ */
 export type ErrorClass =
   | 'SOURCE_ERROR'
   | 'NETWORK_ERROR'
@@ -80,7 +96,11 @@ export type ErrorClass =
   | 'FORMAT_ERROR'
   | 'ATLAS_INTERNAL';
 
-/** ------- 提供元の形式を認識できない失敗。FORMAT_ERROR に分類される。 ----------- */
+/**
+ * ------------------
+ * 提供元の形式を認識できない失敗。FORMAT_ERROR に分類される。
+ * ------------------
+ */
 export class SourceFormatError extends Error {
   constructor(message: string) {
     super(message);
@@ -88,7 +108,11 @@ export class SourceFormatError extends Error {
   }
 }
 
-/** ------- HTTP ステータスを持つ取得エラー（Retry-After を含む）。 ----------- */
+/**
+ * ------------------
+ * HTTP ステータスを持つ取得エラー（Retry-After を含む）。
+ * ------------------
+ */
 export class SourceHttpError extends Error {
   status: number;
   retryAfterSec: number | null;
@@ -122,17 +146,32 @@ export function classifyError(err: unknown): ErrorClass {
     if (status === 429) return 'SOURCE_RATE_LIMIT';
     if (status >= 400 && status < 600) return 'SOURCE_ERROR';
   }
-  if (err instanceof TypeError) return 'NETWORK_ERROR'; // ------- fetch の失敗 -----------
+  // ------------------
+  // fetch の失敗
+  // ------------------
+  if (err instanceof TypeError) return 'NETWORK_ERROR';
   return 'ATLAS_INTERNAL';
 }
 
-/* ------- 安全な外部取得（サイズ上限・リダイレクト検証） ----------- */
+/*
+ * ------------------
+ * 安全な外部取得（サイズ上限・リダイレクト検証）
+ * ------------------
+ */
 
-/** ------- テキスト取得の既定上限。巨大応答でメモリを枯らさない。 ----------- */
+/**
+ * ------------------
+ * テキスト取得の既定上限。巨大応答でメモリを枯らさない。
+ * ------------------
+ */
 export const MAX_RESPONSE_BYTES = 16 * 1024 * 1024;
 const MAX_REDIRECTS = 5;
 
-/** ------- 安全な外部取得の任意指定。未指定時は既定の上限と方法を使う。 ----------- */
+/**
+ * ------------------
+ * 安全な外部取得の任意指定。未指定時は既定の上限と方法を使う。
+ * ------------------
+ */
 export interface FetchOptions {
   timeoutMs?: number;
   maxBytes?: number;
@@ -190,7 +229,11 @@ export function assertPublicHttpUrl(raw: string): URL {
   return url;
 }
 
-/** ------- IP リテラルが非公開レンジかどうか。 ----------- */
+/**
+ * ------------------
+ * IP リテラルが非公開レンジかどうか。
+ * ------------------
+ */
 function isPrivateIpLiteral(host: string): boolean {
   const v4 = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
   if (v4) {
@@ -227,7 +270,11 @@ function isPrivateIpLiteral(host: string): boolean {
   return false;
 }
 
-/** ------- Retry-After ヘッダ（秒数または HTTP 日付）を秒へ写す。 ----------- */
+/**
+ * ------------------
+ * Retry-After ヘッダ（秒数または HTTP 日付）を秒へ写す。
+ * ------------------
+ */
 function retryAfterSec(res: Response, now: Date): number | null {
   const raw = res.headers.get('retry-after');
   if (!raw) return null;
@@ -240,7 +287,11 @@ function retryAfterSec(res: Response, now: Date): number | null {
   return Math.min(Math.max(0, Math.ceil((at - now.getTime()) / 1000)), 3600);
 }
 
-/** ------- 応答本文を上限付きで読み切る。超過は形式エラー。 ----------- */
+/**
+ * ------------------
+ * 応答本文を上限付きで読み切る。超過は形式エラー。
+ * ------------------
+ */
 async function readBodyCapped(
   res: Response,
   maxBytes: number,
@@ -379,7 +430,11 @@ export async function fetchBytesWithPolicy(
   );
 }
 
-/** ------- テキスト取得（上限・リダイレクト検証・Retry-After 付き）。 ----------- */
+/**
+ * ------------------
+ * テキスト取得（上限・リダイレクト検証・Retry-After 付き）。
+ * ------------------
+ */
 export async function fetchText(
   ctx: FetchContext,
   url: string,
@@ -394,7 +449,11 @@ export async function fetchText(
   return {body: new TextDecoder().decode(data), contentType};
 }
 
-/** ------- バイナリ取得（タイル PNG・PDF 用）。 ----------- */
+/**
+ * ------------------
+ * バイナリ取得（タイル PNG・PDF 用）。
+ * ------------------
+ */
 export async function fetchBytes(
   ctx: FetchContext,
   url: string,
@@ -405,7 +464,11 @@ export async function fetchBytes(
   return data;
 }
 
-/* ------- 外部値の絞り込み ----------- */
+/*
+ * ------------------
+ * 外部値の絞り込み
+ * ------------------
+ */
 
 /**
  * ------------------------------------------------------------------
@@ -427,7 +490,11 @@ export function num(v: unknown): number | null {
   return null;
 }
 
-/** ------- 空でない文字列だけを通し、前後の空白を落とす。 ----------- */
+/**
+ * ------------------
+ * 空でない文字列だけを通し、前後の空白を落とす。
+ * ------------------
+ */
 export function str(v: unknown): string | null {
   if (typeof v !== 'string') return null;
   const t = v.trim();
@@ -485,7 +552,9 @@ export function normalizeJstTimestamp(
   if (dateOnly) {
     return jstIsoOrNull(+dateOnly[1]!, +dateOnly[2]!, +dateOnly[3]!);
   }
-  // ------- オフセット付きでも実在しない日付は通さない。 -----------
+  // ------------------
+  // オフセット付きでも実在しない日付は通さない。
+  // ------------------
   const datePart = t.match(
     /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?/,
   );
@@ -508,7 +577,11 @@ export function normalizeJstTimestamp(
   return year >= 1900 && year <= 2100 ? capText(t, 64) : null;
 }
 
-/** ------- JSON 解析（巨大入力と構文異常を形式エラーにする）。 ----------- */
+/**
+ * ------------------
+ * JSON 解析（巨大入力と構文異常を形式エラーにする）。
+ * ------------------
+ */
 export function parseJson(raw: string): unknown {
   if (raw.length > 64 * 1024 * 1024) {
     throw new SourceFormatError(

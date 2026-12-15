@@ -23,7 +23,11 @@ const ALLOWED: Record<string, string[]> = {
   console: [],
 };
 
-/* ------- import指定子を全形式から抽出する ----------- */
+/*
+ * ------------------
+ * import指定子を全形式から抽出する
+ * ------------------
+ */
 function importSpecifiers(text: string): string[] {
   const specs: string[] = [];
   const patterns = [
@@ -46,7 +50,11 @@ for (const [pkg, allowed] of Object.entries(ALLOWED)) {
     readdirSync(d).flatMap(name => {
       const p = join(d, name);
       const st = lstatSync(p);
-      /* ------- symlinkループで無限再帰しない ----------- */
+      /*
+       * ------------------
+       * symlinkループで無限再帰しない
+       * ------------------
+       */
       return st.isDirectory() ? walk(p) : [p];
     });
   const pkgRoot = resolve(join('packages', pkg));

@@ -50,10 +50,14 @@ describe('flash image svg', () => {
     expect(svg).toContain('width="1200" height="675"');
     expect(svg).toContain('地震');
     expect(svg).toContain('速報');
-    // ------- 内部用語は消え、重要度は色のみで示す。 -----------
+    // ------------------
+    // 内部用語は消え、重要度は色のみで示す。
+    // ------------------
     expect(svg).not.toContain('重要度');
     expect(svg).not.toContain('新規');
-    // ------- 見出しは場所。パネルが主要指標を担う。 -----------
+    // ------------------
+    // 見出しは場所。パネルが主要指標を担う。
+    // ------------------
     expect(svg).toContain('石川県能登地方');
     expect(svg).toContain('12月12日 14:05');
     expect(svg).toContain('M5.9');
@@ -65,10 +69,14 @@ describe('flash image svg', () => {
     expect(svg).toContain('赤枠＝表示範囲');
     expect(svg).toContain('対象地域');
     expect(svg).toContain('200km');
-    // ------- 事実が3回繰り返されず、文が途中で途切れない。 -----------
+    // ------------------
+    // 事実が3回繰り返されず、文が途中で途切れない。
+    // ------------------
     expect(svg).not.toContain('震源は石川県能登地方');
     expect(svg).not.toContain('…');
-    // ------- 最小フォントサイズによりサムネイル文字を可能な限り大きく保つ。 -----------
+    // ------------------
+    // 最小フォントサイズによりサムネイル文字を可能な限り大きく保つ。
+    // ------------------
     const sizes = [...svg.matchAll(/font-size="(\d+)"/g)].map(m =>
       Number(m[1]),
     );
@@ -96,7 +104,9 @@ describe('flash image svg', () => {
       ...quake,
       metadata: {maxScale: 50},
     });
-    // ------- 出典が示す状態なし：中立的な注意書きとし、速報値とは表示しない。 -----------
+    // ------------------
+    // 出典が示す状態なし：中立的な注意書きとし、速報値とは表示しない。
+    // ------------------
     expect(unknown).toContain('後続報で変わることがあります');
     expect(unknown).not.toContain('速報値');
     expect(unknown).not.toContain('精査値');
@@ -291,7 +301,9 @@ describe('flash image svg', () => {
         severity: 'medium',
       }),
     ).toBe('大雨警報（土砂災害）');
-    // ------- 地域名で切った後に開き括弧が残らない。 -----------
+    // ------------------
+    // 地域名で切った後に開き括弧が残らない。
+    // ------------------
     expect(
       headlineOf({
         kind: 'quake-advisory',
@@ -365,7 +377,9 @@ describe('flash image svg', () => {
       severity: 'critical',
       body: '宮城県で強い揺れが予想されます。落ち着いて身の安全を確保してください。',
     });
-    // ------- 表示順は出典に従い、両文とも残る。 -----------
+    // ------------------
+    // 表示順は出典に従い、両文とも残る。
+    // ------------------
     expect(eew.join('')).toContain('身の安全');
     const lines = fitSupplement(
       [
@@ -412,7 +426,9 @@ describe('flash image svg', () => {
     expect(normalizeIntensity(null)).toBeNull();
     expect(maxIntensityOf({metadata: {max_int: '6-'}})).toBe('6-');
     expect(maxIntensityOf({metadata: {}})).toBeNull();
-    // ------- 気象庁公式パレットを固定する。 -----------
+    // ------------------
+    // 気象庁公式パレットを固定する。
+    // ------------------
     expect(INTENSITY_COLORS).toEqual({
       '1': '#F2F2FF',
       '2': '#00AAFF',
@@ -562,7 +578,9 @@ describe('flash image svg', () => {
         ],
       },
     });
-    // ------- 石川県の塗りは公式の5+色をパス塗りとして使う。 -----------
+    // ------------------
+    // 石川県の塗りは公式の5+色をパス塗りとして使う。
+    // ------------------
     expect(withAreas).toContain(`fill="${INTENSITY_COLORS['5+']}"`);
     expect(withAreas).toContain(`fill="${INTENSITY_COLORS['4']}"`);
     const without = renderEventCardSvg(quake);
@@ -730,15 +748,23 @@ describe('flash image completeness (no truncated meaning)', () => {
         latitude,
         longitude,
       });
-    // ------- 接尾辞なし表記（大阪市・京都市・東京23区）を拾う。 -----------
+    // ------------------
+    // 接尾辞なし表記（大阪市・京都市・東京23区）を拾う。
+    // ------------------
     expect(hl('大阪市')).toEqual(['大阪府']);
     expect(hl('京都市')).toEqual(['京都府']);
     expect(hl('東京23区')).toEqual(['東京都']);
-    // ------- 「東京都」を京都府と誤判定しない。 -----------
+    // ------------------
+    // 「東京都」を京都府と誤判定しない。
+    // ------------------
     expect(hl('東京都多摩西部')).toEqual(['東京都']);
-    // ------- 「全国」は代表点の都道府県だけを塗らない。 -----------
+    // ------------------
+    // 「全国」は代表点の都道府県だけを塗らない。
+    // ------------------
     expect(hl('全国', 35.68, 139.69)).toEqual([]);
-    // ------- 沖縄も国内地図の対象で、強調が付く。 -----------
+    // ------------------
+    // 沖縄も国内地図の対象で、強調が付く。
+    // ------------------
     expect(hl('沖縄県宮古島地方', 24.8, 125.3)).toContain('沖縄県');
   });
 
@@ -756,7 +782,9 @@ describe('flash image completeness (no truncated meaning)', () => {
       },
       {attribution: '出典: 気象庁'},
     );
-    // ------- 強調は斜線＋導出辺の太い橙輪郭で、凡例・フッターは太字。 -----------
+    // ------------------
+    // 強調は斜線＋導出辺の太い橙輪郭で、凡例・フッターは太字。
+    // ------------------
     expect(tsunami).toContain('fill="url(#atlas-target-hatch)"');
     expect(tsunami).toContain('stroke="#c75b12"');
     expect(tsunami).toContain(
@@ -764,7 +792,9 @@ describe('flash image completeness (no truncated meaning)', () => {
     );
     expect(tsunami).toContain('letter-spacing="1"');
     expect(tsunami).not.toContain('textLength');
-    // ------- 沖縄の台風も海外地図ではなく国内地図で描く。 -----------
+    // ------------------
+    // 沖縄の台風も海外地図ではなく国内地図で描く。
+    // ------------------
     const typhoon = renderEventCardSvg({
       kind: 'typhoon',
       title: '台風第21号 沖縄県宮古島地方に接近',
@@ -776,7 +806,9 @@ describe('flash image completeness (no truncated meaning)', () => {
     });
     expect(typhoon).toContain('対象地域周辺');
     expect(typhoon).toContain('fill="url(#atlas-target-hatch)"');
-    // ------- 海外は世界地図で、国内強調の斜線は出ない。 -----------
+    // ------------------
+    // 海外は世界地図で、国内強調の斜線は出ない。
+    // ------------------
     const overseas = renderEventCardSvg({
       kind: 'global-alert',
       title: '海外警報 スマトラ島南部でM6.5',

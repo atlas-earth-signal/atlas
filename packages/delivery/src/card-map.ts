@@ -25,7 +25,9 @@ import {
  * ------------------------------------------------------------------
  */
 
-// ------- 沖縄・伊豆諸島・小笠原も国内地図の対象に含める（震度分布図と同じ範囲）。 -----------
+// ------------------
+// 沖縄・伊豆諸島・小笠原も国内地図の対象に含める（震度分布図と同じ範囲）。
+// ------------------
 export const JP_BOX = {
   lonMin: 122.5,
   lonMax: 146.4,
@@ -40,7 +42,11 @@ interface MapView {
   h: number;
   centerLon: number;
   centerLat: number;
-  /** ------- 緯度1度あたりのピクセル数。 ----------- */
+  /**
+   * ------------------
+   * 緯度1度あたりのピクセル数。
+   * ------------------
+   */
   scale: number;
 }
 
@@ -58,7 +64,9 @@ function ringPath(
   ring: [number, number][],
   thinPx = 1.3,
 ): string {
-  // ------- ビューの完全に外にあるリングを飛ばす（安価なbbox除去）。 -----------
+  // ------------------
+  // ビューの完全に外にあるリングを飛ばす（安価なbbox除去）。
+  // ------------------
   let minLon = 999;
   let maxLon = -999;
   let minLat = 999;
@@ -83,7 +91,9 @@ function ringPath(
   let lastY = -999;
   for (let i = 0; i < ring.length; i++) {
     const [px, py] = project(view, ring[i]![0], ring[i]![1]);
-    // ------- サブピクセル点を間引く：SVGを小さく、ラスタライズを速く保つ。 -----------
+    // ------------------
+    // サブピクセル点を間引く：SVGを小さく、ラスタライズを速く保つ。
+    // ------------------
     if (
       i > 0 &&
       i < ring.length - 1 &&
@@ -122,12 +132,18 @@ function landPaths(
   );
 }
 
-/** ------- 出典が提供する場合のメタデータからの地域別震度。 ----------- */
+/**
+ * ------------------
+ * 出典が提供する場合のメタデータからの地域別震度。
+ * ------------------
+ */
 export function intensityAreasOf(event: EventCardInput): Map<string, string> {
   const out = new Map<string, string>();
   const raw = event.metadata?.intensityAreas;
   if (!Array.isArray(raw)) return out;
-  // ------- 都道府県は47件しかない。長大な配列は頭打ちにする。 -----------
+  // ------------------
+  // 都道府県は47件しかない。長大な配列は頭打ちにする。
+  // ------------------
   for (const item of raw.slice(0, 200)) {
     if (!item || typeof item !== 'object') continue;
     const rec = item as Record<string, unknown>;
@@ -139,7 +155,9 @@ export function intensityAreasOf(event: EventCardInput): Map<string, string> {
           : null;
     const scale = normalizeIntensity(rec.scale ?? rec.intensity);
     if (!name || !scale) continue;
-    // ------- 同じ都道府県が複数あれば強い方を採る（上書きで弱くしない）。 -----------
+    // ------------------
+    // 同じ都道府県が複数あれば強い方を採る（上書きで弱くしない）。
+    // ------------------
     const current = out.get(name);
     if (
       !current ||
@@ -169,7 +187,9 @@ export function highlightedPrefectures(event: EventCardInput): string[] {
   // ------------------
   const nationwide = region.includes('全国');
   if (!nationwide) {
-    // ------- 地域リストを区切り、各要素の先頭で都道府県を判定する。 -----------
+    // ------------------
+    // 地域リストを区切り、各要素の先頭で都道府県を判定する。
+    // ------------------
     const segments = region
       .split(/[・、,／/]/)
       .map(x => x.trim())
@@ -200,7 +220,9 @@ export function highlightedPrefectures(event: EventCardInput): string[] {
   const lat = finiteNumber(event.latitude);
   const lon = finiteNumber(event.longitude);
   if (!nationwide && lat !== null && lon !== null) {
-    // ------- 判定も描画と同じ市区町村ポリゴンで行う。 -----------
+    // ------------------
+    // 判定も描画と同じ市区町村ポリゴンで行う。
+    // ------------------
     const pref = prefectureAtPoint(lon, lat);
     if (pref) out.add(pref);
   }
@@ -242,7 +264,9 @@ function overlaps(a: BBox, b: BBox, pad = 4): boolean {
 }
 
 function scaleBar(view: MapView): {svg: string; bbox: BBox} {
-  // ------- 緯度1度 ≈ 111 km。 -----------
+  // ------------------
+  // 緯度1度 ≈ 111 km。
+  // ------------------
   const kmPerPx = 111 / view.scale;
   const target = kmPerPx * 110;
   const nice =
@@ -328,7 +352,9 @@ function mapLegend(
   return parts.join('');
 }
 
-// ------- 概観図の陸地パスは配置ごとに不変のためキャッシュする。 -----------
+// ------------------
+// 概観図の陸地パスは配置ごとに不変のためキャッシュする。
+// ------------------
 const overviewLandCache = new Map<string, string>();
 
 function overviewSvg(
@@ -366,7 +392,9 @@ function overviewSvg(
     let d = overviewLandCache.get(cacheKey) ?? '';
     if (!d) {
       for (const shape of japanMunicipalityShapes()) {
-        // ------- 概観図の縮尺で1.5px未満の断片は描いても潰れるため省く。 -----------
+        // ------------------
+        // 概観図の縮尺で1.5px未満の断片は描いても潰れるため省く。
+        // ------------------
         const [bx0, by1] = project(view, shape.bbox[0], shape.bbox[3]);
         const [bx1, by0] = project(view, shape.bbox[2], shape.bbox[1]);
         if (bx1 - bx0 < 1.5 && by0 - by1 < 1.5) continue;
@@ -390,7 +418,9 @@ function overviewSvg(
   } else {
     parts.push(landPaths(view, worldRings(), '#f4f1e6', '#9db3c6', 0.6));
   }
-  // ------- メインビューのフットプリント。 -----------
+  // ------------------
+  // メインビューのフットプリント。
+  // ------------------
   const halfLat = main.h / 2 / main.scale;
   const halfLon =
     main.w / 2 / (main.scale * Math.cos((main.centerLat * Math.PI) / 180));
@@ -423,13 +453,17 @@ function overviewSvg(
     );
   }
   const [rawCx, rawCy] = project(view, lon, lat);
-  // ------- 極・日付変更線近くの点は概観図の枠内へクランプする。 -----------
+  // ------------------
+  // 極・日付変更線近くの点は概観図の枠内へクランプする。
+  // ------------------
   const cx = Math.min(x + w - 5, Math.max(x + 5, rawCx));
   const cy = Math.min(y + h - 5, Math.max(y + 5, rawCy));
   parts.push(
     `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4" fill="#c0392b" ` +
       'stroke="#ffffff" stroke-width="1.2"/>',
-    // ------- ラベル帯は文字が収まる最小幅にし、概観図を覆いすぎない。 -----------
+    // ------------------
+    // ラベル帯は文字が収まる最小幅にし、概観図を覆いすぎない。
+    // ------------------
     `<rect x="${x + 5}" y="${y + 5}" width="128" height="46" rx="5" ` +
       'fill="#ffffff" fill-opacity="0.88"/>',
     `<text x="${x + 11}" y="${y + 25}" font-size="16" font-weight="bold" ` +
@@ -440,7 +474,11 @@ function overviewSvg(
   return parts.join('');
 }
 
-/** ------- 速報カード右側の地図インセットSVG断片。座標はカード内の配置矩形。 ----------- */
+/**
+ * ------------------
+ * 速報カード右側の地図インセットSVG断片。座標はカード内の配置矩形。
+ * ------------------
+ */
 export function mapSvg(
   event: EventCardInput,
   lat: number,
@@ -490,7 +528,9 @@ export function mapSvg(
     `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="12" fill="#cfe2f2"/>`,
     `<g clip-path="url(#${clipId})">`,
   ];
-  // ------- 緯度/経度グリッド。 -----------
+  // ------------------
+  // 緯度/経度グリッド。
+  // ------------------
   const gridStep = inJapan ? 1 : 10;
   const halfLonDeg = Math.min(
     180,
@@ -531,8 +571,14 @@ export function mapSvg(
   const overviewBox: BBox = {x: x + 10, y: y + h - oh - 10, w: ow, h: oh};
   const bar = scaleBar(view);
   const reserved: BBox[] = [
-    {x: x + 10, y: y + 10, w: 150, h: 36}, // ------- 地図タイトルのピル -----------
-    {x: x + w - 54, y: y + 6, w: 48, h: 68}, // ------- 方位矢印 -----------
+    // ------------------
+    // 地図タイトルのピル
+    // ------------------
+    {x: x + 10, y: y + 10, w: 150, h: 36},
+    // ------------------
+    // 方位矢印
+    // ------------------
+    {x: x + w - 54, y: y + 6, w: 48, h: 68},
     overviewBox,
     bar.bbox,
   ];
@@ -608,7 +654,9 @@ export function mapSvg(
       group.push(...shape.rings);
       fillGroups.set(fill, group);
     }
-    // ------- 基盤を先に、強調・震度塗りを後に描く。 -----------
+    // ------------------
+    // 基盤を先に、強調・震度塗りを後に描く。
+    // ------------------
     const orderedFills = [...fillGroups.entries()].sort(
       (a, b) => (a[0] === '#f7f4ea' ? 0 : 1) - (b[0] === '#f7f4ea' ? 0 : 1),
     );
@@ -643,7 +691,9 @@ export function mapSvg(
       const [tx, ty] = segment.to;
       const [x1, y1] = project(view, fx, fy);
       const [x2, y2] = project(view, tx, ty);
-      // ------- サブピクセルの辺は描いても見えないため省く。 -----------
+      // ------------------
+      // サブピクセルの辺は描いても見えないため省く。
+      // ------------------
       if (Math.hypot(x2 - x1, y2 - y1) < 1.2) continue;
       const d =
         `M${Math.round(x1)},${Math.round(y1)}` +
@@ -716,7 +766,9 @@ export function mapSvg(
           `paint-order="stroke" stroke-linejoin="round">${escapeXml(short)}</text>`,
       );
     }
-    // ------- 都市の点+ラベル、近い順、最大4件。 -----------
+    // ------------------
+    // 都市の点+ラベル、近い順、最大4件。
+    // ------------------
     const cities = JP_CITIES.map(c => ({...c, px: project(view, c.lon, c.lat)}))
       .filter(c => Math.abs(c.lon - lon) < 3.4 && Math.abs(c.lat - lat) < 2.8)
       .sort(
@@ -780,7 +832,9 @@ export function mapSvg(
     );
   }
   parts.push('</g>');
-  // ------- 枠+オーバーレイ（ラベルが読めるようクリップの外）。 -----------
+  // ------------------
+  // 枠+オーバーレイ（ラベルが読めるようクリップの外）。
+  // ------------------
   const mapTitle = inJapan
     ? event.kind === 'quake' || event.kind === 'eew'
       ? '震源周辺'
@@ -797,14 +851,22 @@ export function mapSvg(
     bar.svg,
     overviewSvg(lat, lon, inJapan, view, overviewBox.x, overviewBox.y, ow, oh),
   );
-  // ------- 地図枠下の凡例、実寸で。 -----------
+  // ------------------
+  // 地図枠下の凡例、実寸で。
+  // ------------------
   parts.push(mapLegend(event, x, y + h + 12, w, highlight.size > 0, inJapan));
   return parts.join('');
 }
 
-/** ------- 背景色に対してコントラスト比の高い文字色（濃色か白）を選ぶ。 ----------- */
+/**
+ * ------------------
+ * 背景色に対してコントラスト比の高い文字色（濃色か白）を選ぶ。
+ * ------------------
+ */
 export function textColorOn(hex: string): string {
-  // ------- 不正な色文字列でも描画を落とさない。 -----------
+  // ------------------
+  // 不正な色文字列でも描画を落とさない。
+  // ------------------
   if (!/^#[0-9a-f]{6}$/i.test(hex)) return '#111111';
   const channel = (i: number) => {
     const v = parseInt(hex.slice(i, i + 2), 16) / 255;

@@ -22,7 +22,11 @@ function ctx(fetchFn: typeof fetch): FetchContext {
   };
 }
 
-/* ------- evac-portal ----------- */
+/*
+ * ------------------
+ * evac-portal
+ * ------------------
+ */
 
 const salesforceEntry = (path: string, at: string, text: string) =>
   `<dl><a href="${path}"><dt>x</dt><dd><p class="day">${at}</p><p>${text}</p></dd></a></dl>`;
@@ -147,10 +151,15 @@ describe('evac-portal', () => {
     expect(byCity.get('仙台市')?.title).toContain('レベル5');
     expect(byCity.get('仙台市')?.severity).toBe('critical');
     expect(byCity.get('長野市')?.title).toContain('レベル4');
-    // ------- 埼玉: 名前はコード表から補完、JSON 表示にレベルなし -----------
+    // ------------------
+    // 埼玉: 名前はコード表から補完、JSON 表示にレベルなし
+    // ------------------
     expect(byCity.get('川越市')?.title).toBe('避難情報 川越市');
     expect(byCity.get('川越市')?.metadata?.level).toBeNull();
-    expect(byCity.has('鎌倉市')).toBe(false); // ------- 最新発表は解除 -----------
+    // ------------------
+    // 最新発表は解除
+    // ------------------
+    expect(byCity.has('鎌倉市')).toBe(false);
     expect(byCity.has('熊谷市')).toBe(false);
   });
   test('all prefectures empty is a legitimate zero', () => {
@@ -194,7 +203,11 @@ describe('evac-portal', () => {
   });
 });
 
-/* ------- evac-yahoo ----------- */
+/*
+ * ------------------
+ * evac-yahoo
+ * ------------------
+ */
 
 describe('evac-yahoo', () => {
   const page = (prefCode: string, html: string) => ({prefCode, html});
@@ -250,7 +263,11 @@ describe('evac-yahoo', () => {
   });
 });
 
-/* ------- power-outage ----------- */
+/*
+ * ------------------
+ * power-outage
+ * ------------------
+ */
 
 function tepcoXml(): string {
   const areas = Array.from(
@@ -414,7 +431,9 @@ describe('power-outage', () => {
     const items = powerOutageAdapter.parse(JSON.stringify(bundle));
     expect(items.length).toBe(1);
     expect(items[0]?.title).toContain('大阪府 約80軒');
-    // ------- 事業者＋地域ごとに安定（active set）。世帯数は同一性ではない。 -----------
+    // ------------------
+    // 事業者＋地域ごとに安定（active set）。世帯数は同一性ではない。
+    // ------------------
     expect(items[0]?.externalId).toBe('power-kansai-27-pref');
   });
   test('no-outage pages are a legitimate zero', () => {
@@ -480,7 +499,11 @@ describe('power-outage', () => {
   });
 });
 
-/* ------- telecom / xroad ----------- */
+/*
+ * ------------------
+ * telecom / xroad
+ * ------------------
+ */
 
 describe('telecom-outage (通信状況 table, verified live 2026-12-12)', () => {
   const row = (
@@ -585,7 +608,9 @@ describe('telecom-outage (通信状況 table, verified live 2026-12-12)', () => 
     expect(gifu?.severity).toBe('medium');
     expect(gifu?.body).toContain('高山市');
     expect(items.find(i => i.region === '東京都')?.severity).toBe('low');
-    // ------- a2s互換の契約フィールド。 -----------
+    // ------------------
+    // a2s互換の契約フィールド。
+    // ------------------
     expect(gifu?.metadata).toMatchObject({
       carrier: 'docomo',
       carrierName: 'NTTドコモ',
@@ -680,11 +705,15 @@ describe('telecom-outage (通信状況 table, verified live 2026-12-12)', () => 
       'telecom-softbank-20261121-01',
     ]);
     expect(active.coverage?.scopes).toEqual(['carrier:softbank']);
-    // ------- 掲載なし（total_count 0）は正常な全件なし。 -----------
+    // ------------------
+    // 掲載なし（total_count 0）は正常な全件なし。
+    // ------------------
     const empty = telecomOutageAdapter.parseActiveSet!(bundle(json([])));
     expect(empty.events).toEqual([]);
     expect(empty.coverage?.scopes).toEqual(['carrier:softbank']);
-    // ------- data null（language 不一致等）は不明で、全滅なら例外。 -----------
+    // ------------------
+    // data null（language 不一致等）は不明で、全滅なら例外。
+    // ------------------
     expect(() =>
       telecomOutageAdapter.parse(
         bundle(
@@ -771,14 +800,20 @@ describe('xroad', () => {
     );
   });
   test('time code is JST, 5-minute steps, lag-adjusted', () => {
-    // ------- 2026-12-12T03:07Z = 12:07 JST。30分引くと11:37 -> 11:35 -----------
+    // ------------------
+    // 2026-12-12T03:07Z = 12:07 JST。30分引くと11:37 -> 11:35
+    // ------------------
     expect(xroadLatestTimeCode(new Date('2026-12-12T03:07:00Z'))).toBe(
       202612121135,
     );
   });
 });
 
-/* ------- mlit-road ----------- */
+/*
+ * ------------------
+ * mlit-road
+ * ------------------
+ */
 
 describe('mlit-road', () => {
   const closurePage =

@@ -27,9 +27,17 @@ import {basename, dirname, join} from 'node:path';
  * ------------------------------------------------------------------
  */
 
-/** ------- PNG化できない理由（任意依存・フォント欠落）を持つエラー。 ----------- */
+/**
+ * ------------------
+ * PNG化できない理由（任意依存・フォント欠落）を持つエラー。
+ * ------------------
+ */
 export class PngUnavailableError extends Error {
-  /** ------- 運用者向けの理由（英語の固定文。秘密情報は含まない）。 ----------- */
+  /**
+   * ------------------
+   * 運用者向けの理由（英語の固定文。秘密情報は含まない）。
+   * ------------------
+   */
   readonly reason: string;
 
   constructor(reason: string) {
@@ -39,12 +47,24 @@ export class PngUnavailableError extends Error {
   }
 }
 
-/** ------- renderSvgPngの任意指定。幅・フォント・テスト用注入点。 ----------- */
+/**
+ * ------------------
+ * renderSvgPngの任意指定。幅・フォント・テスト用注入点。
+ * ------------------
+ */
 export interface PngOptions {
   width?: number;
-  /** ------- 明示的なフォントファイルまたはディレクトリ（ATLAS_FLASH_FONT_PATH）。 ----------- */
+  /**
+   * ------------------
+   * 明示的なフォントファイルまたはディレクトリ（ATLAS_FLASH_FONT_PATH）。
+   * ------------------
+   */
   fontPath?: string | null;
-  /** ------- テスト用の継ぎ目：ラスタライザ/フォント一覧を注入する。 ----------- */
+  /**
+   * ------------------
+   * テスト用の継ぎ目：ラスタライザ/フォント一覧を注入する。
+   * ------------------
+   */
   rasterize?: (
     svg: string,
     fontFiles: string[],
@@ -145,7 +165,9 @@ export function discoverCjkFonts(explicitPath?: string | null): string[] {
       if (st.isDirectory()) {
         const found: string[] = [];
         collectFonts(explicitPath, 3, found);
-        // ------- 運用者が用意したディレクトリ：中の任意のフォントファイルを受け入れる。 -----------
+        // ------------------
+        // 運用者が用意したディレクトリ：中の任意のフォントファイルを受け入れる。
+        // ------------------
         if (!found.length) {
           for (const name of readdirSync(explicitPath)) {
             if (/\.(ttf|otf|ttc)$/i.test(name))
@@ -221,7 +243,11 @@ function cachedFonts(explicitPath?: string | null): string[] {
   return files;
 }
 
-/** ------- テストフック：探索済みフォントを忘れる。 ----------- */
+/**
+ * ------------------
+ * テストフック：探索済みフォントを忘れる。
+ * ------------------
+ */
 export function resetPngFontCache(): void {
   fontCache = null;
 }
@@ -270,7 +296,9 @@ export async function renderSvgPng(
     );
   }
   const rasterize = opts.rasterize ?? resvgRasterize;
-  // ------- 幅は有限な範囲へ収める（巨大ラスタでメモリを圧迫しない）。 -----------
+  // ------------------
+  // 幅は有限な範囲へ収める（巨大ラスタでメモリを圧迫しない）。
+  // ------------------
   const width =
     opts.width !== undefined && Number.isFinite(opts.width)
       ? Math.min(4096, Math.max(16, Math.round(opts.width)))
@@ -282,7 +310,11 @@ export async function renderSvgPng(
   return png;
 }
 
-/** ------- 可能ならPNG、そうでなければnull（決して投げない）。 ----------- */
+/**
+ * ------------------
+ * 可能ならPNG、そうでなければnull（決して投げない）。
+ * ------------------
+ */
 export async function tryRenderSvgPng(
   svg: string,
   opts: PngOptions = {},

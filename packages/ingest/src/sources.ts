@@ -32,13 +32,21 @@ export interface ActiveSetMeta {
   scope: string;
 }
 
-/** ------- 電文ストリーム種別向けの陳腐化期限セーフティネット（store 参照）。 ----------- */
+/**
+ * ------------------
+ * 電文ストリーム種別向けの陳腐化期限セーフティネット（store 参照）。
+ * ------------------
+ */
 export interface StaleExpireMeta {
   kinds: Kind[];
   staleAfterSec: number;
 }
 
-/** ------- ソースカタログ1件。表示名・出典・可視性・終了判定の正本である。 ----------- */
+/**
+ * ------------------
+ * ソースカタログ1件。表示名・出典・可視性・終了判定の正本である。
+ * ------------------
+ */
 export interface SourceMeta {
   id: string;
   displayName: string;
@@ -46,7 +54,11 @@ export interface SourceMeta {
   attribution: string | null;
   coverageNote: string | null;
   publicVisibility: 'public' | 'internal_only';
-  /** ------- implemented = アダプタあり、fixture = parse のみの足場、planned = 未着手 ----------- */
+  /**
+   * ------------------
+   * implemented = アダプタあり、fixture = parse のみの足場、planned = 未着手
+   * ------------------
+   */
   implementation: 'implemented' | 'fixture' | 'planned';
   requiresCredential: boolean;
   activeSet: ActiveSetMeta | null;
@@ -78,7 +90,11 @@ function meta(
   };
 }
 
-/** ------- 全ソースのカタログ。表示名と出典はここからのみ解決する。 ----------- */
+/**
+ * ------------------
+ * 全ソースのカタログ。表示名と出典はここからのみ解決する。
+ * ------------------
+ */
 export const SOURCES: readonly SourceMeta[] = Object.freeze([
   meta('p2p', 'P2P地震情報', '気象庁', '出典：気象庁（再配信：P2P地震情報）', {
     implementation: 'implemented',
@@ -395,20 +411,36 @@ export const SOURCES: readonly SourceMeta[] = Object.freeze([
 
 const BY_ID = new Map(SOURCES.map(s => [s.id, s]));
 
-/** ------- カタログにない id の表示名。内部 id をそのまま出さないための代替。 ----------- */
+/**
+ * ------------------
+ * カタログにない id の表示名。内部 id をそのまま出さないための代替。
+ * ------------------
+ */
 export const UNKNOWN_DISPLAY_NAME = '情報源不明';
 
-/** ------- id からカタログ項目を引く。なければ null を返す。 ----------- */
+/**
+ * ------------------
+ * id からカタログ項目を引く。なければ null を返す。
+ * ------------------
+ */
 export function sourceMeta(id: string): SourceMeta | null {
   return BY_ID.get(id) ?? null;
 }
 
-/** ------- id の表示名を返す。不明な id は中立的なラベルに解決する。 ----------- */
+/**
+ * ------------------
+ * id の表示名を返す。不明な id は中立的なラベルに解決する。
+ * ------------------
+ */
 export function displayNameFor(id: string): string {
   return BY_ID.get(id)?.displayName ?? UNKNOWN_DISPLAY_NAME;
 }
 
-/** ------- メンテナンス tick 用に平坦化した陳腐化期限ルール。 ----------- */
+/**
+ * ------------------
+ * メンテナンス tick 用に平坦化した陳腐化期限ルール。
+ * ------------------
+ */
 export function staleExpireRules(): {
   sourceId: string;
   kinds: Kind[];

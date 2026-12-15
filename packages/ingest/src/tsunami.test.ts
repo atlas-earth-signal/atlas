@@ -17,7 +17,11 @@ import {
   parseTsunamiDetail,
 } from './tsunami.ts';
 
-/** ------- VTSE42（新電文）相当の合成電文。City/AreaDetail を含む。 ----------- */
+/**
+ * ------------------
+ * VTSE42（新電文）相当の合成電文。City/AreaDetail を含む。
+ * ------------------
+ */
 const VTSE42_XML = `<?xml version="1.0" encoding="UTF-8"?>
 <Report xmlns="http://xml.kishou.go.jp/jmaxml1/" xmlns:jmx="http://xml.kishou.go.jp/jmaxml1/">
 <Control><Title>津波警報・注意報・予報b</Title><DateTime>2011-03-11T05:49:59Z</DateTime><Status>通常</Status><EditorialOffice>大阪管区気象台</EditorialOffice><PublishingOffice>気象庁</PublishingOffice></Control>
@@ -75,7 +79,11 @@ const VTSE42_XML = `<?xml version="1.0" encoding="UTF-8"?>
 <Earthquake><OriginTime>2011-03-11T14:46:00+09:00</OriginTime></Earthquake>
 </Body></Report>`;
 
-/** ------- VTSE41（現行電文）相当。City/AreaDetail を除いた同一発表。 ----------- */
+/**
+ * ------------------
+ * VTSE41（現行電文）相当。City/AreaDetail を除いた同一発表。
+ * ------------------
+ */
 const VTSE41_XML = VTSE42_XML.replace(
   '津波警報・注意報・予報b',
   '津波警報・注意報・予報a',
@@ -84,7 +92,11 @@ const VTSE41_XML = VTSE42_XML.replace(
   .replace(/<City>[\s\S]*?<\/City>/g, '')
   .replace(/<AreaDetail>[\s\S]*?<\/AreaDetail>/g, '');
 
-/** ------- VTSE53（津波情報b）相当。Station を含む。 ----------- */
+/**
+ * ------------------
+ * VTSE53（津波情報b）相当。Station を含む。
+ * ------------------
+ */
 const VTSE53_XML = `<?xml version="1.0" encoding="UTF-8"?>
 <Report xmlns="http://xml.kishou.go.jp/jmaxml1/">
 <Control><Title>津波情報b</Title><DateTime>2011-03-11T05:50:46Z</DateTime><Status>通常</Status><EditorialOffice>大阪管区気象台</EditorialOffice><PublishingOffice>気象庁</PublishingOffice></Control>
@@ -119,7 +131,9 @@ describe('tsunami telegram parsing (VTSE42/53)', () => {
     const detail = parseTsunamiDetail(VTSE42_XML);
     expect(detail.grade).toBe('MajorWarning');
     expect(detail.cancelled).toBe(false);
-    // ------- 津波なし（00）の東京湾内湾は含めない。 -----------
+    // ------------------
+    // 津波なし（00）の東京湾内湾は含めない。
+    // ------------------
     expect(detail.areas.map(a => a.name)).toEqual([
       '岩手県',
       '愛知県外海',
@@ -223,7 +237,11 @@ describe('tsunami telegram parsing (VTSE42/53)', () => {
   });
 });
 
-/** ------- Atom エントリ1件を組み立てる。 ----------- */
+/**
+ * ------------------
+ * Atom エントリ1件を組み立てる。
+ * ------------------
+ */
 function feedEntry(code: string, stamp: string): string {
   return (
     '<entry><title>津波警報・注意報・予報</title>' +
@@ -243,7 +261,9 @@ describe('jma-xml feed tsunami dedupe', () => {
     expect(events).toHaveLength(1);
     expect(events[0]?.kind).toBe('tsunami');
     expect(events[0]?.metadata?.code).toBe('VTSE42');
-    // ------- externalId は現行コードへ寄せた正規形 URL。 -----------
+    // ------------------
+    // externalId は現行コードへ寄せた正規形 URL。
+    // ------------------
     expect(events[0]?.externalId).toBe(
       'https://www.data.jma.go.jp/developer/xml/data/20110311144959_0_VTSE41_010000.xml',
     );
@@ -297,7 +317,11 @@ describe('jma-xml feed tsunami dedupe', () => {
   });
 });
 
-/** ------- dmdata data メッセージを組み立てる。 ----------- */
+/**
+ * ------------------
+ * dmdata data メッセージを組み立てる。
+ * ------------------
+ */
 function dmdssMessage(id: string, headType: string, body: string): string {
   return JSON.stringify({
     type: 'data',
@@ -330,13 +354,17 @@ describe('dmdss tsunami dedupe', () => {
     expect(newAreas[0]?.cities[0]?.name).toBe('宮古市');
     expect(newAreas[1]?.areaDetail).toBe('伊良湖岬から東の太平洋沿岸');
     expect(newEvent?.metadata?.grade).toBe('MajorWarning');
-    // ------- 本文は新旧で同一（内容ハッシュが動かず再通知にならない）。 -----------
+    // ------------------
+    // 本文は新旧で同一（内容ハッシュが動かず再通知にならない）。
+    // ------------------
     expect(newEvent?.body).toBe(oldEvent?.body);
     expect(newEvent?.title).toBe(oldEvent?.title);
   });
 
   test('新→旧: 後着の現行電文は劣化コピーとして捨てる', () => {
-    // ------- 他テストと同一性が衝突しないよう EventID を変える。 -----------
+    // ------------------
+    // 他テストと同一性が衝突しないよう EventID を変える。
+    // ------------------
     const newXml = VTSE42_XML.replaceAll('20110311144640', '20110311144641');
     const oldXml = VTSE41_XML.replaceAll('20110311144640', '20110311144641');
     const [newEvent] = parseDmdssMessage(

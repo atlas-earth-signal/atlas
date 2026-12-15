@@ -91,7 +91,11 @@ body {
   .layout { padding: 12px; }
 }
 
-/* ------- タブ ----------- */
+/*
+ * ------------------
+ * タブ
+ * ------------------
+ */
 .tabs { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
 @media (max-width: 760px) {
   .tabs { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
@@ -105,7 +109,11 @@ body {
 }
 .tab.active { color: var(--text); border-color: var(--accent); font-weight: 600; }
 
-/* ------- 配信判定画面 ----------- */
+/*
+ * ------------------
+ * 配信判定画面
+ * ------------------
+ */
 .delivery { margin-top: 16px; }
 .delivery h3 { margin: 20px 0 8px; font-size: 16px; }
 .token-form {
@@ -178,7 +186,11 @@ body {
 .data-table td:nth-child(4), .data-table td:nth-child(5) { white-space: nowrap; }
 .data-table .badge { white-space: nowrap; }
 
-/* ------- 画面共通部品 ----------- */
+/*
+ * ------------------
+ * 画面共通部品
+ * ------------------
+ */
 .view { margin-top: 16px; }
 .btn {
   padding: 6px 14px; background: var(--bg); color: var(--text);
@@ -193,7 +205,11 @@ body {
 .mono { font-family: ui-monospace, monospace; font-size: 13px; }
 .sub-inline { color: var(--muted); font-size: 12px; }
 
-/* ------- 地図画面 ----------- */
+/*
+ * ------------------
+ * 地図画面
+ * ------------------
+ */
 .map-filters { align-items: end; margin-bottom: 12px; }
 .map-filters label { display: flex; flex-direction: column; gap: 4px; }
 .map-filters select { margin-left: 0; }
@@ -239,7 +255,11 @@ body {
   .map-list { max-height: 420px; }
 }
 
-/* ------- アーカイブ画面 ----------- */
+/*
+ * ------------------
+ * アーカイブ画面
+ * ------------------
+ */
 .filter-form {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
   gap: 10px; margin: 16px 0 4px; align-items: end;
@@ -261,7 +281,11 @@ body {
   .filter-actions { grid-column: span 2; }
 }
 
-/* ------- 承認画面 ----------- */
+/*
+ * ------------------
+ * 承認画面
+ * ------------------
+ */
 .note-field {
   display: flex; flex-direction: column; gap: 4px; margin-top: 14px;
   font-size: 13px; color: var(--muted); max-width: 560px;
@@ -275,7 +299,11 @@ body {
 .badge.approval-approved { color: var(--ok); border-color: var(--ok); }
 .badge.approval-rejected { color: var(--danger); border-color: var(--danger); }
 @media (max-width: 760px) {
-  /* ------- .tab基本ルールの後に置き、モバイルでpadding/font-sizeが実際に縮むようにする。 ----------- */
+  /*
+   * ------------------
+   * .tab基本ルールの後に置き、モバイルでpadding/font-sizeが実際に縮むようにする。
+   * ------------------
+   */
   .tabs { flex-wrap: nowrap; overflow-x: auto; gap: 6px; padding-bottom: 4px; }
   .tab {
     flex: 1 1 0; min-width: 0; padding: 6px 2px; font-size: 13px;
@@ -283,7 +311,11 @@ body {
   }
 }
 
-/* ------- タイル地図（スリッピーマップ、自前実装） ----------- */
+/*
+ * ------------------
+ * タイル地図（スリッピーマップ、自前実装）
+ * ------------------
+ */
 .tile-map {
   position: relative; overflow: hidden; width: 100%;
   height: min(68vh, 640px); min-height: 400px;
@@ -362,7 +394,11 @@ body {
   .map-controls button { width: 42px; height: 42px; }
 }
 
-/* ------- ライトモードではバッジ文字色を濃くしてコントラストを確保する。 ----------- */
+/*
+ * ------------------
+ * ライトモードではバッジ文字色を濃くしてコントラストを確保する。
+ * ------------------
+ */
 @media (prefers-color-scheme: light) {
   .sev-high .badge, .sev-critical .badge { color: #b71c1c; }
   .sev-medium .badge { color: #8d5a00; }

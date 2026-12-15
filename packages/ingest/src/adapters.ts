@@ -48,9 +48,17 @@ export {
   wolfxHttpAdapter,
   P2P_TSUNAMI_LABEL_JA,
 } from './quake-adapters.ts';
-/** ------- 気象庁アダプタの再export（実装は jma-adapters.ts）。 ----------- */
+/**
+ * ------------------
+ * 気象庁アダプタの再export（実装は jma-adapters.ts）。
+ * ------------------
+ */
 export {jmaAdapter, jmaXmlAdapter, parseJmaXmlFeed} from './jma-adapters.ts';
-/** ------- イベント共通処理の再export（実装は events.ts）。 ----------- */
+/**
+ * ------------------
+ * イベント共通処理の再export（実装は events.ts）。
+ * ------------------
+ */
 export {
   markDeepFetch,
   resetDeepFetchForTest,
@@ -125,13 +133,21 @@ export const OPT_IN_SOURCE_IDS: readonly string[] = Object.freeze([
   'nowphas',
 ]);
 
-/** ------- WebSocket トランスポート（ws.ts）が扱う push 型ソース。 ----------- */
+/**
+ * ------------------
+ * WebSocket トランスポート（ws.ts）が扱う push 型ソース。
+ * ------------------
+ */
 export const WS_SOURCE_IDS: readonly string[] = Object.freeze([
   'wolfx-ws',
   'dmdss',
 ]);
 
-/** ------- 実装済み・フィクスチャ両レジストリから id でアダプタを探す。 ----------- */
+/**
+ * ------------------
+ * 実装済み・フィクスチャ両レジストリから id でアダプタを探す。
+ * ------------------
+ */
 export function adapterById(id: string): SourceAdapter | null {
   return (
     [...IMPLEMENTED_ADAPTERS, ...FIXTURE_ADAPTERS].find(a => a.id === id) ??

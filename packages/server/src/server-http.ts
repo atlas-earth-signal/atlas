@@ -57,7 +57,11 @@ export class EventHub {
     }
     return id;
   }
-  /** ------- lastEventIdより後のメッセージ。既に追い出された分があればgap=true。 ----------- */
+  /**
+   * ------------------
+   * lastEventIdより後のメッセージ。既に追い出された分があればgap=true。
+   * ------------------
+   */
   replay(lastEventId: number): {messages: string[]; gap: boolean} {
     /* ------------------
        再起動でseqが巻き戻ると、クライアントの古い大きな
@@ -93,7 +97,11 @@ export class EventHub {
  */
 export class RateLimiter {
   private buckets = new Map<string, {count: number; resetAt: number}>();
-  /* ------- バケット数の上限（新規IPの洪水でMapが無制限に育たない）。 ----------- */
+  /*
+   * ------------------
+   * バケット数の上限（新規IPの洪水でMapが無制限に育たない）。
+   * ------------------
+   */
   private static readonly MAX_BUCKETS = 10_000;
   private readonly limit: number;
   private readonly windowSec: number;
@@ -132,13 +140,21 @@ export class RateLimiter {
       retryAfterSec: Math.max(1, Math.ceil((existing.resetAt - nowMs) / 1000)),
     };
   }
-  /* ------- 現在のバケット数（テスト・運用確認用）。 ----------- */
+  /*
+   * ------------------
+   * 現在のバケット数（テスト・運用確認用）。
+   * ------------------
+   */
   get bucketCount(): number {
     return this.buckets.size;
   }
 }
 
-/** ------- 管理DTO: 認証済み運用者向けに全て。 ----------- */
+/**
+ * ------------------
+ * 管理DTO: 認証済み運用者向けに全て。
+ * ------------------
+ */
 /* ------------------
    管理DTO専用の全公開ポリシー。publicEventDto自体がマスクを
    強制するようになったため、認証済み運用者向けには明示的に
@@ -151,7 +167,11 @@ const ADMIN_POLICY: PublicPolicy = {
   maskEvent: event => event,
 };
 
-/** ------- 管理者向けイベントDTO。内部情報源IDやメタデータを含む全項目を出す。 ----------- */
+/**
+ * ------------------
+ * 管理者向けイベントDTO。内部情報源IDやメタデータを含む全項目を出す。
+ * ------------------
+ */
 export function adminEventDto(e: AtlasEvent) {
   const meta = sourceMeta(e.sourceId);
   return {
@@ -177,7 +197,11 @@ export function adminEventDto(e: AtlasEvent) {
   };
 }
 
-/** ------- operator以上の呼び出し元向け承認DTO（イベントスナップショットは管理DTO形式）。 ----------- */
+/**
+ * ------------------
+ * operator以上の呼び出し元向け承認DTO（イベントスナップショットは管理DTO形式）。
+ * ------------------
+ */
 export function approvalDto(a: ApprovalRequest) {
   return {
     id: a.id,
@@ -198,7 +222,11 @@ export function approvalDto(a: ApprovalRequest) {
   };
 }
 
-/** ------- JSON応答を作る。Content-Typeとnosniffを必ず付ける。 ----------- */
+/**
+ * ------------------
+ * JSON応答を作る。Content-Typeとnosniffを必ず付ける。
+ * ------------------
+ */
 export function json(
   body: unknown,
   status = 200,
@@ -252,7 +280,11 @@ export function cachedJson(
   });
 }
 
-/** ------- エラー応答を作る。機械可読なcodeと日本語messageの組で返す。 ----------- */
+/**
+ * ------------------
+ * エラー応答を作る。機械可読なcodeと日本語messageの組で返す。
+ * ------------------
+ */
 export function errorJson(
   code: string,
   message: string,
@@ -261,20 +293,36 @@ export function errorJson(
   return json({error: {code, message}}, status);
 }
 
-/** ------- トークンを定数時間で比較する。長さの違いで早期終了しない。 ----------- */
+/**
+ * ------------------
+ * トークンを定数時間で比較する。長さの違いで早期終了しない。
+ * ------------------
+ */
 export function tokenEquals(presented: string, expected: string): boolean {
   const a = createHash('sha256').update(presented).digest();
   const b = createHash('sha256').update(expected).digest();
   return timingSafeEqual(a, b);
 }
 
-/** ------- ページングoffsetの上限。これを超える指定は400で断る。 ----------- */
+/**
+ * ------------------
+ * ページングoffsetの上限。これを超える指定は400で断る。
+ * ------------------
+ */
 export const MAX_OFFSET = 1_000_000;
-/** ------- limit／offsetが不正なときに返す案内文。許容範囲を明示する。 ----------- */
+/**
+ * ------------------
+ * limit／offsetが不正なときに返す案内文。許容範囲を明示する。
+ * ------------------
+ */
 export const PAGING_HINT =
   'limit は1〜500の整数、offset は0〜1000000の整数で指定してください。';
 
-/** ------- 厳密なlimit/offset解析。null = 不正（黙って丸めない）。 ----------- */
+/**
+ * ------------------
+ * 厳密なlimit/offset解析。null = 不正（黙って丸めない）。
+ * ------------------
+ */
 export function parsePaging(url: URL): {limit: number; offset: number} | null {
   const limitRaw = url.searchParams.get('limit');
   const offsetRaw = url.searchParams.get('offset');
@@ -286,7 +334,11 @@ export function parsePaging(url: URL): {limit: number; offset: number} | null {
   return {limit, offset};
 }
 
-/** ------- JSON本文読み取りの結果。成功時は値、失敗時はそのまま返すエラー応答を持つ。 ----------- */
+/**
+ * ------------------
+ * JSON本文読み取りの結果。成功時は値、失敗時はそのまま返すエラー応答を持つ。
+ * ------------------
+ */
 export type JsonBodyResult =
   {ok: true; body: Record<string, unknown>} | {ok: false; response: Response};
 
@@ -295,7 +347,11 @@ export type JsonBodyResult =
    頼らず、ストリームを読みながら上限を超えた時点で打ち切る
    （chunked送信で全量をメモリへ読んでから判定しない）。
    ------------------ */
-/** ------- リクエスト本文を上限付きで読む。上限を超えたらnullを返し、読み切らない。 ----------- */
+/**
+ * ------------------
+ * リクエスト本文を上限付きで読む。上限を超えたらnullを返し、読み切らない。
+ * ------------------
+ */
 export async function readBodyBytes(
   req: Request,
   maxBytes: number,
@@ -332,7 +388,11 @@ export async function readBodyBytes(
   return out;
 }
 
-/** ------- 厳格なサイズ上限付きでJSONオブジェクト本文を読む（メモリDoS対策）。 ----------- */
+/**
+ * ------------------
+ * 厳格なサイズ上限付きでJSONオブジェクト本文を読む（メモリDoS対策）。
+ * ------------------
+ */
 export async function readJsonBody(
   req: Request,
   maxBytes = 64 * 1024,
@@ -356,7 +416,11 @@ export async function readJsonBody(
       return {ok: true, body: parsed as Record<string, unknown>};
     }
   } catch {
-    /* ------- フォールスルー ----------- */
+    /*
+     * ------------------
+     * フォールスルー
+     * ------------------
+     */
   }
   return {
     ok: false,
@@ -368,7 +432,11 @@ export async function readJsonBody(
   };
 }
 
-/** ------- 例外を投げず不正なエスケープを報告するdecodeURIComponent。 ----------- */
+/**
+ * ------------------
+ * 例外を投げず不正なエスケープを報告するdecodeURIComponent。
+ * ------------------
+ */
 export function safeDecode(segment: string): string | null {
   try {
     return decodeURIComponent(segment);
@@ -403,23 +471,39 @@ export function parseTimeBound(raw: string): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
-/** ------- 公開SSEの同時接続上限。超えた接続は503で断る。 ----------- */
+/**
+ * ------------------
+ * 公開SSEの同時接続上限。超えた接続は503で断る。
+ * ------------------
+ */
 export const MAX_SSE_LISTENERS = 200;
-/** ------- 承認リクエストの状態一覧。status絞り込みの検証に使う。 ----------- */
+/**
+ * ------------------
+ * 承認リクエストの状態一覧。status絞り込みの検証に使う。
+ * ------------------
+ */
 export const APPROVAL_STATUSES: readonly string[] = [
   'pending',
   'approved',
   'rejected',
   'expired',
 ];
-/** ------- イベントの状態一覧。status絞り込みの検証に使う。 ----------- */
+/**
+ * ------------------
+ * イベントの状態一覧。status絞り込みの検証に使う。
+ * ------------------
+ */
 export const EVENT_STATUSES: readonly string[] = [
   'active',
   'resolved',
   'expired',
 ];
 
-/** ------- Discord interactionのEd25519署名を検証する（生公開キーhex）。 ----------- */
+/**
+ * ------------------
+ * Discord interactionのEd25519署名を検証する（生公開キーhex）。
+ * ------------------
+ */
 export async function verifyDiscordSignature(
   publicKeyHex: string,
   signatureHex: string,
@@ -435,7 +519,9 @@ export async function verifyDiscordSignature(
       return false;
     const hex = (h: string) =>
       Uint8Array.from(h.match(/.{2}/g)!.map(b => parseInt(b, 16)));
-    // ------- Ed25519用SPKI DERプレフィックス＋生32バイト公開キー。 -----------
+    // ------------------
+    // Ed25519用SPKI DERプレフィックス＋生32バイト公開キー。
+    // ------------------
     const spki = new Uint8Array([
       0x30,
       0x2a,

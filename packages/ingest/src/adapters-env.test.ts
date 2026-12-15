@@ -89,15 +89,21 @@ describe('kawabou', () => {
 
   test('parse: all stations become river snapshots, exceedance raises severity', () => {
     const events = kawabouAdapter.parse(bundle);
-    // ------- 全観測所が対象。平常・欠測は info スナップショット。 -----------
+    // ------------------
+    // 全観測所が対象。平常・欠測は info スナップショット。
+    // ------------------
     expect(events.length).toBe(5);
     expect(events[0]?.kind).toBe('river');
     expect(events[0]?.title).toBe('河川水位 氾濫危険水位超過');
     expect(events[0]?.severity).toBe('medium');
     expect(events[0]?.occurredAt).toBe('2026-12-12T10:30:00+09:00');
-    // ------- 観測局ごとに安定（active set）。観測時刻は同一性ではない。 -----------
+    // ------------------
+    // 観測局ごとに安定（active set）。観測時刻は同一性ではない。
+    // ------------------
     expect(events[0]?.externalId).toBe('kawabou-303031282201010');
-    // ------- 平常: info、発生時刻なし、名称は上流に無いため null。 -----------
+    // ------------------
+    // 平常: info、発生時刻なし、名称は上流に無いため null。
+    // ------------------
     expect(events[1]?.title).toBe('河川水位 平常');
     expect(events[1]?.severity).toBe('info');
     expect(events[1]?.occurredAt).toBeNull();
@@ -109,13 +115,17 @@ describe('kawabou', () => {
       riverName: null,
       systemName: null,
     });
-    // ------- 欠測（ccd>=128）: 値は null、閉鎖／再開を繰り返さない。 -----------
+    // ------------------
+    // 欠測（ccd>=128）: 値は null、閉鎖／再開を繰り返さない。
+    // ------------------
     expect(events[2]?.title).toBe('河川水位 欠測');
     expect(events[2]?.severity).toBe('info');
     expect(events[2]?.metadata).toMatchObject({ovlvl: null, levelM: null});
     expect(events[3]?.title).toBe('河川水位 水防団待機水位超過');
     expect(events[3]?.severity).toBe('low');
-    // ------- 雨量観測局は metric=rain の info スナップショット。 -----------
+    // ------------------
+    // 雨量観測局は metric=rain の info スナップショット。
+    // ------------------
     expect(events[4]?.externalId).toBe('kawabou-rain-303031282201050');
     expect(events[4]?.severity).toBe('info');
     expect(events[4]?.metadata).toMatchObject({
@@ -167,7 +177,9 @@ describe('kawabou', () => {
     expect(b.occurredAt).toBe(a.occurredAt);
     expect(b.severity).toBe(a.severity);
     expect(b.metadata?.levelM).toBe(1.05);
-    // ------- 無変更の再ポーリングは metadata まで同一。 -----------
+    // ------------------
+    // 無変更の再ポーリングは metadata まで同一。
+    // ------------------
     const c = kawabouAdapter.parse(variant(1.0, '2026/12/12 10:40'))[0]!;
     expect(c.metadata).toEqual(a.metadata);
   });
@@ -266,12 +278,17 @@ describe('kawabou', () => {
       if (url.endsWith('/tmCrntTime.json'))
         return jsonRes({crntObsTime: '2026/12/12 10:35'});
       if (url.includes('/obslist/idx/rsys/pref/')) {
-        // ------- 都道府県インデックスごとに水系1つ（重複は除去済み）。 -----------
+        // ------------------
+        // 都道府県インデックスごとに水系1つ（重複は除去済み）。
+        // ------------------
         const pc = Number(url.match(/pref\/(\d+)\.json/)![1]);
         return jsonRes({rsysInfo: [{rsysCd: pc * 10}, {rsysCd: 999}]});
       }
       if (url.includes('/obslist/tm/rsyslist/')) {
-        expect(url).toContain('/rsyslist/20261212/1030/'); // ------- 10分単位への切り捨て -----------
+        // ------------------
+        // 10分単位への切り捨て
+        // ------------------
+        expect(url).toContain('/rsyslist/20261212/1030/');
         return jsonRes({
           rvrInfo: [
             {
@@ -302,13 +319,19 @@ describe('kawabou', () => {
       systems: unknown[];
     };
     expect(data.crnt_obs_time).toBe('2026/12/12 10:35');
-    // ------- 都道府県コード51件＋共通999＝52水系。5分割のうち1シャード。 -----------
+    // ------------------
+    // 都道府県コード51件＋共通999＝52水系。5分割のうち1シャード。
+    // ------------------
     expect(data.systems.length).toBeGreaterThanOrEqual(10);
     expect(data.systems.length).toBeLessThanOrEqual(11);
-    // ------- 未使用の観測種別・項目は射影で落ちる（生ペイロード肥大対策）。 -----------
+    // ------------------
+    // 未使用の観測種別・項目は射影で落ちる（生ペイロード肥大対策）。
+    // ------------------
     expect(body).not.toContain('rn60m');
     expect(body).not.toContain('stgHght');
-    // ------- 同一観測局は水系をまたいでも1件に重複排除される。 -----------
+    // ------------------
+    // 同一観測局は水系をまたいでも1件に重複排除される。
+    // ------------------
     const parsed = kawabouAdapter.parse(body);
     expect(parsed.map(e => e.externalId).sort()).toEqual([
       'kawabou-rain-r1',
@@ -341,12 +364,18 @@ describe('wbgt', () => {
 
   test('parse: alert areas only, level names and max WBGT', () => {
     const events = wbgtAdapter.parse(csv);
-    expect(events.length).toBe(2); // ------- レベル0と9（発表時間外）は除外 -----------
+    // ------------------
+    // レベル0と9（発表時間外）は除外
+    // ------------------
+    expect(events.length).toBe(2);
     expect(events[0]?.kind).toBe('heat');
     expect(events[0]?.title).toBe('熱中症警戒アラート 東京都');
     expect(events[0]?.severity).toBe('low');
     expect(events[0]?.region).toBe('東京都');
-    expect(events[0]?.occurredAt).toBe('2026-08-01T17:00+09:00'); // ------- 旧形式: 秒なし -----------
+    // ------------------
+    // 旧形式: 秒なし
+    // ------------------
+    expect(events[0]?.occurredAt).toBe('2026-08-01T17:00+09:00');
     expect(events[0]?.metadata?.maxWbgt).toBe(34.1);
     expect(events[1]?.title).toBe('熱中症特別警戒アラート 大阪府');
     expect(events[1]?.severity).toBe('medium');
@@ -361,7 +390,9 @@ describe('wbgt', () => {
   });
 
   test('fetch: falls back through candidate issues; none -> empty body', async () => {
-    // ------- 2026-08-01 18:00 JST: 当日17:00のファイルはなく、14:00は存在する。 -----------
+    // ------------------
+    // 2026-08-01 18:00 JST: 当日17:00のファイルはなく、14:00は存在する。
+    // ------------------
     const ctx = ctxWith(
       url =>
         url.endsWith('alert_20260801_14.csv')
@@ -433,7 +464,9 @@ describe('tide', () => {
     expect(events[0]?.title).toBe('潮位観測 東京 180cm');
     expect(events[0]?.severity).toBe('info');
     expect(events[0]?.latitude).toBe(35.65);
-    // ------- 日開始15:00Z + 600秒 * idx2 = 15:20Z -----------
+    // ------------------
+    // 日開始15:00Z + 600秒 * idx2 = 15:20Z
+    // ------------------
     expect(events[0]?.occurredAt).toBe('2026-12-11T15:20:00.000Z');
     expect(events[0]?.metadata?.maxLevelCm).toBe(180);
   });
@@ -510,7 +543,9 @@ describe('tide', () => {
     const events = tideAdapter.parse(body);
     expect(events.length).toBe(1);
     expect(events[0]?.region).toBe('東京');
-    // ------- 運営主体・住所・市町村・警報区域をマスタから抽出する。 -----------
+    // ------------------
+    // 運営主体・住所・市町村・警報区域をマスタから抽出する。
+    // ------------------
     expect(events[0]?.metadata).toMatchObject({
       stationName: '東京',
       operatorType: 'phb',
@@ -550,7 +585,10 @@ describe('soramame (noudoAll hourly CSV, verified live 2026-12-12)', () => {
     expect(events[0]?.severity).toBe('low');
     expect(events[0]?.metadata?.pm25).toBe(42);
     expect(events[0]?.occurredAt).toBe('2026-12-12T04:00:00.000Z');
-    expect(events[1]?.severity).toBe('high'); // ------- >= 85 -----------
+    // ------------------
+    // >= 85
+    // ------------------
+    expect(events[1]?.severity).toBe('high');
   });
 
   test('parse: validated CSV with none above threshold -> []; HTML -> SourceFormatError', () => {
@@ -574,7 +612,10 @@ describe('soramame (noudoAll hourly CSV, verified live 2026-12-12)', () => {
             headers: {'content-type': 'text/csv'},
           })
         : new Response('<html>spa</html>', {status: 200});
-    }, new Date('2026-12-12T05:13:00Z')); // ------- 14:13 JST -----------
+      // ------------------
+      // 14:13 JST
+      // ------------------
+    }, new Date('2026-12-12T05:13:00Z'));
     const {body} = await soramameAdapter.fetch(ctx);
     expect(urls[0]).toContain('/2026/12/12/14.csv');
     expect(urls[1]).toContain('/2026/12/12/13.csv');
@@ -605,13 +646,17 @@ describe('fdma (災害情報一覧 HTML index, verified live 2026-12-12)', () =>
     expect(events[0]?.metadata?.pdfUrl).toBe(
       'https://www.fdma.go.jp/disaster/info/items/20261108aichikentoubujishin4.pdf',
     );
-    // ------- 更新日なし: 災害発生日にフォールバック。全角の第２報。 -----------
+    // ------------------
+    // 更新日なし: 災害発生日にフォールバック。全角の第２報。
+    // ------------------
     expect(events[1]?.occurredAt).toBe('2026-08-21T00:00:00+09:00');
     expect(events[1]?.metadata?.reportNumber).toBe(2);
   });
 
   test('fetch: extraction window covers 90 days and up to 24 PDFs', async () => {
-    // ------- 60日前更新の報告を含む30件まで届く。 -----------
+    // ------------------
+    // 60日前更新の報告を含む30件まで届く。
+    // ------------------
     const entries = Array.from(
       {length: 30},
       (_, i) =>

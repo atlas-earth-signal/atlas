@@ -98,7 +98,9 @@ describe('flash image preview', () => {
     const res = await app.handle(
       new Request(`http://x/api/v1/events/${event.id}/image.png`),
     );
-    // ------- resvg＋CJKフォントがあればPNGマジック付き200、なければ綺麗な501。 -----------
+    // ------------------
+    // resvg＋CJKフォントがあればPNGマジック付き200、なければ綺麗な501。
+    // ------------------
     expect([200, 501]).toContain(res.status);
     if (res.status === 200) {
       expect(res.headers.get('content-type')).toContain('image/png');
@@ -131,7 +133,9 @@ describe('discord bot integration', () => {
       describeSource,
     });
     const jobs = delivery.enqueue(event, 'new');
-    // ------- webhook未設定: botファンアウトジョブのみ。 -----------
+    // ------------------
+    // webhook未設定: botファンアウトジョブのみ。
+    // ------------------
     expect(jobs.length).toBe(1);
     expect(jobs[0]?.channel).toBe('discord-bot');
     expect(jobs[0]?.metadata.channelId).toBe('111111111111111111');

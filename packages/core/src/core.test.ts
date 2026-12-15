@@ -103,7 +103,9 @@ describe('fingerprint / lifecycle', () => {
         'h',
       ),
     ).toBe('unchanged');
-    // ------- 値の変更は既にコンテンツハッシュに含まれる。 -----------
+    // ------------------
+    // 値の変更は既にコンテンツハッシュに含まれる。
+    // ------------------
     expect(contentHash(base)).not.toBe(contentHash({...base, magnitude: 6.1}));
   });
   test('review status helpers never guess', () => {
@@ -149,7 +151,9 @@ describe('config', () => {
     expect(() => parseConfig({ATLAS_MAP_TILE_LAYER: 'custom'})).toThrow(
       /ATLAS_MAP_TILE_URL/,
     );
-    // ------- 公開面ポリシーの既定値は安全: CORSなし、EEWはsummary。 -----------
+    // ------------------
+    // 公開面ポリシーの既定値は安全: CORSなし、EEWはsummary。
+    // ------------------
     expect(cfg.corsOrigins).toEqual([]);
     expect(cfg.publicEew).toBe('summary');
     expect(cfg.publicSources).toEqual([]);
@@ -411,7 +415,11 @@ describe('store migrations', () => {
           0,
         );
       raw.query(insert).run('d2', 'jma\u0000__initial__', 'jma', 'quake', 1);
-      /* ------- v7以降を巻き戻す。v8の表も落として再適用可能にする。 ----------- */
+      /*
+       * ------------------
+       * v7以降を巻き戻す。v8の表も落として再適用可能にする。
+       * ------------------
+       */
       raw.exec('DROP TABLE IF EXISTS delivery_latency_samples');
       raw.exec('DELETE FROM schema_migrations WHERE version >= 7');
       raw.close();
@@ -533,17 +541,25 @@ describe('store archive search', () => {
 
     expect(store.searchArchive({}).total).toBe(3);
     expect(store.searchArchive({excludeSourceIds: ['dummy']}).total).toBe(2);
-    expect(store.searchArchive({q: '100%_match'}).total).toBe(2); // ------- %と_はリテラル -----------
+    // ------------------
+    // %と_はリテラル
+    // ------------------
+    expect(store.searchArchive({q: '100%_match'}).total).toBe(2);
     expect(store.searchArchive({q: '100Xmatch'}).total).toBe(0);
     expect(store.searchArchive({q: 'body text'}).total).toBe(1);
-    expect(store.searchArchive({q: 'elsewhere'}).total).toBe(1); // ------- 地域 -----------
+    // ------------------
+    // 地域
+    // ------------------
+    expect(store.searchArchive({q: 'elsewhere'}).total).toBe(1);
     expect(store.searchArchive({kind: 'quake', severity: 'high'}).total).toBe(
       1,
     );
     expect(
       store.searchArchive({sourceId: 'usgs', status: 'active'}).total,
     ).toBe(2);
-    // ------- a1はoccurred_at、a2はlast_seen_atフォールバックによる -----------
+    // ------------------
+    // a1はoccurred_at、a2はlast_seen_atフォールバックによる
+    // ------------------
     expect(
       store
         .searchArchive({
@@ -605,7 +621,9 @@ describe('store approvals + raw payloads + decision callback', () => {
     expect(expired.map(a => a.id)).toEqual([a2.id]);
     expect(store.getApproval(a2.id)?.status).toBe('expired');
     expect(store.getApproval(a2.id)?.decidedByRole).toBe('system');
-    // ------- 失効した要求の決定は成功ではなく競合（null）である。 -----------
+    // ------------------
+    // 失効した要求の決定は成功ではなく競合（null）である。
+    // ------------------
     expect(
       store.decideApproval(
         a2.id,

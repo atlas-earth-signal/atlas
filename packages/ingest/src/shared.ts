@@ -9,23 +9,43 @@
 
 export type Obj = Record<string, unknown>;
 
-/** ------- オブジェクトでなければ空オブジェクトとして扱う。 ----------- */
+/**
+ * ------------------
+ * オブジェクトでなければ空オブジェクトとして扱う。
+ * ------------------
+ */
 export const obj = (v: unknown): Obj =>
   v !== null && typeof v === 'object' && !Array.isArray(v) ? (v as Obj) : {};
 
-/** ------- 配列でなければ空配列として扱う。 ----------- */
+/**
+ * ------------------
+ * 配列でなければ空配列として扱う。
+ * ------------------
+ */
 export const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 
-/** ------- 文字列でなければ代替値を返す。 ----------- */
+/**
+ * ------------------
+ * 文字列でなければ代替値を返す。
+ * ------------------
+ */
 export const strOr = (v: unknown, fallback = ''): string =>
   typeof v === 'string' ? v : fallback;
 
-/** ------- 上限を超えた文字列を切り詰める（末尾の空白は落とす）。 ----------- */
+/**
+ * ------------------
+ * 上限を超えた文字列を切り詰める（末尾の空白は落とす）。
+ * ------------------
+ */
 export function capText(text: string, max: number): string {
   return text.length <= max ? text : text.slice(0, max).trimEnd();
 }
 
-/** ------- 有限数で、かつ範囲内ならその値、そうでなければ null。 ----------- */
+/**
+ * ------------------
+ * 有限数で、かつ範囲内ならその値、そうでなければ null。
+ * ------------------
+ */
 export function numInRange(
   v: number | null | undefined,
   min: number,
@@ -36,23 +56,43 @@ export function numInRange(
     : null;
 }
 
-/** ------- 緯度として妥当な値だけを通す。 ----------- */
+/**
+ * ------------------
+ * 緯度として妥当な値だけを通す。
+ * ------------------
+ */
 export const latitudeOrNull = (v: number | null | undefined): number | null =>
   numInRange(v, -90, 90);
 
-/** ------- 経度として妥当な値だけを通す。 ----------- */
+/**
+ * ------------------
+ * 経度として妥当な値だけを通す。
+ * ------------------
+ */
 export const longitudeOrNull = (v: number | null | undefined): number | null =>
   numInRange(v, -180, 180);
 
-/** ------- マグニチュードとして妥当な値だけを通す。 ----------- */
+/**
+ * ------------------
+ * マグニチュードとして妥当な値だけを通す。
+ * ------------------
+ */
 export const magnitudeOrNull = (v: number | null | undefined): number | null =>
   numInRange(v, -2, 10.5);
 
-/** ------- 深さ（km）として妥当な値だけを通す。 ----------- */
+/**
+ * ------------------
+ * 深さ（km）として妥当な値だけを通す。
+ * ------------------
+ */
 export const depthOrNull = (v: number | null | undefined): number | null =>
   numInRange(v, -5, 800);
 
-/* ------- 都道府県名（JIS コード順） ----------- */
+/*
+ * ------------------
+ * 都道府県名（JIS コード順）
+ * ------------------
+ */
 export const PREFECTURE_NAMES: readonly string[] = Object.freeze([
   '北海道',
   '青森県',
@@ -103,13 +143,21 @@ export const PREFECTURE_NAMES: readonly string[] = Object.freeze([
   '沖縄県',
 ]);
 
-/** ------- 都道府県コード（"01".."47"）から名前を引く。 ----------- */
+/**
+ * ------------------
+ * 都道府県コード（"01".."47"）から名前を引く。
+ * ------------------
+ */
 export function prefectureNameByCode(code: string): string | null {
   if (!/^\d{2}$/.test(code)) return null;
   return PREFECTURE_NAMES[Number(code) - 1] ?? null;
 }
 
-/* ------- HTML / XML テキスト処理 ----------- */
+/*
+ * ------------------
+ * HTML / XML テキスト処理
+ * ------------------
+ */
 
 const NAMED_ENTITIES: Record<string, string> = {
   amp: '&',
@@ -153,14 +201,22 @@ export function decodeHtmlEntities(html: string): string {
   );
 }
 
-/** ------- 全角数字と全角コロンを半角へ寄せる。 ----------- */
+/**
+ * ------------------
+ * 全角数字と全角コロンを半角へ寄せる。
+ * ------------------
+ */
 export function normalizeDigits(text: string): string {
   return text
     .replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
     .replace(/：/g, ':');
 }
 
-/** ------- HTML 断片をテキスト化する（br は改行、タグは除去）。 ----------- */
+/**
+ * ------------------
+ * HTML 断片をテキスト化する（br は改行、タグは除去）。
+ * ------------------
+ */
 export function htmlToText(fragment: string): string {
   const s = fragment.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '');
   return s.replace(/[ \t]+/g, ' ');
@@ -187,7 +243,11 @@ export function xmlTagText(block: string, tag: string): string | null {
   return text || null;
 }
 
-/* ------- 日付処理 ----------- */
+/*
+ * ------------------
+ * 日付処理
+ * ------------------
+ */
 
 /**
  * ------------------------------------------------------------------
@@ -234,7 +294,11 @@ export function jstIsoOrNull(
   return `${year}-${p(month)}-${p(day)}T${p(hour)}:${p(minute)}:${p(second)}+09:00`;
 }
 
-/** ------- 日本語日時（YYYY年M月D日 H時M分）から JST ISO を作る。 ----------- */
+/**
+ * ------------------
+ * 日本語日時（YYYY年M月D日 H時M分）から JST ISO を作る。
+ * ------------------
+ */
 export function parseJapaneseDatetime(text: string): string | null {
   const m = normalizeDigits(text).match(
     /(\d{4})年(\d{1,2})月(\d{1,2})日\s*(\d{1,2})[時:](\d{1,2})分?/,
@@ -251,7 +315,9 @@ export function parseJapaneseDatetime(text: string): string | null {
 export function isoOrNull(raw: string | null | undefined): string | null {
   if (!raw || typeof raw !== 'string') return null;
   const t = raw.trim();
-  // ------- Date.parse が繰り上げてしまう実在しない日付を弾く。 -----------
+  // ------------------
+  // Date.parse が繰り上げてしまう実在しない日付を弾く。
+  // ------------------
   const datePart = t.match(
     /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?)?/,
   );
@@ -274,7 +340,11 @@ export function isoOrNull(raw: string | null | undefined): string | null {
   return year >= 1900 && year <= 2100 ? t : null;
 }
 
-/* ------- 同時実行制限 ----------- */
+/*
+ * ------------------
+ * 同時実行制限
+ * ------------------
+ */
 
 /**
  * ------------------------------------------------------------------
@@ -327,7 +397,11 @@ export async function mapLimitSettled<T, R>(
   });
 }
 
-/* ------- 容量上限付きキャッシュ ----------- */
+/*
+ * ------------------
+ * 容量上限付きキャッシュ
+ * ------------------
+ */
 
 /**
  * ------------------------------------------------------------------
@@ -376,7 +450,11 @@ export class BoundedCache<V> {
   }
 }
 
-/* ------- ログ・保存向けの秘匿化 ----------- */
+/*
+ * ------------------
+ * ログ・保存向けの秘匿化
+ * ------------------
+ */
 
 /**
  * ------------------------------------------------------------------
@@ -394,7 +472,11 @@ export function redactSecrets(text: string): string {
     );
 }
 
-/** ------- エラーを秘匿化・切り詰めした1行テキストにする。 ----------- */
+/**
+ * ------------------
+ * エラーを秘匿化・切り詰めした1行テキストにする。
+ * ------------------
+ */
 export function safeErrorText(err: unknown, max = 300): string {
   const message = err instanceof Error ? err.message : String(err);
   return capText(redactSecrets(message).replace(/\s+/g, ' ').trim(), max);

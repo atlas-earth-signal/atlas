@@ -35,7 +35,11 @@ import {
  * ------------------------------------------------------------------
  */
 
-/* ------- dmdss (dmdata.jp) ----------- */
+/*
+ * ------------------
+ * dmdss (dmdata.jp)
+ * ------------------
+ */
 
 /**
  * ------------------------------------------------------------------
@@ -56,9 +60,17 @@ import {
  * ------------------------------------------------------------------
  */
 export const DMDSS_CREDENTIAL_KEY = 'ATLAS_DMDSS_API_KEY';
-/** ------- dmdata 分類上書きを読む環境変数名。 ----------- */
+/**
+ * ------------------
+ * dmdata 分類上書きを読む環境変数名。
+ * ------------------
+ */
 export const DMDSS_CLASSIFICATIONS_KEY = 'ATLAS_DMDSS_CLASSIFICATIONS';
-/** ------- dmdata API の基底URL。ソケット作成先の決定に使う。 ----------- */
+/**
+ * ------------------
+ * dmdata API の基底URL。ソケット作成先の決定に使う。
+ * ------------------
+ */
 export const DMDSS_API_BASE = 'https://api.dmdata.jp/v2';
 /**
  * ------------------------------------------------------------------
@@ -101,7 +113,11 @@ export const DMDSS_DEFAULT_CLASSIFICATIONS: readonly string[] = Object.freeze([
 ]);
 const DMDSS_APP_NAME = 'ATLAS';
 
-/** ------- classifications 上書き環境変数値を解析する。空は既定集合を意味する。 ----------- */
+/**
+ * ------------------
+ * classifications 上書き環境変数値を解析する。空は既定集合を意味する。
+ * ------------------
+ */
 export function parseDmdssClassifications(
   raw: string | null | undefined,
 ): string[] {
@@ -116,7 +132,11 @@ export function parseDmdssClassifications(
   return items.length ? items : [...DMDSS_DEFAULT_CLASSIFICATIONS];
 }
 
-/** ------- ソケット作成要求を組み立てる。不正な分類は落とし最大20件に絞る。 ----------- */
+/**
+ * ------------------
+ * ソケット作成要求を組み立てる。不正な分類は落とし最大20件に絞る。
+ * ------------------
+ */
 export function buildDmdssSocketRequest(
   classifications: readonly string[] = DMDSS_DEFAULT_CLASSIFICATIONS,
 ): {classifications: string[]; appName: string} {
@@ -129,7 +149,11 @@ export function buildDmdssSocketRequest(
   };
 }
 
-/** ------- dmdata ソケット作成の任意指定。APIキーはヘッダでのみ送る。 ----------- */
+/**
+ * ------------------
+ * dmdata ソケット作成の任意指定。APIキーはヘッダでのみ送る。
+ * ------------------
+ */
 export interface DmdssSocketOptions {
   apiKey: string;
   classifications?: readonly string[];
@@ -221,7 +245,11 @@ export async function requestDmdssSocketUrl(
   return url;
 }
 
-/** ------- data メッセージ body をテキストへ復元する（gzip+base64 / base64 対応）。 ----------- */
+/**
+ * ------------------
+ * data メッセージ body をテキストへ復元する（gzip+base64 / base64 対応）。
+ * ------------------
+ */
 export function decodeDmdssBody(message: Obj): string {
   if (typeof message.body !== 'string') {
     throw new SourceFormatError(
@@ -236,7 +264,9 @@ export function decodeDmdssBody(message: Obj): string {
   }
   try {
     if (message.compression === 'gzip') {
-      // ------- 展開後サイズに上限を設ける（展開爆弾対策）。 -----------
+      // ------------------
+      // 展開後サイズに上限を設ける（展開爆弾対策）。
+      // ------------------
       return gunzipSync(Buffer.from(body, 'base64'), {
         maxOutputLength: 16 * 1024 * 1024,
       }).toString('utf8');
@@ -293,7 +323,11 @@ function xmlAllTexts(xml: string, tag: string): string[] {
   return out;
 }
 
-/** ------- 震度表記（1..7、5-、5+等）をP2P震度コードへ変換する。 ----------- */
+/**
+ * ------------------
+ * 震度表記（1..7、5-、5+等）をP2P震度コードへ変換する。
+ * ------------------
+ */
 const INTENSITY_CODE: Record<string, number> = {
   '1': 10,
   '2': 20,
@@ -310,13 +344,21 @@ const INTENSITY_CODE: Record<string, number> = {
   '7': 70,
 };
 
-/* ------- 観測点別震度1件。addrは末尾の「＊」を除いた正規化済み名称。 ----------- */
+/*
+ * ------------------
+ * 観測点別震度1件。addrは末尾の「＊」を除いた正規化済み名称。
+ * ------------------
+ */
 interface DmdssIntensityPoint {
   pref: string;
   addr: string;
   scale: number;
   isArea: boolean;
-  /* ------- 自治体震度計（電文の観測点名末尾に「＊」が付いていた）か。 ----------- */
+  /*
+   * ------------------
+   * 自治体震度計（電文の観測点名末尾に「＊」が付いていた）か。
+   * ------------------
+   */
   isMunicipal?: boolean;
 }
 
@@ -416,7 +458,11 @@ function parseIntensityPoints(xml: string): DmdssIntensityPoint[] {
   return out.slice(0, 2000);
 }
 
-/** ------- 津波コメント文から津波区分を判定する。 ----------- */
+/**
+ * ------------------
+ * 津波コメント文から津波区分を判定する。
+ * ------------------
+ */
 export function tsunamiStatusFromComment(
   comment: string | null,
 ): string | null {
@@ -434,23 +480,47 @@ export function tsunamiStatusFromComment(
 
 const COORD_RE = /^([+-]\d+(?:\.\d+)?)([+-]\d+(?:\.\d+)?)([+-]\d+)?\/$/;
 
-/* ------- EEW細分区域ごとの予想震度1件（互換APIのareaScales形）。 ----------- */
+/*
+ * ------------------
+ * EEW細分区域ごとの予想震度1件（互換APIのareaScales形）。
+ * ------------------
+ */
 interface DmdssForecastArea {
   pref: string;
   name: string;
-  /** ------- 予想震度の下限（P2P震度コード）。 ----------- */
+  /**
+   * ------------------
+   * 予想震度の下限（P2P震度コード）。
+   * ------------------
+   */
   scale: number;
-  /** ------- 予想震度の上限。99は「程度以上」、nullは上限不明。 ----------- */
+  /**
+   * ------------------
+   * 予想震度の上限。99は「程度以上」、nullは上限不明。
+   * ------------------
+   */
   scaleTo: number | null;
   lgFrom: number | null;
   lgTo: number | null;
-  /** ------- 主要動の到達予想時刻（ISO）。既到達推測等で無い場合はnull。 ----------- */
+  /**
+   * ------------------
+   * 主要動の到達予想時刻（ISO）。既到達推測等で無い場合はnull。
+   * ------------------
+   */
   arrivalTime: string | null;
-  /** ------- この区域が警報対象か（Categoryの警報名で判定）。 ----------- */
+  /**
+   * ------------------
+   * この区域が警報対象か（Categoryの警報名で判定）。
+   * ------------------
+   */
   isWarn: boolean;
 }
 
-/* ------- 震度表記（5-等）を表示用表記（5弱等）へ直す。 ----------- */
+/*
+ * ------------------
+ * 震度表記（5-等）を表示用表記（5弱等）へ直す。
+ * ------------------
+ */
 function intensityLabel(raw: string | null): string | null {
   if (!raw) return null;
   return raw
@@ -537,9 +607,17 @@ interface TelegramFields {
   title: string | null;
   headline: string | null;
   magnitude: number | null;
-  /** ------- type 属性からのマグニチュード尺度（Mj、Mw、...）。 ----------- */
+  /**
+   * ------------------
+   * type 属性からのマグニチュード尺度（Mj、Mw、...）。
+   * ------------------
+   */
   magnitudeType: string | null;
-  /** ------- 存在する場合の Head InfoType（発表/訂正/遅延/取消）。 ----------- */
+  /**
+   * ------------------
+   * 存在する場合の Head InfoType（発表/訂正/遅延/取消）。
+   * ------------------
+   */
   infoType: string | null;
   latitude: number | null;
   longitude: number | null;
@@ -548,7 +626,11 @@ interface TelegramFields {
   originTime: string | null;
   maxIntensity: string | null;
   tsunamiComment: string | null;
-  /** ------- 観測点別震度（VXSE53のIntensity/Observation由来）。 ----------- */
+  /**
+   * ------------------
+   * 観測点別震度（VXSE53のIntensity/Observation由来）。
+   * ------------------
+   */
   intensityPoints: DmdssIntensityPoint[];
   /* ------------------
      Head部のEventID/Serial/ReportDateTime/TargetDateTime。
@@ -561,9 +643,17 @@ interface TelegramFields {
   serial: number | null;
   reportDateTime: string | null;
   targetDateTime: string | null;
-  /** ------- EEW細分区域ごとの予想震度（Intensity/Forecast由来）。 ----------- */
+  /**
+   * ------------------
+   * EEW細分区域ごとの予想震度（Intensity/Forecast由来）。
+   * ------------------
+   */
   forecastAreas: DmdssForecastArea[];
-  /** ------- 最大予想震度の下限表記（Forecast直下のForecastInt/From）。 ----------- */
+  /**
+   * ------------------
+   * 最大予想震度の下限表記（Forecast直下のForecastInt/From）。
+   * ------------------
+   */
   forecastMaxFrom: string | null;
 }
 
@@ -697,23 +787,74 @@ const DMDSS_DUPLICATE_CODES = new Set([
  * ------------------------------------------------------------------
  */
 const KIND_BY_CODE_PREFIX: readonly [string, Kind][] = [
-  ['VTSE', 'tsunami'], // ------- 津波警報・注意報・予報・観測情報 -----------
-  ['VYSE', 'quake-advisory'], // ------- 南海トラフ臨時情報・後発地震注意情報 -----------
-  ['VFVO', 'volcano'], // ------- 噴火警報・降灰予報等 -----------
-  ['VFSV', 'volcano'], // ------- 噴火速報 -----------
-  ['VPWW', 'warning'], // ------- 気象特別警報・警報・注意報 -----------
-  ['VPHW', 'tornado'], // ------- 竜巻注意情報 -----------
-  ['VXWW', 'sediment'], // ------- 土砂災害警戒情報 -----------
-  ['VXKO', 'record-rain'], // ------- 記録的短時間大雨情報 -----------
-  ['VPFT', 'heat'], // ------- 熱中症警戒アラート -----------
-  ['VPTI', 'typhoon'], // ------- 台風解析・予報情報 -----------
-  ['VPFD', 'forecast'], // ------- 府県天気予報 -----------
-  ['VPFW', 'forecast'], // ------- 週間天気予報 -----------
-  ['VPFG', 'forecast'], // ------- 府県天気概況 -----------
-  ['VPFJ', 'weather-info'], // ------- 全般気象情報 -----------
-  ['VPCJ', 'weather-info'], // ------- 府県気象情報 -----------
-  ['VPMW', 'marine-warning'], // ------- 全般海上警報 -----------
-  ['VPMC', 'marine-forecast'], // ------- 全般海上予報 -----------
+  // ------------------
+  // 津波警報・注意報・予報・観測情報
+  // ------------------
+  ['VTSE', 'tsunami'],
+  // ------------------
+  // 南海トラフ臨時情報・後発地震注意情報
+  // ------------------
+  ['VYSE', 'quake-advisory'],
+  // ------------------
+  // 噴火警報・降灰予報等
+  // ------------------
+  ['VFVO', 'volcano'],
+  // ------------------
+  // 噴火速報
+  // ------------------
+  ['VFSV', 'volcano'],
+  // ------------------
+  // 気象特別警報・警報・注意報
+  // ------------------
+  ['VPWW', 'warning'],
+  // ------------------
+  // 竜巻注意情報
+  // ------------------
+  ['VPHW', 'tornado'],
+  // ------------------
+  // 土砂災害警戒情報
+  // ------------------
+  ['VXWW', 'sediment'],
+  // ------------------
+  // 記録的短時間大雨情報
+  // ------------------
+  ['VXKO', 'record-rain'],
+  // ------------------
+  // 熱中症警戒アラート
+  // ------------------
+  ['VPFT', 'heat'],
+  // ------------------
+  // 台風解析・予報情報
+  // ------------------
+  ['VPTI', 'typhoon'],
+  // ------------------
+  // 府県天気予報
+  // ------------------
+  ['VPFD', 'forecast'],
+  // ------------------
+  // 週間天気予報
+  // ------------------
+  ['VPFW', 'forecast'],
+  // ------------------
+  // 府県天気概況
+  // ------------------
+  ['VPFG', 'forecast'],
+  // ------------------
+  // 全般気象情報
+  // ------------------
+  ['VPFJ', 'weather-info'],
+  // ------------------
+  // 府県気象情報
+  // ------------------
+  ['VPCJ', 'weather-info'],
+  // ------------------
+  // 全般海上警報
+  // ------------------
+  ['VPMW', 'marine-warning'],
+  // ------------------
+  // 全般海上予報
+  // ------------------
+  ['VPMC', 'marine-forecast'],
 ];
 
 /**
@@ -780,13 +921,17 @@ function dmdssKind(
   title: string | null,
 ): Kind | null {
   if (DMDSS_DUPLICATE_CODES.has(headType)) return null;
-  // ------- VXSE43（警報）/44（予報）/45（地震動予報）はEEW電文。 -----------
+  // ------------------
+  // VXSE43（警報）/44（予報）/45（地震動予報）はEEW電文。
+  // ------------------
   if (['VXSE43', 'VXSE44', 'VXSE45'].includes(headType)) return 'eew';
   for (const [prefix, kind] of KIND_BY_CODE_PREFIX) {
     if (headType.startsWith(prefix)) return kind;
   }
   if (headType.startsWith('VXSE')) return 'quake';
-  // ------- EEW区分の電文はEEWとして扱う（区分自体が種別を保証する）。 -----------
+  // ------------------
+  // EEW区分の電文はEEWとして扱う（区分自体が種別を保証する）。
+  // ------------------
   if (classification === 'eew.forecast' || classification === 'eew.warning') {
     return 'eew';
   }
@@ -941,7 +1086,11 @@ function dmdssSeverityState(
   }
 }
 
-/** ------- dmdata data メッセージ1件をイベントへ変換する。非 data メッセージは null。 ----------- */
+/**
+ * ------------------
+ * dmdata data メッセージ1件をイベントへ変換する。非 data メッセージは null。
+ * ------------------
+ */
 export function dmdssDataMessageToEvent(message: unknown): EventInput | null {
   const msg = obj(message);
   // ------------------------------------------------------------------
@@ -985,11 +1134,15 @@ export function dmdssDataMessageToEvent(message: unknown): EventInput | null {
       fields.title = str(doc.title) ?? str(doc.Title);
       fields.headline = str(doc.headline);
     } catch {
-      // ------- 非 JSON body。空フィールドを保ち、head metadata はなお適用する。 -----------
+      // ------------------
+      // 非 JSON body。空フィールドを保ち、head metadata はなお適用する。
+      // ------------------
     }
   }
   const kind = dmdssKind(classification, headType, fields.title);
-  // ------- 種別判定できない電文・重複変種コードは落とす（誤配信防止）。 -----------
+  // ------------------
+  // 種別判定できない電文・重複変種コードは落とす（誤配信防止）。
+  // ------------------
   if (!kind) return null;
   const author = str(head.author) ? capText(str(head.author)!, 100) : null;
   const headlineText =
@@ -1081,7 +1234,9 @@ export function dmdssDataMessageToEvent(message: unknown): EventInput | null {
         `${tsunamiSerial !== null ? `-${tsunamiSerial}` : ''}` +
         `-${tsunamiIdentity.reportDateTime}`
       : null;
-  // ------- 新電文処理済みの発表に対する現行電文は劣化コピーとして捨てる。 -----------
+  // ------------------
+  // 新電文処理済みの発表に対する現行電文は劣化コピーとして捨てる。
+  // ------------------
   if (
     tsunamiExternalId &&
     isSupersededTsunamiTelegram(tsunamiExternalId, headType)
@@ -1164,7 +1319,9 @@ export function dmdssDataMessageToEvent(message: unknown): EventInput | null {
       serial,
       eventId,
       maxIntensity: fields.maxIntensity,
-      // ------- 互換API・分布図が使う正本形（p2pと共通）。 -----------
+      // ------------------
+      // 互換API・分布図が使う正本形（p2pと共通）。
+      // ------------------
       maxScale: fields.maxIntensity
         ? (INTENSITY_CODE[fields.maxIntensity] ?? null)
         : null,
@@ -1236,7 +1393,11 @@ export function dmdssDataMessageToEvent(message: unknown): EventInput | null {
   };
 }
 
-/** ------- 生 dmdata WS メッセージ1件（またはその JSON 配列）をイベントへ解析する。 ----------- */
+/**
+ * ------------------
+ * 生 dmdata WS メッセージ1件（またはその JSON 配列）をイベントへ解析する。
+ * ------------------
+ */
 export function parseDmdssMessage(raw: string): EventInput[] {
   const data = parseJson(raw);
   const messages = Array.isArray(data) ? data.slice(0, 100) : [data];

@@ -107,7 +107,9 @@ describe('flash QA checks detect regressions', () => {
         ),
       ),
     ).toContain('error:min-font');
-    // ------- 重要度オレンジ上の白は約2.85:1 — 検出されなければならない。 -----------
+    // ------------------
+    // 重要度オレンジ上の白は約2.85:1 — 検出されなければならない。
+    // ------------------
     expect(
       codes(
         card(
@@ -161,7 +163,9 @@ describe('flash QA checks detect regressions', () => {
     png.set(new TextEncoder().encode('IEND'), 56);
     expect(pngInfo(png)).toEqual({width: 1200, height: 675, bytes: 64});
     expect(checkFlashPng(png, {expectedWidth: 1200})).toEqual([]);
-    // ------- SVG/PNG整合性：400pxサムネイルは400x225でなければならない。 -----------
+    // ------------------
+    // SVG/PNG整合性：400pxサムネイルは400x225でなければならない。
+    // ------------------
     expect(checkFlashPng(png, {expectedWidth: 400}).map(i => i.code)).toContain(
       'png-dimensions',
     );
@@ -240,7 +244,9 @@ describe('flash QA regressions fixed in the renderer', () => {
         },
         {transition: 'new'},
       );
-      // ------- 最初のテキスト要素は種別チップである。 -----------
+      // ------------------
+      // 最初のテキスト要素は種別チップである。
+      // ------------------
       const chip = svg.match(/<text[^>]*fill="([^"]*)"[^>]*>地震<\/text>/);
       expect(chip?.[1]).toBe('#111111');
     }

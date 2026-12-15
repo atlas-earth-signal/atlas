@@ -1,6 +1,8 @@
 version: 2
 updates:
-  # ------- npm workspace依存関係（package-lock.json経由でルート＋packages/*）。 -----------
+  # ------------------
+  # npm workspace依存関係（package-lock.json経由でルート＋packages/*）。
+  # ------------------
   - package-ecosystem: "npm"
     directory: "/"
     schedule:

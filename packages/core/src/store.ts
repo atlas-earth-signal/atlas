@@ -13,12 +13,24 @@ import {MIGRATIONS} from './store/migrations.ts';
 import type {Row} from './store/rows.ts';
 import {MiscStore} from './store/misc.ts';
 
-/** ------- アーカイブカーソルの再export。公開APIは store.ts から出す。 ----------- */
+/**
+ * ------------------
+ * アーカイブカーソルの再export。公開APIは store.ts から出す。
+ * ------------------
+ */
 export {decodeArchiveCursor, encodeArchiveCursor} from './store/rows.ts';
-/** ------- 検索フィルタ型の再export。公開APIは store.ts から出す。 ----------- */
+/**
+ * ------------------
+ * 検索フィルタ型の再export。公開APIは store.ts から出す。
+ * ------------------
+ */
 export type {ArchiveFilter, ListEventsFilter} from './store/rows.ts';
 
-/** ------- 永続化層の入口。開く時点でマイグレーションを適用し、close は冪等。 ----------- */
+/**
+ * ------------------
+ * 永続化層の入口。開く時点でマイグレーションを適用し、close は冪等。
+ * ------------------
+ */
 export class Store extends MiscStore {
   private closed = false;
 
@@ -35,18 +47,30 @@ export class Store extends MiscStore {
       );
       migrate(db);
     } catch (err) {
-      /* ------- 初期化失敗時は接続を漏らさず閉じてから投げる。 ----------- */
+      /*
+       * ------------------
+       * 初期化失敗時は接続を漏らさず閉じてから投げる。
+       * ------------------
+       */
       try {
         db.close();
       } catch {
-        /* ------- 二重クローズは無視する。 ----------- */
+        /*
+         * ------------------
+         * 二重クローズは無視する。
+         * ------------------
+         */
       }
       throw err;
     }
     super(db, opts.incidentDedup !== false);
   }
 
-  /* ------- 冪等。複数回呼んでも例外にしない。 ----------- */
+  /*
+   * ------------------
+   * 冪等。複数回呼んでも例外にしない。
+   * ------------------
+   */
   close(): void {
     if (this.closed) return;
     this.closed = true;
@@ -88,7 +112,11 @@ function migrate(db: SqliteDatabase): void {
     try {
       db.exec('ROLLBACK');
     } catch {
-      /* ------- 既に終了していれば無視する。 ----------- */
+      /*
+       * ------------------
+       * 既に終了していれば無視する。
+       * ------------------
+       */
     }
     throw err;
   }

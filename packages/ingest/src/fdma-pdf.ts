@@ -22,12 +22,20 @@ export interface PdfTextRun {
   x: number;
   y: number;
   fontSize: number;
-  /** ------- ポイント単位の実効文字間隔（Tc x フォントサイズ）。 ----------- */
+  /**
+   * ------------------
+   * ポイント単位の実効文字間隔（Tc x フォントサイズ）。
+   * ------------------
+   */
   charSpacing: number;
   text: string;
 }
 
-/** ------- 被害表1行（都道府県または合計）。未報告の数値は null で0と区別する。 ----------- */
+/**
+ * ------------------
+ * 被害表1行（都道府県または合計）。未報告の数値は null で0と区別する。
+ * ------------------
+ */
 export interface FdmaDamageRow {
   name: string;
   deaths: number | null;
@@ -45,13 +53,21 @@ export interface FdmaDamageRow {
   housesTotal: number | null;
 }
 
-/** ------- PDF抽出結果。検証できない被害表は damage を null にする。 ----------- */
+/**
+ * ------------------
+ * PDF抽出結果。検証できない被害表は damage を null にする。
+ * ------------------
+ */
 export interface FdmaReportExtraction {
   damage: {prefectures: FdmaDamageRow[]; total: FdmaDamageRow} | null;
   hq: string[];
 }
 
-/* ------- PDF オブジェクト層 ----------- */
+/*
+ * ------------------
+ * PDF オブジェクト層
+ * ------------------
+ */
 
 type PdfObjects = Map<number, string>;
 
@@ -70,7 +86,9 @@ function streamBytes(body: string): Uint8Array | null {
   ) {
     dataEnd -= 1;
   }
-  // ------- latin1 ビューはバイトを1対1に対応させるため、オフセットは有効なまま。 -----------
+  // ------------------
+  // latin1 ビューはバイトを1対1に対応させるため、オフセットは有効なまま。
+  // ------------------
   return Buffer.from(body.slice(dataStart, dataEnd), 'latin1');
 }
 
@@ -97,7 +115,9 @@ function parseObjects(data: Uint8Array): PdfObjects {
       objects.set(num, m[2]!);
     }
   }
-  // ------- オブジェクトストリーム（圧縮されたオブジェクト辞書）を展開する。 -----------
+  // ------------------
+  // オブジェクトストリーム（圧縮されたオブジェクト辞書）を展開する。
+  // ------------------
   for (const body of [...objects.values()]) {
     if (!body.includes('/ObjStm')) continue;
     const first = Number(body.match(/\/First (\d+)/)?.[1]);
@@ -206,13 +226,21 @@ function fontCmaps(objects: PdfObjects): Map<string, Map<number, string>> {
   return fonts;
 }
 
-/* ------- コンテンツストリームのラン ----------- */
+/*
+ * ------------------
+ * コンテンツストリームのラン
+ * ------------------
+ */
 
 function charWidth(ch: string, fontSize: number): number {
   return (ch.codePointAt(0)! < 0x2e80 ? 0.5 : 1) * fontSize;
 }
 
-/** ------- PDFから位置付きテキストランと縦罫線を取り出す。10MB超は拒否する。 ----------- */
+/**
+ * ------------------
+ * PDFから位置付きテキストランと縦罫線を取り出す。10MB超は拒否する。
+ * ------------------
+ */
 export function extractPdfRuns(data: Uint8Array): {
   runs: PdfTextRun[];
   verticalLines: number[];
@@ -389,7 +417,11 @@ export function extractPdfRuns(data: Uint8Array): {
   return {runs, verticalLines};
 }
 
-/* ------- 被害表の再構成 ----------- */
+/*
+ * ------------------
+ * 被害表の再構成
+ * ------------------
+ */
 
 const DAMAGE_COLUMNS = [
   'deaths',
@@ -426,7 +458,11 @@ function emptyRow(name: string): FdmaDamageRow {
   };
 }
 
-/** ------- 全項が存在する場合の a = b + c ...。欠けていれば自明に真。 ----------- */
+/**
+ * ------------------
+ * 全項が存在する場合の a = b + c ...。欠けていれば自明に真。
+ * ------------------
+ */
 function sumHolds(total: number | null, parts: (number | null)[]): boolean {
   if (total === null || parts.some(p => p === null)) return true;
   return total === parts.reduce((n: number, p) => n + (p ?? 0), 0);
@@ -441,7 +477,9 @@ function rowArithmeticHolds(row: FdmaDamageRow): boolean {
     return false;
   return (
     sumHolds(row.injuredTotal, [row.injuredSerious, row.injuredMinor]) &&
-    // ------- deathsRelated は deaths の部分集合で、決して加算しない。 -----------
+    // ------------------
+    // deathsRelated は deaths の部分集合で、決して加算しない。
+    // ------------------
     sumHolds(row.humanTotal, [row.deaths, row.missing, row.injuredTotal]) &&
     sumHolds(row.housesTotal, [
       row.housesDestroyed,
@@ -453,12 +491,18 @@ function rowArithmeticHolds(row: FdmaDamageRow): boolean {
   );
 }
 
-/** ------- テキストランから被害表を再構成する。恒等式が崩れれば null。 ----------- */
+/**
+ * ------------------
+ * テキストランから被害表を再構成する。恒等式が崩れれば null。
+ * ------------------
+ */
 export function damageFromRuns(
   runs: PdfTextRun[],
   verticalLines: number[],
 ): FdmaReportExtraction['damage'] {
-  // ------- ヘッダの妥当性確認。表は自らを識別できなければならない。 -----------
+  // ------------------
+  // ヘッダの妥当性確認。表は自らを識別できなければならない。
+  // ------------------
   const allText = runs.map(r => r.text).join('');
   if (
     !allText.includes('都道') ||
@@ -493,7 +537,9 @@ export function damageFromRuns(
     for (let col = 0; col < DAMAGE_COLUMNS.length + 1; col++) {
       const expected = col < 2 ? 44 : 34;
       const prev = candidate[candidate.length - 1]!;
-      // ------- ソート済み境界を前進走査し、期待間隔に最も近いものを選ぶ。 -----------
+      // ------------------
+      // ソート済み境界を前進走査し、期待間隔に最も近いものを選ぶ。
+      // ------------------
       let next: number | undefined;
       let nextIndex = -1;
       for (let j = searchFrom; j < boundaries.length; j++) {
@@ -532,7 +578,9 @@ export function damageFromRuns(
     .slice(0, 5000)
     .sort((a, b) => a.y - b.y);
   const rowAnchors: {name: string; y: number}[] = [];
-  // ------- y でグループ化してから行ラベルを探す（全ラン走査の二乗回避）。 -----------
+  // ------------------
+  // y でグループ化してから行ラベルを探す（全ラン走査の二乗回避）。
+  // ------------------
   for (let start = 0; start < firstColumn.length;) {
     let end = start + 1;
     while (
@@ -555,15 +603,22 @@ export function damageFromRuns(
     }
     start = end;
   }
-  // ------- 同じ都道府県・合計が複数行ある表は曖昧として拒否する。 -----------
+  // ------------------
+  // 同じ都道府県・合計が複数行ある表は曖昧として拒否する。
+  // ------------------
   const anchorNames = rowAnchors.map(a => a.name);
   if (new Set(anchorNames).size !== anchorNames.length) return null;
-  rowAnchors.sort((a, b) => b.y - a.y); // ------- 表の上から下の順。 -----------
+  // ------------------
+  // 表の上から下の順。
+  // ------------------
+  rowAnchors.sort((a, b) => b.y - a.y);
   const totalAnchor = rowAnchors.find(r => r.name === '合計');
   const prefAnchors = rowAnchors.filter(r => r.name !== '合計');
   if (!totalAnchor || prefAnchors.length === 0) return null;
 
-  // ------- 数字ランを y 順に索引化し、行ごとに範囲だけ走査する。 -----------
+  // ------------------
+  // 数字ランを y 順に索引化し、行ごとに範囲だけ走査する。
+  // ------------------
   const numericRuns = runs
     .filter(r => /^\d+$/.test(normalizeDigits(r.text).replace(/,/g, '').trim()))
     .sort((a, b) => a.y - b.y);
@@ -629,7 +684,9 @@ export function damageFromRuns(
         .sort((a, b) => a.x - b.x)
         .map(tok => tok.text)
         .join('');
-      // ------- 桁数・上限を超える数値は精度を信頼せず表全体を拒否する。 -----------
+      // ------------------
+      // 桁数・上限を超える数値は精度を信頼せず表全体を拒否する。
+      // ------------------
       if (digits.length > 9) return null;
       const value = Number(digits);
       if (!Number.isSafeInteger(value) || value > 100_000_000) return null;
@@ -665,7 +722,11 @@ export function damageFromRuns(
   return {prefectures, total};
 }
 
-/** ------- 消防庁報告PDFから被害表と対策本部状況を抽出する。 ----------- */
+/**
+ * ------------------
+ * 消防庁報告PDFから被害表と対策本部状況を抽出する。
+ * ------------------
+ */
 export function extractFdmaReport(data: Uint8Array): FdmaReportExtraction {
   const {runs, verticalLines} = extractPdfRuns(data);
   // ---------------------------------------------------------------

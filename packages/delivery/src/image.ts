@@ -30,7 +30,11 @@ import {
   wrapText,
 } from './text.ts';
 
-/** ------- 速報画像まわりの公開API（実体はlabels/intensity/card-content等）。 ----------- */
+/**
+ * ------------------
+ * 速報画像まわりの公開API（実体はlabels/intensity/card-content等）。
+ * ------------------
+ */
 export {
   FLASH_IMAGE_KINDS,
   KIND_LABELS,
@@ -109,20 +113,40 @@ export {escapeXml, formatJst, formatJstShort, wrapText} from './text.ts';
 
 export interface EventCardOptions {
   transition?: Lifecycle;
-  /** ------- 出典表示名（describeSource経由で取り込みカタログから）。 ----------- */
+  /**
+   * ------------------
+   * 出典表示名（describeSource経由で取り込みカタログから）。
+   * ------------------
+   */
   sourceName?: string | null;
-  /** ------- 帰属行。存在すればフッターに表示。 ----------- */
+  /**
+   * ------------------
+   * 帰属行。存在すればフッターに表示。
+   * ------------------
+   */
   attribution?: string | null;
   width?: number;
   height?: number;
 }
 
-/** ------- 速報カードの既定幅（px）。Discordサムネイルでも読める1200。 ----------- */
+/**
+ * ------------------
+ * 速報カードの既定幅（px）。Discordサムネイルでも読める1200。
+ * ------------------
+ */
 export const EVENT_CARD_WIDTH = 1200;
-/** ------- 速報カードの既定高さ（px）。1200x675の16:9。 ----------- */
+/**
+ * ------------------
+ * 速報カードの既定高さ（px）。1200x675の16:9。
+ * ------------------
+ */
 export const EVENT_CARD_HEIGHT = 675;
 
-/** ------- カード寸法の検証（有限・正・上限内）。 ----------- */
+/**
+ * ------------------
+ * カード寸法の検証（有限・正・上限内）。
+ * ------------------
+ */
 function dimensionOf(value: number | undefined, fallback: number): number {
   if (value === undefined || !Number.isFinite(value) || value <= 0) {
     return fallback;
@@ -169,7 +193,9 @@ export function renderEventCardSvg(
   // ------------------
   const W = dimensionOf(opts.width, EVENT_CARD_WIDTH);
   const H = dimensionOf(opts.height, EVENT_CARD_HEIGHT);
-  // ------- 終了状態は重要度色ではなく復旧・解除の緑で示す。 -----------
+  // ------------------
+  // 終了状態は重要度色ではなく復旧・解除の緑で示す。
+  // ------------------
   const sevColor = isClosedCardEvent(event)
     ? '#27ae60'
     : severityColorOf(event.severity);
@@ -182,7 +208,9 @@ export function renderEventCardSvg(
   let subtitle = subtitleOf(event, headline);
   const regionText = summarizeRegion(event.region) ?? '';
   if (!primary && regionText && !headline.includes(regionText) && subtitle) {
-    // ------- 下の地域パネルが地域を担う。繰り返さない。 -----------
+    // ------------------
+    // 下の地域パネルが地域を担う。繰り返さない。
+    // ------------------
     subtitle = subtitle.replace(regionText, '').trim() || null;
   }
   const changeNote = changeNoteOf(event);
@@ -276,7 +304,9 @@ export function renderEventCardSvg(
   let headlineFont = hasMap ? 60 : 74;
   const minHeadlineFont = hasMap ? 42 : 44;
   let headlineLines = wrapText(headline, textW / headlineFont, 3, true);
-  // ------- 巨大な3行より完全な2行を優先。 -----------
+  // ------------------
+  // 巨大な3行より完全な2行を優先。
+  // ------------------
   while (
     headlineFont > minHeadlineFont &&
     (headlineLines.length > 2 ||
@@ -439,7 +469,9 @@ export function renderEventCardSvg(
       const meaning = guidanceSentences(event)[0];
       if (meaning && !sentences.some(s => s.includes(meaning.slice(0, 8)))) {
         sentences.unshift(meaning);
-        // ------- ほぼ重複する汎用行動文を落とす。 -----------
+        // ------------------
+        // ほぼ重複する汎用行動文を落とす。
+        // ------------------
         for (let i = sentences.length - 1; i > 0; i--) {
           if (/危険な場所から避難|全員避難/.test(sentences[i]!)) {
             sentences.splice(i, 1);
@@ -505,7 +537,9 @@ export function renderEventCardSvg(
     parts.push(mapSvg(event, lat!, lon!, mapX, 128, mapW, 412));
   }
 
-  // ------- フッター：帰属（複数提供者が要求）+ 免責。 -----------
+  // ------------------
+  // フッター：帰属（複数提供者が要求）+ 免責。
+  // ------------------
   const disclaimer = valueStatusNoteJa(event.kind, event.metadata);
   const rawAttribution = cleanText(opts.attribution);
   const attribution =
@@ -549,7 +583,11 @@ export function renderEventCardSvg(
   return parts.join('\n');
 }
 
-/** ------- 保存済みイベント + describeSource参照用の便宜ラッパー。 ----------- */
+/**
+ * ------------------
+ * 保存済みイベント + describeSource参照用の便宜ラッパー。
+ * ------------------
+ */
 export function renderAtlasEventCardSvg(
   event: AtlasEvent,
   describeSource: (sourceId: string) => {
@@ -566,7 +604,11 @@ export function renderAtlasEventCardSvg(
   });
 }
 
-/** ------- 添付ファイル名 atlas-<種別>.<拡張子>。種別は安全な文字だけに落とす。 ----------- */
+/**
+ * ------------------
+ * 添付ファイル名 atlas-<種別>.<拡張子>。種別は安全な文字だけに落とす。
+ * ------------------
+ */
 export function eventCardFilename(
   event: {kind: string},
   format: 'svg' | 'png' = 'svg',

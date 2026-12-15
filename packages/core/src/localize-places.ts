@@ -4,7 +4,11 @@
    キーは小文字化・発音区別符号除去済みのソース名である。
    ------------------ */
 
-/* ------- 地名辞書 ----------- */
+/*
+ * ------------------
+ * 地名辞書
+ * ------------------
+ */
 
 /**
  * ------------------------------------------------------------------
@@ -15,7 +19,9 @@
  * ------------------------------------------------------------------
  */
 export const PLACE_NAME_JA: Readonly<Record<string, string>> = Object.freeze({
-  // ------- 東/東南/南/中央アジア -----------
+  // ------------------
+  // 東/東南/南/中央アジア
+  // ------------------
   japan: '日本',
   china: '中国',
   taiwan: '台湾',
@@ -65,7 +71,9 @@ export const PLACE_NAME_JA: Readonly<Record<string, string>> = Object.freeze({
   georgia: 'ジョージア',
   armenia: 'アルメニア',
   azerbaijan: 'アゼルバイジャン',
-  // ------- ヨーロッパ/アフリカ -----------
+  // ------------------
+  // ヨーロッパ/アフリカ
+  // ------------------
   greece: 'ギリシャ',
   italy: 'イタリア',
   spain: 'スペイン',
@@ -128,7 +136,9 @@ export const PLACE_NAME_JA: Readonly<Record<string, string>> = Object.freeze({
   cameroon: 'カメルーン',
   congo: 'コンゴ',
   'democratic republic of the congo': 'コンゴ民主共和国',
-  // ------- アメリカ大陸 -----------
+  // ------------------
+  // アメリカ大陸
+  // ------------------
   'united states': 'アメリカ',
   canada: 'カナダ',
   mexico: 'メキシコ',
@@ -156,7 +166,9 @@ export const PLACE_NAME_JA: Readonly<Record<string, string>> = Object.freeze({
   'north america': '北米',
   'central america': '中米',
   'south america': '南米',
-  // ------- オセアニア/太平洋 -----------
+  // ------------------
+  // オセアニア/太平洋
+  // ------------------
   australia: 'オーストラリア',
   'new zealand': 'ニュージーランド',
   'papua new guinea': 'パプアニューギニア',
@@ -176,7 +188,9 @@ export const PLACE_NAME_JA: Readonly<Record<string, string>> = Object.freeze({
   'cook islands': 'クック諸島',
   'french polynesia': 'フランス領ポリネシア',
   antarctica: '南極',
-  // ------- 米国州/カナダ州（USGS地名の接尾辞） -----------
+  // ------------------
+  // 米国州/カナダ州（USGS地名の接尾辞）
+  // ------------------
   alaska: 'アラスカ',
   hawaii: 'ハワイ',
   california: 'カリフォルニア',
@@ -239,7 +253,9 @@ export const PLACE_NAME_JA: Readonly<Record<string, string>> = Object.freeze({
   'nova scotia': 'ノバスコシア',
   'new brunswick': 'ニューブランズウィック',
   'prince edward island': 'プリンスエドワード島',
-  // ------- USGSとEMSCで頻出する島/海/山脈 -----------
+  // ------------------
+  // USGSとEMSCで頻出する島/海/山脈
+  // ------------------
   honshu: '本州',
   hokkaido: '北海道',
   kyushu: '九州',
@@ -306,7 +322,9 @@ export const PLACE_NAME_JA: Readonly<Record<string, string>> = Object.freeze({
   'santa cruz islands': 'サンタクルーズ諸島',
   'north island': '北島',
   'south island': '南島',
-  // ------- 主要都市（曖昧でないもののみ） -----------
+  // ------------------
+  // 主要都市（曖昧でないもののみ）
+  // ------------------
   tokyo: '東京',
   osaka: '大阪',
   kyoto: '京都',
@@ -407,7 +425,11 @@ export const PLACE_NAME_JA: Readonly<Record<string, string>> = Object.freeze({
   nairobi: 'ナイロビ',
 });
 
-/** ------- BMKGの州略称/連結名（Wilayahの接尾辞）。 ----------- */
+/**
+ * ------------------
+ * BMKGの州略称/連結名（Wilayahの接尾辞）。
+ * ------------------
+ */
 export const BMKG_REGION_JA: Readonly<Record<string, string>> = Object.freeze({
   sulut: '北スラウェシ',
   sulsel: '南スラウェシ',

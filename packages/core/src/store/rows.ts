@@ -14,7 +14,11 @@ import type {
   Severity,
 } from '../types.ts';
 
-/** ------- SQLiteの1行。列名から値への対応で、型は変換関数が検証する。 ----------- */
+/**
+ * ------------------
+ * SQLiteの1行。列名から値への対応で、型は変換関数が検証する。
+ * ------------------
+ */
 export type Row = Record<string, unknown>;
 
 /* ------------------
@@ -41,7 +45,11 @@ function numOrNull(v: unknown): number | null {
   return typeof v === 'number' && Number.isFinite(v) ? v : null;
 }
 
-/** ------- events 行を AtlasEvent へ変換する。壊れたJSON列は空として扱う。 ----------- */
+/**
+ * ------------------
+ * events 行を AtlasEvent へ変換する。壊れたJSON列は空として扱う。
+ * ------------------
+ */
 export function toEvent(r: Row): AtlasEvent {
   return {
     id: r.id as string,
@@ -49,7 +57,11 @@ export function toEvent(r: Row): AtlasEvent {
     contentHash: r.content_hash as string,
     sourceId: r.source_id as string,
     externalId: strOrNull(r.external_id),
-    /* ------- 未知の種別/深刻度は表示可能な既定へ倒し、型の嘘を残さない。 ----------- */
+    /*
+     * ------------------
+     * 未知の種別/深刻度は表示可能な既定へ倒し、型の嘘を残さない。
+     * ------------------
+     */
     kind: isKind(r.kind) ? r.kind : 'weather-info',
     title: typeof r.title === 'string' ? r.title : '',
     body: strOrNull(r.body),
@@ -74,7 +86,11 @@ export function toEvent(r: Row): AtlasEvent {
   };
 }
 
-/** ------- イベント一覧の絞り込み条件。未指定の項目は条件にしない。 ----------- */
+/**
+ * ------------------
+ * イベント一覧の絞り込み条件。未指定の項目は条件にしない。
+ * ------------------
+ */
 export interface ListEventsFilter {
   kind?: string;
   sourceId?: string;
@@ -82,32 +98,72 @@ export interface ListEventsFilter {
   status?: string;
   limit?: number;
   offset?: number;
-  /** ------- 一覧に非代表メンバーも含める（既定は重複排除済み表示）。 ----------- */
+  /**
+   * ------------------
+   * 一覧に非代表メンバーも含める（既定は重複排除済み表示）。
+   * ------------------
+   */
   includeDuplicates?: boolean;
 }
 
-/** ------- アーカイブ検索の期間・種別・経路条件。期間は両端を含む。 ----------- */
+/**
+ * ------------------
+ * アーカイブ検索の期間・種別・経路条件。期間は両端を含む。
+ * ------------------
+ */
 export interface ArchiveFilter {
-  /** ------- ISOタイムスタンプ。COALESCE(occurred_at, last_seen_at)と比較、両端含む。 ----------- */
+  /**
+   * ------------------
+   * ISOタイムスタンプ。COALESCE(occurred_at, last_seen_at)と比較、両端含む。
+   * ------------------
+   */
   from?: string;
   to?: string;
-  /** ------- ISOタイムスタンプ。その時刻以降に観測/更新されたイベントのみ（差分取得）。 ----------- */
+  /**
+   * ------------------
+   * ISOタイムスタンプ。その時刻以降に観測/更新されたイベントのみ（差分取得）。
+   * ------------------
+   */
   updatedSince?: string;
   sourceId?: string;
   kind?: string;
-  /** ------- 複数種別（OR）。`kind` とは積集合で組み合わせる。 ----------- */
+  /**
+   * ------------------
+   * 複数種別（OR）。`kind` とは積集合で組み合わせる。
+   * ------------------
+   */
   kinds?: string[];
-  /** ------- 完全に隠す種別（例: 公開EEWオフ時のEEW）。 ----------- */
+  /**
+   * ------------------
+   * 完全に隠す種別（例: 公開EEWオフ時のEEW）。
+   * ------------------
+   */
   excludeKinds?: string[];
   severity?: Severity;
-  /** ------- 最小深刻度（含む）。SEVERITIESの順位による。 ----------- */
+  /**
+   * ------------------
+   * 最小深刻度（含む）。SEVERITIESの順位による。
+   * ------------------
+   */
   minSeverity?: Severity;
   status?: string;
-  /** ------- タイトル/本文/地域に対する部分文字列一致（LIKE、エスケープ済み）。 ----------- */
+  /**
+   * ------------------
+   * タイトル/本文/地域に対する部分文字列一致（LIKE、エスケープ済み）。
+   * ------------------
+   */
   q?: string;
-  /** ------- 隠すソース（匿名呼び出し者に対する内部専用ソース）。 ----------- */
+  /**
+   * ------------------
+   * 隠すソース（匿名呼び出し者に対する内部専用ソース）。
+   * ------------------
+   */
   excludeSourceIds?: string[];
-  /** ------- アーカイブに非代表メンバーも含める（既定は重複排除済み表示）。 ----------- */
+  /**
+   * ------------------
+   * アーカイブに非代表メンバーも含める（既定は重複排除済み表示）。
+   * ------------------
+   */
   includeDuplicates?: boolean;
   limit?: number;
   offset?: number;
@@ -122,13 +178,21 @@ export interface ArchiveFilter {
   cursor?: string;
 }
 
-/** ------- アーカイブカーソルの符号化/復号。不正な入力はnullへ復号される。 ----------- */
+/**
+ * ------------------
+ * アーカイブカーソルの符号化/復号。不正な入力はnullへ復号される。
+ * ------------------
+ */
 export function encodeArchiveCursor(time: string, rowid: number): string {
   return Buffer.from(JSON.stringify({t: time, r: rowid}), 'utf8').toString(
     'base64url',
   );
 }
-/** ------- アーカイブ用カーソルを復号する。不正な値は null を返す。 ----------- */
+/**
+ * ------------------
+ * アーカイブ用カーソルを復号する。不正な値は null を返す。
+ * ------------------
+ */
 export function decodeArchiveCursor(
   raw: string,
 ): {time: string; rowid: number} | null {
@@ -152,7 +216,11 @@ export function decodeArchiveCursor(
   }
 }
 
-/** ------- digest_items 行を DigestItem へ変換する。 ----------- */
+/**
+ * ------------------
+ * digest_items 行を DigestItem へ変換する。
+ * ------------------
+ */
 export function toDigestItem(r: Row): DigestItem {
   return {
     id: r.id as string,
@@ -175,7 +243,11 @@ export function toDigestItem(r: Row): DigestItem {
   };
 }
 
-/** ------- delivery_jobs 行を DeliveryJob へ変換する。 ----------- */
+/**
+ * ------------------
+ * delivery_jobs 行を DeliveryJob へ変換する。
+ * ------------------
+ */
 export function toDelivery(r: Row): DeliveryJob {
   return {
     id: r.id as string,
@@ -197,7 +269,11 @@ export function toDelivery(r: Row): DeliveryJob {
   };
 }
 
-/** ------- approvals 行を ApprovalRequest へ変換する。壊れた snapshot でも落とさない。 ----------- */
+/**
+ * ------------------
+ * approvals 行を ApprovalRequest へ変換する。壊れた snapshot でも落とさない。
+ * ------------------
+ */
 export function toApproval(r: Row): ApprovalRequest {
   /* ------------------
      スナップショットが壊れている行でも一覧を落とさない。
@@ -262,7 +338,11 @@ export function toApproval(r: Row): ApprovalRequest {
   };
 }
 
-/** ------- raw_payloads 行から本文を除いたメタデータへ変換する。 ----------- */
+/**
+ * ------------------
+ * raw_payloads 行から本文を除いたメタデータへ変換する。
+ * ------------------
+ */
 export function toRawPayloadMeta(r: Row): RawPayloadMeta {
   return {
     id: r.id as string,

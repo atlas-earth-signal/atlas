@@ -154,7 +154,11 @@ function parseArgs(argv: string[]): Args {
   return args;
 }
 
-/** ------- サンプル集合: 全種別のnormalカード＋速報種別の全変種。 ----------- */
+/**
+ * ------------------
+ * サンプル集合: 全種別のnormalカード＋速報種別の全変種。
+ * ------------------
+ */
 function isSample(qaCase: FlashQaCase): boolean {
   return (
     qaCase.variant === 'normal' ||

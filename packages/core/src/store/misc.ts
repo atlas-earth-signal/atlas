@@ -49,7 +49,11 @@ export abstract class MiscStore extends ApprovalStore {
     return id;
   }
 
-  /** ------- 生ペイロードのメタデータのみ — 本文が一覧経由で出ることは決してない。 ----------- */
+  /**
+   * ------------------
+   * 生ペイロードのメタデータのみ — 本文が一覧経由で出ることは決してない。
+   * ------------------
+   */
   listRawPayloads(
     opts: {sourceId?: string; limit?: number; offset?: number} = {},
   ): {items: RawPayloadMeta[]; total: number} {
@@ -73,7 +77,11 @@ export abstract class MiscStore extends ApprovalStore {
     return {items: rows.map(toRawPayloadMeta), total};
   }
 
-  /** ------- 本文を含む完全な生ペイロード。内部再処理専用。 ----------- */
+  /**
+   * ------------------
+   * 本文を含む完全な生ペイロード。内部再処理専用。
+   * ------------------
+   */
   getRawPayload(id: string): (RawPayloadMeta & {body: string}) | null {
     const r = this.db
       .query(
@@ -264,7 +272,11 @@ export abstract class MiscStore extends ApprovalStore {
     }
   }
 
-  /** ------- 保持: 古い解決済み/失効イベントと生ペイロードを削除する。 ----------- */
+  /**
+   * ------------------
+   * 保持: 古い解決済み/失効イベントと生ペイロードを削除する。
+   * ------------------
+   */
   prune(
     eventDays: number,
     rawDays: number,
@@ -303,7 +315,9 @@ export abstract class MiscStore extends ApprovalStore {
         .run(cutoff) as {changes: number};
       events = res.changes;
       if (events > 0) this.repairIncidents();
-      // ------- 確定済みダイジェスト項目と判断監査行はイベント保持期間を共有する。 -----------
+      // ------------------
+      // 確定済みダイジェスト項目と判断監査行はイベント保持期間を共有する。
+      // ------------------
       this.db
         .query(
           "DELETE FROM delivery_digest_items WHERE status != 'pending' AND created_at < ?",
@@ -312,7 +326,9 @@ export abstract class MiscStore extends ApprovalStore {
       this.db
         .query('DELETE FROM delivery_decisions WHERE created_at < ?')
         .run(cutoff);
-      // ------- 配信時間の実測サンプルもイベント保持期間を共有する。 -----------
+      // ------------------
+      // 配信時間の実測サンプルもイベント保持期間を共有する。
+      // ------------------
       this.db
         .query('DELETE FROM delivery_latency_samples WHERE created_at < ?')
         .run(cutoff);

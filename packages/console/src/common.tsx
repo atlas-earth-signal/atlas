@@ -27,14 +27,22 @@ export type {EventDto} from './common.ts';
    古い応答（フィルタ変更前の結果など）が画面を上書きしない。
    アンマウント時も中断する。
    ------------------ */
-/** ------- 再取得の競合対策フック。前回リクエストを中断し、古い応答で画面を上書きさせない。 ----------- */
+/**
+ * ------------------
+ * 再取得の競合対策フック。前回リクエストを中断し、古い応答で画面を上書きさせない。
+ * ------------------
+ */
 export function useLatestRequest(): {
   begin: () => AbortSignal;
   isCurrent: (signal: AbortSignal) => boolean;
 } {
   const ref = useRef<AbortController | null>(null);
   useEffect(() => () => ref.current?.abort(), []);
-  /* ------- 参照を安定させ、依存配列へ素直に入れられるようにする。 ----------- */
+  /*
+   * ------------------
+   * 参照を安定させ、依存配列へ素直に入れられるようにする。
+   * ------------------
+   */
   return useMemo(
     () => ({
       begin: () => {
@@ -62,7 +70,11 @@ function readStoredToken(): string {
   }
 }
 
-/** ------- 管理者トークンの保持フック。sessionStorageだけに保存し、使えない環境ではメモリ内だけに留める。 ----------- */
+/**
+ * ------------------
+ * 管理者トークンの保持フック。sessionStorageだけに保存し、使えない環境ではメモリ内だけに留める。
+ * ------------------
+ */
 export function useAdminToken(): [string, (value: string) => void] {
   const [token, setToken] = useState(readStoredToken);
   const apply = (value: string) => {
@@ -70,14 +82,22 @@ export function useAdminToken(): [string, (value: string) => void] {
       if (value) sessionStorage.setItem(TOKEN_KEY, value);
       else sessionStorage.removeItem(TOKEN_KEY);
     } catch {
-      /* ------- 保存できなくてもこのタブ内では使える。 ----------- */
+      /*
+       * ------------------
+       * 保存できなくてもこのタブ内では使える。
+       * ------------------
+       */
     }
     setToken(value);
   };
   return [token, apply];
 }
 
-/** ------- 管理者トークンの入力欄。適用とクリア、保存先の説明を含む。 ----------- */
+/**
+ * ------------------
+ * 管理者トークンの入力欄。適用とクリア、保存先の説明を含む。
+ * ------------------
+ */
 export function TokenForm({
   token,
   onApply,
@@ -94,7 +114,11 @@ export function TokenForm({
         className="token-form"
         onSubmit={e => {
           e.preventDefault();
-          /* ------- 空入力の「適用」で設定済みトークンを消さない。 ----------- */
+          /*
+           * ------------------
+           * 空入力の「適用」で設定済みトークンを消さない。
+           * ------------------
+           */
           if (!input.trim() && token) return;
           onApply(input.trim());
           setInput('');

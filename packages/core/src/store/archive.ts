@@ -92,7 +92,9 @@ export abstract class ArchiveStore extends StoreBase {
         .query(`SELECT COUNT(*) AS c FROM events ${whereSql}`)
         .get(...params) as Row
     ).c as number;
-    // ------- カーソル条件はページクエリにのみ適用し、総数には適用しない。 -----------
+    // ------------------
+    // カーソル条件はページクエリにのみ適用し、総数には適用しない。
+    // ------------------
     const pageWhere = [...where];
     const pageParams: (string | number)[] = [...params];
     const cursor = filter.cursor ? decodeArchiveCursor(filter.cursor) : null;
@@ -106,7 +108,9 @@ export abstract class ArchiveStore extends StoreBase {
     const pageWhereSql = pageWhere.length
       ? `WHERE ${pageWhere.join(' AND ')}`
       : '';
-    // ------- 次ページの有無を知るため1行余分に取得する。 -----------
+    // ------------------
+    // 次ページの有無を知るため1行余分に取得する。
+    // ------------------
     const rows = this.db
       .query(
         `SELECT *, rowid AS _rowid FROM events ${pageWhereSql}
@@ -127,7 +131,11 @@ export abstract class ArchiveStore extends StoreBase {
     return {items: this.withSources(page.map(toEvent)), total, nextCursor};
   }
 
-  /* ------- 互換API向け照会 ----------- */
+  /*
+   * ------------------
+   * 互換API向け照会
+   * ------------------
+   */
   /* ------------------
      a2s互換面向けの現在集合一覧。内容変更の新しい順。呼び出し側が、
      どの種別が解決済み行を保持するか（list種別）、どの種別が
@@ -233,7 +241,11 @@ export abstract class ArchiveStore extends StoreBase {
     };
   }
 
-  /* ------- 経路ごとの最終イベント時刻 ----------- */
+  /*
+   * ------------------
+   * 経路ごとの最終イベント時刻
+   * ------------------
+   */
   sourceLastEventAt(): Record<string, string> {
     const rows = this.db
       .query(
@@ -248,7 +260,11 @@ export abstract class ArchiveStore extends StoreBase {
     return out;
   }
 
-  /* ------- 種別ごとの現在件数 ----------- */
+  /*
+   * ------------------
+   * 種別ごとの現在件数
+   * ------------------
+   */
   countCurrentEvents(filter: {
     kinds?: string[];
     excludeKinds?: string[];

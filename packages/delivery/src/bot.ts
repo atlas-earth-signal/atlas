@@ -16,7 +16,11 @@ import {
 import {kindLabel, SEVERITY_COLOR_NUM} from './labels.ts';
 import {capCodePoints, jstText} from './text.ts';
 
-/** ------- Embed構築の公開API（実体はembed.ts。bot経由の既存import向け）。 ----------- */
+/**
+ * ------------------
+ * Embed構築の公開API（実体はembed.ts。bot経由の既存import向け）。
+ * ------------------
+ */
 export {
   buildAlertEmbed,
   buildDigestEmbed,
@@ -58,7 +62,11 @@ export {
  * -----------------------------------------------------------------
  */
 
-/** ------- 解析済みスラッシュコマンド。購読系の種別は未検証の文字列で持つ。 ----------- */
+/**
+ * ------------------
+ * 解析済みスラッシュコマンド。購読系の種別は未検証の文字列で持つ。
+ * ------------------
+ */
 export type BotCommand =
   | {name: 'status'}
   | {name: 'events'; kind: Kind | null; invalidKind?: string}
@@ -66,26 +74,46 @@ export type BotCommand =
   | {name: 'unsubscribe'; kind: string}
   | {name: 'subscriptions'};
 
-/** ------- interactionから取り出した実行者・チャンネル・権限の文脈。 ----------- */
+/**
+ * ------------------
+ * interactionから取り出した実行者・チャンネル・権限の文脈。
+ * ------------------
+ */
 export interface BotCommandContext {
   guildId: string | null;
   channelId: string;
   userId: string;
-  /** ------- Discord管理者または「チャンネル管理」権限。 ----------- */
+  /**
+   * ------------------
+   * Discord管理者または「チャンネル管理」権限。
+   * ------------------
+   */
   canManageChannels: boolean;
 }
 
-/** ------- コマンド応答。本文かEmbedのどちらかを持ち、ephemeralは本人だけに見せるか。 ----------- */
+/**
+ * ------------------
+ * コマンド応答。本文かEmbedのどちらかを持ち、ephemeralは本人だけに見せるか。
+ * ------------------
+ */
 export interface BotResponse {
   content?: string;
   embed?: DiscordEmbed;
   ephemeral: boolean;
 }
 
-/** ------- コマンドが必要とするデータ。統合者がStore + カタログを適応させる。 ----------- */
+/**
+ * ------------------
+ * コマンドが必要とするデータ。統合者がStore + カタログを適応させる。
+ * ------------------
+ */
 export interface BotDataSource {
   listEvents(filter: {kind?: string; limit?: number}): AtlasEvent[];
-  /** ------- カタログ出典ごとに1行（idごとに Store.getSourceState）。 ----------- */
+  /**
+   * ------------------
+   * カタログ出典ごとに1行（idごとに Store.getSourceState）。
+   * ------------------
+   */
   sourceStates(): {sourceId: string; health: SourceHealth}[];
   describeSource: DescribeSource;
 }
@@ -106,11 +134,19 @@ export interface SubscriptionStore {
     userId: string,
   ): {created: boolean};
   unsubscribe(guildId: string | null, channelId: string, kind: Kind): boolean;
-  /** ------- 種別を購読するチャンネル（警報ファンアウト用）。 ----------- */
+  /**
+   * ------------------
+   * 種別を購読するチャンネル（警報ファンアウト用）。
+   * ------------------
+   */
   channelsFor(kind: Kind): {guildId: string | null; channelId: string}[];
 }
 
-/** ------- 購読のインメモリ実装。再起動で消えるためテスト・試行専用。 ----------- */
+/**
+ * ------------------
+ * 購読のインメモリ実装。再起動で消えるためテスト・試行専用。
+ * ------------------
+ */
 export class InMemorySubscriptionStore implements SubscriptionStore {
   private readonly rows = new Map<string, Set<Kind>>();
 
@@ -144,7 +180,9 @@ export class InMemorySubscriptionStore implements SubscriptionStore {
     const set = this.rows.get(key);
     if (!set) return false;
     const removed = set.delete(kind);
-    // ------- 空になった行を残さない（チャンネル数だけ溜まる）。 -----------
+    // ------------------
+    // 空になった行を残さない（チャンネル数だけ溜まる）。
+    // ------------------
     if (set.size === 0) this.rows.delete(key);
     return removed;
   }
@@ -284,7 +322,11 @@ export function parseBotCommand(
   }
 }
 
-/** ------- interactionペイロードからの文脈（メンバー権限ビットフィールド）。 ----------- */
+/**
+ * ------------------
+ * interactionペイロードからの文脈（メンバー権限ビットフィールド）。
+ * ------------------
+ */
 export function botContextFromInteraction(payload: unknown): BotCommandContext {
   const p = isRecord(payload) ? payload : {};
   const member = isRecord(p.member) ? p.member : {};
@@ -342,7 +384,9 @@ function statusEmbed(data: BotDataSource): DiscordEmbed {
     'not-implemented': 0,
   };
   for (const s of states) {
-    // ------- 不正な health 値で NaN や未知キーを作らない。 -----------
+    // ------------------
+    // 不正な health 値で NaN や未知キーを作らない。
+    // ------------------
     if (Object.hasOwn(counts, s.health)) counts[s.health]++;
     else counts.unknown++;
   }
@@ -401,13 +445,21 @@ function eventsEmbed(events: AtlasEvent[]): DiscordEmbed {
   });
 }
 
-/** ------- handleBotCommandへ注入するデータ取得と購読ストア。 ----------- */
+/**
+ * ------------------
+ * handleBotCommandへ注入するデータ取得と購読ストア。
+ * ------------------
+ */
 export interface BotDeps {
   data: BotDataSource;
   subscriptions: SubscriptionStore;
 }
 
-/** ------- 解析済みコマンドを1件実行する。注入された依存に対して純粋。 ----------- */
+/**
+ * ------------------
+ * 解析済みコマンドを1件実行する。注入された依存に対して純粋。
+ * ------------------
+ */
 export function handleBotCommand(
   command: BotCommand,
   ctx: BotCommandContext,
@@ -496,7 +548,9 @@ export function handleBotCommand(
       };
     }
     default:
-      // ------- 型上到達しない。未知コマンドは本人だけに知らせる。 -----------
+      // ------------------
+      // 型上到達しない。未知コマンドは本人だけに知らせる。
+      // ------------------
       return {content: '不明なコマンドです。', ephemeral: true};
   }
 }

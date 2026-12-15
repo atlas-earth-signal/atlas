@@ -65,7 +65,11 @@ export const INCIDENT_KINDS: readonly Kind[] = Object.freeze([
   'quake-advisory',
 ]);
 
-/* ------- 電文同一性で照合する種別（近似照合の閾値を持たない）。 ----------- */
+/*
+ * ------------------
+ * 電文同一性で照合する種別（近似照合の閾値を持たない）。
+ * ------------------
+ */
 const TELEGRAM_INCIDENT_KINDS = new Set<Kind>([
   'warning',
   'volcano',
@@ -91,7 +95,11 @@ interface IncidentThresholds {
   magnitudeDelta: number;
 }
 
-/* ------- 閾値は凍結する。利用側の変更で照合規則を変えさせない。 ----------- */
+/*
+ * ------------------
+ * 閾値は凍結する。利用側の変更で照合規則を変えさせない。
+ * ------------------
+ */
 export const INCIDENT_THRESHOLDS: Readonly<
   Record<string, Readonly<IncidentThresholds>>
 > = Object.freeze({
@@ -126,12 +134,20 @@ const SOURCE_PRIORITY: Record<string, number> = {
   ptwc: 100,
 };
 
-/** ------- 表示代表の優先度（小さいほど優先）。未知の経路は最下位の500。 ----------- */
+/**
+ * ------------------
+ * 表示代表の優先度（小さいほど優先）。未知の経路は最下位の500。
+ * ------------------
+ */
 export function incidentSourcePriority(sourceId: string): number {
   return SOURCE_PRIORITY[sourceId] ?? 500;
 }
 
-/** ------- インシデント照合に使う報告の最小項目。時刻・座標は欠けてもよい。 ----------- */
+/**
+ * ------------------
+ * インシデント照合に使う報告の最小項目。時刻・座標は欠けてもよい。
+ * ------------------
+ */
 export interface IncidentCandidate {
   sourceId: string;
   externalId: string | null;
@@ -141,7 +157,11 @@ export interface IncidentCandidate {
   longitude: number | null;
   occurredAt: string | null;
   metadata: Record<string, unknown>;
-  /** ------- 地域（電文同一性照合用。地震系の近似照合では使わない）。 ----------- */
+  /**
+   * ------------------
+   * 地域（電文同一性照合用。地震系の近似照合では使わない）。
+   * ------------------
+   */
   region?: string | null;
 }
 
@@ -179,7 +199,11 @@ export function sharedEventIds(c: IncidentCandidate): string[] {
   return ids;
 }
 
-/* ------- 有限かつ地球上の範囲内にある座標だけを照合に使う。 ----------- */
+/*
+ * ------------------
+ * 有限かつ地球上の範囲内にある座標だけを照合に使う。
+ * ------------------
+ */
 function validCoord(lat: number | null, lon: number | null): boolean {
   return (
     lat !== null &&
@@ -210,11 +234,19 @@ function distanceKm(
   return 6371 * 2 * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
-/** ------- matchIncident の判定結果。reason は機械可読な理由コード。 ----------- */
+/**
+ * ------------------
+ * matchIncident の判定結果。reason は機械可読な理由コード。
+ * ------------------
+ */
 export interface IncidentMatch {
   matched: boolean;
   reason: string;
-  /** ------- ソートキー: 正確なidが先、次に時刻が最も近いもの。小さいほど優先。 ----------- */
+  /**
+   * ------------------
+   * ソートキー: 正確なidが先、次に時刻が最も近いもの。小さいほど優先。
+   * ------------------
+   */
   score: number;
 }
 
@@ -224,7 +256,11 @@ const NO_MATCH: IncidentMatch = {
   score: Infinity,
 };
 
-/* ------- 震度点集合（都道府県・地点・震度・区域別）が完全一致するか。 ----------- */
+/*
+ * ------------------
+ * 震度点集合（都道府県・地点・震度・区域別）が完全一致するか。
+ * ------------------
+ */
 function sameIntensityPoints(
   a: IncidentCandidate,
   b: IncidentCandidate,
@@ -258,7 +294,11 @@ function sameIntensityPoints(
   const bPoints = pointsOf(b);
   if (!aPoints || !bPoints || aPoints.size !== bPoints.size) return false;
   for (const key of aPoints) if (!bPoints.has(key)) return false;
-  /* ------- 最大震度も一致すること（両方判明している場合）。 ----------- */
+  /*
+   * ------------------
+   * 最大震度も一致すること（両方判明している場合）。
+   * ------------------
+   */
   const maxScaleOf = (c: IncidentCandidate): number | null => {
     const v = c.metadata?.maxScale;
     return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null;
@@ -316,14 +356,20 @@ function matchTelegramIncident(
   };
 }
 
-/** ------- 2つの報告が同一現象か判定する。純粋関数。 ----------- */
+/**
+ * ------------------
+ * 2つの報告が同一現象か判定する。純粋関数。
+ * ------------------
+ */
 export function matchIncident(
   a: IncidentCandidate,
   b: IncidentCandidate,
 ): IncidentMatch {
   if (!INCIDENT_KINDS.includes(a.kind) || a.kind !== b.kind) return NO_MATCH;
   if (a.sourceId === b.sourceId) return NO_MATCH;
-  // ------- 気象・火山・定時電文は電文同一性で照合する（近似照合しない）。 -----------
+  // ------------------
+  // 気象・火山・定時電文は電文同一性で照合する（近似照合しない）。
+  // ------------------
   if (TELEGRAM_INCIDENT_KINDS.has(a.kind)) {
     return matchTelegramIncident(a, b);
   }
@@ -379,7 +425,9 @@ export function matchIncident(
     if (dist > t.distanceKm) return NO_MATCH;
     if (Math.abs(a.magnitude - b.magnitude) > t.magnitudeDelta) return NO_MATCH;
   } else {
-    // ------- 片方のマグニチュード不明: 時刻/場所のはるかに厳しい一致を要求する。 -----------
+    // ------------------
+    // 片方のマグニチュード不明: 時刻/場所のはるかに厳しい一致を要求する。
+    // ------------------
     if (timeDeltaSec > t.timeSec / 2 || dist > t.distanceKm / 2)
       return NO_MATCH;
   }
@@ -418,7 +466,9 @@ export function isMaterialIncidentUpdate(
   ) {
     return true;
   }
-  // ------- 震度点・最大震度・津波区分を新たに持つ続報は実質的更新。 -----------
+  // ------------------
+  // 震度点・最大震度・津波区分を新たに持つ続報は実質的更新。
+  // ------------------
   const hasPoints = (m: Record<string, unknown>) =>
     Array.isArray(m.intensityPoints) && m.intensityPoints.length > 0;
   if (

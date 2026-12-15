@@ -33,29 +33,57 @@ import {randomUUID} from 'node:crypto';
 import {isMainModule, parseArgs} from './cli-args.ts';
 import {MASTER_DATASETS} from '../packages/server/src/compat.ts';
 
-/* ------- 配置結果の区分 ----------- */
-/** ------- マスター配置1件分の結果。名前・バイト数・取った行動を持つ。 ----------- */
+/*
+ * ------------------
+ * 配置結果の区分
+ * ------------------
+ */
+/**
+ * ------------------
+ * マスター配置1件分の結果。名前・バイト数・取った行動を持つ。
+ * ------------------
+ */
 export interface MasterInstallEntry {
   name: string;
   bytes: number;
   action: 'copied' | 'would-copy' | 'exists' | 'invalid-json' | 'missing';
 }
-/** ------- マスター配置の集計。配置対象と未知ファイルの一覧を含む。 ----------- */
+/**
+ * ------------------
+ * マスター配置の集計。配置対象と未知ファイルの一覧を含む。
+ * ------------------
+ */
 export interface MasterInstallSummary {
   entries: MasterInstallEntry[];
-  /* ------- 既知データセットでない入力ファイル（コピーしない） ----------- */
+  /*
+   * ------------------
+   * 既知データセットでない入力ファイル（コピーしない）
+   * ------------------
+   */
   unknownFiles: {file: string; bytes: number}[];
   dryRun: boolean;
 }
 
-/** ------- マスター配置の選択肢。実際に書くか、既存を上書きするか。 ----------- */
+/**
+ * ------------------
+ * マスター配置の選択肢。実際に書くか、既存を上書きするか。
+ * ------------------
+ */
 export interface MasterInstallOptions {
   apply: boolean;
   force?: boolean;
 }
 
-/* ------- 静的マスター名の一覧 ----------- */
-/** ------- 静的マスターとして配置対象になるデータセット名の一覧。 ----------- */
+/*
+ * ------------------
+ * 静的マスター名の一覧
+ * ------------------
+ */
+/**
+ * ------------------
+ * 静的マスターとして配置対象になるデータセット名の一覧。
+ * ------------------
+ */
 export function staticMasterNames(): string[] {
   return MASTER_DATASETS.filter(d => d.runtime === null).map(d => d.name);
 }
@@ -63,10 +91,18 @@ export function staticMasterNames(): string[] {
 /* ==============================
    配置本体
    ============================== */
-/* ------- 配置対象ファイルのサイズ上限 ----------- */
+/*
+ * ------------------
+ * 配置対象ファイルのサイズ上限
+ * ------------------
+ */
 const MAX_MASTER_BYTES = 64 * 1024 * 1024;
 
-/** ------- 入力ディレクトリから必要な静的マスターだけを配置する。既定はdry-run。 ----------- */
+/**
+ * ------------------
+ * 入力ディレクトリから必要な静的マスターだけを配置する。既定はdry-run。
+ * ------------------
+ */
 export function installMasterData(
   fromDir: string,
   toDir: string,
@@ -145,7 +181,11 @@ export function installMasterData(
   return {entries, unknownFiles, dryRun: !options.apply};
 }
 
-/* ------- CLI ----------- */
+/*
+ * ------------------
+ * CLI
+ * ------------------
+ */
 if (isMainModule(import.meta.url)) {
   if (process.argv.includes('--help') || process.argv.includes('-h')) {
     console.log(

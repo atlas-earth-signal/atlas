@@ -26,7 +26,11 @@ export interface StartupCheck {
   warnings: string[];
 }
 
-/** ------- ATLASが読む全ATLAS_*変数。それ以外はタイプミスの可能性が高い。 ----------- */
+/**
+ * ------------------
+ * ATLASが読む全ATLAS_*変数。それ以外はタイプミスの可能性が高い。
+ * ------------------
+ */
 export const KNOWN_ENV_VARS: readonly string[] = [
   'ATLAS_HOST',
   'ATLAS_PORT',
@@ -81,7 +85,11 @@ export const KNOWN_ENV_VARS: readonly string[] = [
   'ATLAS_PUBLIC_RATE_LIMIT_WINDOW_SEC',
   'ATLAS_SSE_REPLAY_BUFFER',
   'ATLAS_TRUST_PROXY',
-  /* ------- 互換API（クライアント別は接尾辞パターン） ----------- */
+  /*
+   * ------------------
+   * 互換API（クライアント別は接尾辞パターン）
+   * ------------------
+   */
   'ATLAS_COMPAT_API',
   'ATLAS_COMPAT_CLIENTS',
   'ATLAS_COMPAT_RATE_LIMIT_PER_MIN',
@@ -100,7 +108,11 @@ export const KNOWN_ENV_VARS: readonly string[] = [
 const COMPAT_CLIENT_ENV =
   /^ATLAS_COMPAT_(TOKEN|EEW|SOURCES|MASTERS|RATE_LIMIT)_[A-Z0-9_]+$/;
 
-/** ------- 実際に実行できるソースid（ポーリングアダプタ＋WSクライアント）。 ----------- */
+/**
+ * ------------------
+ * 実際に実行できるソースid（ポーリングアダプタ＋WSクライアント）。
+ * ------------------
+ */
 export function runnableSourceIds(): string[] {
   return [
     ...IMPLEMENTED_ADAPTERS.map(a => a.id),
@@ -109,7 +121,11 @@ export function runnableSourceIds(): string[] {
   ];
 }
 
-/** ------- 空ATLAS_SOURCES既定を適用後の有効ソースid。 ----------- */
+/**
+ * ------------------
+ * 空ATLAS_SOURCES既定を適用後の有効ソースid。
+ * ------------------
+ */
 export function enabledSourceIds(config: AtlasConfig): string[] {
   if (config.enabledSources.length) return [...config.enabledSources];
   return [
@@ -139,13 +155,25 @@ function hasUserinfo(raw: string): boolean {
   }
 }
 
-/** ------- 起動前検証の選択肢。コンソールのビルド成果物の場所などを受け取る。 ----------- */
+/**
+ * ------------------
+ * 起動前検証の選択肢。コンソールのビルド成果物の場所などを受け取る。
+ * ------------------
+ */
 export interface StartupOptions {
-  /** ------- ビルド済みコンソールディレクトリ。index.html欠落は警告。 ----------- */
+  /**
+   * ------------------
+   * ビルド済みコンソールディレクトリ。index.html欠落は警告。
+   * ------------------
+   */
   consoleDir?: string | null;
 }
 
-/** ------- 設定の組み合わせとファイルシステムを起動前に検証し、エラーと警告を分けて返す。 ----------- */
+/**
+ * ------------------
+ * 設定の組み合わせとファイルシステムを起動前に検証し、エラーと警告を分けて返す。
+ * ------------------
+ */
 export function validateStartup(
   env: Record<string, string | undefined>,
   config: AtlasConfig,
@@ -172,7 +200,9 @@ export function validateStartup(
     }
   }
 
-  // ------- bindアドレスの形（ポート競合はlisten時に検出）。 -----------
+  // ------------------
+  // bindアドレスの形（ポート競合はlisten時に検出）。
+  // ------------------
   const bareHost = config.host.replace(/^\[|\]$/g, '');
   const looksIpv6 = (bareHost.match(/:/g) ?? []).length >= 2;
   if (/[\s/]/.test(bareHost) || (bareHost.includes(':') && !looksIpv6)) {
@@ -322,7 +352,9 @@ export function validateStartup(
     );
   }
 
-  // ------- 配信の組み合わせ。 -----------
+  // ------------------
+  // 配信の組み合わせ。
+  // ------------------
   if (
     config.discordWebhookUrl &&
     config.discordWebhookUrl.startsWith('http://') &&
@@ -403,7 +435,9 @@ export function validateStartup(
     );
   }
 
-  // ------- Discord botの組み合わせ。 -----------
+  // ------------------
+  // Discord botの組み合わせ。
+  // ------------------
   if (config.discordPublicKey && !config.discordApplicationId) {
     warnings.push(
       'ATLAS_DISCORD_PUBLIC_KEY が設定されスラッシュコマンド受付は有効ですが、' +
@@ -455,7 +489,9 @@ export function validateStartup(
     );
   }
 
-  // ------- ファイルシステムパス。 -----------
+  // ------------------
+  // ファイルシステムパス。
+  // ------------------
   if (config.flashFontPath && !existsSync(config.flashFontPath)) {
     errors.push(
       `ATLAS_FLASH_FONT_PATH=${JSON.stringify(config.flashFontPath)} が存在しません。` +
@@ -494,7 +530,11 @@ export function validateStartup(
             );
           }
         } catch {
-          /* ------- statが競合した。Storeオープンで報告される ----------- */
+          /*
+           * ------------------
+           * statが競合した。Storeオープンで報告される
+           * ------------------
+           */
         }
       }
     }
@@ -506,7 +546,9 @@ export function validateStartup(
     );
   }
 
-  // ------- 保持期間の妥当性: 0で剪定が無効になりDBが永遠に育つ。 -----------
+  // ------------------
+  // 保持期間の妥当性: 0で剪定が無効になりDBが永遠に育つ。
+  // ------------------
   if (config.retentionEventDays === 0) {
     warnings.push(
       'ATLAS_RETENTION_EVENT_DAYS=0 のため解決済みイベント・配信判定・承認履歴が削除されず、' +
@@ -520,7 +562,11 @@ export function validateStartup(
     );
   }
 
-  /* ------- 互換APIの組み合わせ検証 ----------- */
+  /*
+   * ------------------
+   * 互換APIの組み合わせ検証
+   * ------------------
+   */
   if (
     config.compatApi ||
     config.compatClients.length ||

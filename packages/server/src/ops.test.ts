@@ -154,7 +154,9 @@ describe('secret redaction in free-text errors', () => {
 describe('API validation + Japanese errors', () => {
   function setup() {
     const store = new Store(':memory:');
-    // ------- 内部イベントが最新で、LIMIT後フィルタではページが短くなる。 -----------
+    // ------------------
+    // 内部イベントが最新で、LIMIT後フィルタではページが短くなる。
+    // ------------------
     store.upsertEvent(
       {sourceId: 'usgs', externalId: 'u1', kind: 'quake', title: 'public'},
       new Date('2026-12-12T00:00:00Z'),
@@ -414,7 +416,9 @@ describe('backup / restore / drill', () => {
       payload: '{}',
       nextAttemptAt: new Date().toISOString(),
     });
-    // ------- ストアが開いたままのバックアップ（WAL未チェックポイント）。 -----------
+    // ------------------
+    // ストアが開いたままのバックアップ（WAL未チェックポイント）。
+    // ------------------
     const backupPath = join(dir, 'backups', 'atlas-backup.db');
     const {manifestPath, report} = backupDb(dbPath, backupPath);
     expect(existsSync(manifestPath)).toBe(true);
@@ -424,14 +428,18 @@ describe('backup / restore / drill', () => {
     expect(() => backupDb(dbPath, backupPath)).toThrow('既に存在');
     store.close();
 
-    // ------- 既存DBへの復元はforce必須で安全コピーを保持する。 -----------
+    // ------------------
+    // 既存DBへの復元はforce必須で安全コピーを保持する。
+    // ------------------
     expect(() => restoreDb(backupPath, dbPath)).toThrow('--force');
     const restored = restoreDb(backupPath, dbPath, {force: true});
     expect(restored.safetyCopyPath).not.toBeNull();
     expect(existsSync(restored.safetyCopyPath!)).toBe(true);
     expect(inspectDb(dbPath).tables.events).toBe(1);
 
-    // ------- 破損バックアップ（マニフェスト不一致）は拒否される。 -----------
+    // ------------------
+    // 破損バックアップ（マニフェスト不一致）は拒否される。
+    // ------------------
     const corruptPath = join(dir, 'corrupt.db');
     backupDb(dbPath, corruptPath);
     writeFileSync(corruptPath, 'not a database');

@@ -20,7 +20,11 @@ describe('SqliteDatabase', () => {
       const inserted = db.run('INSERT INTO t (name) VALUES (?)', 'a');
       expect(inserted).toEqual({changes: 1, lastInsertRowid: 1});
       expect(db.query('SELECT name FROM t').all()).toEqual([{name: 'a'}]);
-      /* ------- undefined/真偽値は null/1 へ正規化して束縛する。 ----------- */
+      /*
+       * ------------------
+       * undefined/真偽値は null/1 へ正規化して束縛する。
+       * ------------------
+       */
       db.run('INSERT INTO t (name) VALUES (?)', undefined);
       expect(db.query('SELECT name FROM t WHERE id = 2').get()).toEqual({
         name: null,

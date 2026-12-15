@@ -21,7 +21,11 @@ import {
   time14ToIso,
 } from './adapters-tile.ts';
 
-/* ------- fixture 用の最小 PNG エンコーダ ----------- */
+/*
+ * ------------------
+ * fixture 用の最小 PNG エンコーダ
+ * ------------------
+ */
 
 const CRC_TABLE = (() => {
   const table = new Uint32Array(256);
@@ -80,7 +84,11 @@ function png(
   return out;
 }
 
-/** ------- 256x256 のパレットタイル。`pixels` はパレットインデックス -> 先頭ピクセル数の対応。 ----------- */
+/**
+ * ------------------
+ * 256x256 のパレットタイル。`pixels` はパレットインデックス -> 先頭ピクセル数の対応。
+ * ------------------
+ */
 function paletteTile(
   palette: [number, number, number][],
   alpha: number[] | null,
@@ -96,7 +104,10 @@ function paletteTile(
     for (let i = 0; i < count; i++) flat.push(Number(index));
   }
   for (let y = 0; y < 256; y++) {
-    rows[y * 257] = 0; // ------- フィルタ: なし -----------
+    // ------------------
+    // フィルタ: なし
+    // ------------------
+    rows[y * 257] = 0;
     for (let x = 0; x < 256; x++) {
       rows[y * 257 + 1 + x] = flat[y * 256 + x] ?? fillIndex;
     }
@@ -133,7 +144,10 @@ function ctxWith(fetchFn: typeof fetch): FetchContext {
 describe('tile geometry / frame selection', () => {
   test('245 zoom-8 tiles; centre of a known tile is in Japan', () => {
     expect(tileCoords().length).toBe(245);
-    const {latitude, longitude} = tileCenterLatLon(227, 100); // ------- 東京付近 -----------
+    // ------------------
+    // 東京付近
+    // ------------------
+    const {latitude, longitude} = tileCenterLatLon(227, 100);
     expect(latitude).toBeGreaterThan(35);
     expect(latitude).toBeLessThan(36.5);
     expect(longitude).toBeGreaterThan(139);
@@ -211,7 +225,9 @@ describe('pngMaxLevel', () => {
     );
   });
   test('RGBA tile and Sub/Up filters decode', () => {
-    // ------- RGBA、フィルタ0の行、レベル2のピクセルが1つ。 -----------
+    // ------------------
+    // RGBA、フィルタ0の行、レベル2のピクセルが1つ。
+    // ------------------
     const rows = new Uint8Array(256 * (1 + 256 * 4));
     rows[1 + 0] = 255;
     rows[1 + 1] = 170;
@@ -226,7 +242,10 @@ describe('pngMaxLevel', () => {
     // ------------------------------------------------------------------
     const sub = new Uint8Array(256 * 257);
     sub[0] = 1;
-    sub[1] = 1; // ------- 先頭ピクセルはインデックス1、残りの差分は0 -> 全てインデックス1 -----------
+    // ------------------
+    // 先頭ピクセルはインデックス1、残りの差分は0 -> 全てインデックス1
+    // ------------------
+    sub[1] = 1;
     for (let y = 1; y < 256; y++) sub[y * 257] = 2;
     const tile = png(
       256,
@@ -285,7 +304,10 @@ describe('jma-nowcast / jma-risk adapters', () => {
     expect(e?.severity).toBe('medium');
     expect(e?.externalId).toBe('nowc-thns-20261212044000-227-103');
     expect(e?.occurredAt).toBe('2026-12-12T04:40:00.000Z');
-    expect(e?.expiresAt).toBe('2026-12-12T05:02:00.000Z'); // ------- fetch + 10分 -----------
+    // ------------------
+    // fetch + 10分
+    // ------------------
+    expect(e?.expiresAt).toBe('2026-12-12T05:02:00.000Z');
     expect(e?.metadata).toEqual({
       level: 3,
       element: 'thns',
@@ -413,7 +435,11 @@ describe('jma-nowcast / jma-risk adapters', () => {
   });
 });
 
-/* ------- dmdss ----------- */
+/*
+ * ------------------
+ * dmdss
+ * ------------------
+ */
 
 const VXSE_XML = `<?xml version="1.0" encoding="UTF-8"?>
 <Report xmlns="http://xml.kishou.go.jp/jmaxml1/">
@@ -475,10 +501,14 @@ describe('dmdss message conversion', () => {
     expect(e?.latitude).toBe(35.5);
     expect(e?.longitude).toBe(140.5);
     expect(e?.occurredAt).toBe('2026-12-12T04:00:00.000Z');
-    // ------- EventIDで系列を束ねる（段階ごとに別行を作らない）。 -----------
+    // ------------------
+    // EventIDで系列を束ねる（段階ごとに別行を作らない）。
+    // ------------------
     expect(e?.externalId).toBe('dmdss-quake-20261212130000');
     expect(e?.metadata?.maxIntensity).toBe('5強');
-    // ------- 震度点・最大震度・津波区分・段階が正本形で構造化される。 -----------
+    // ------------------
+    // 震度点・最大震度・津波区分・段階が正本形で構造化される。
+    // ------------------
     expect(e?.metadata?.maxScale).toBe(50);
     expect(e?.metadata?.tsunamiStatus).toBe('none');
     expect(e?.metadata?.issueType).toBe('DetailScale');
@@ -795,7 +825,9 @@ describe('dmdss message conversion', () => {
     expect(warning?.region).toBe('石川県');
     expect(warning?.severity).toBe('medium');
     expect(warning?.externalId).toBe('dmdss-VPWW53-金沢地方気象台-石川県');
-    // ------- 対象時刻（未来）ではなく発表時刻が発生時刻になる。 -----------
+    // ------------------
+    // 対象時刻（未来）ではなく発表時刻が発生時刻になる。
+    // ------------------
     expect(warning?.occurredAt).toBe('2026-12-13T18:00:30.000Z');
     const allClear = telegram(
       'telegram.weather',
@@ -935,13 +967,17 @@ describe('dmdss message conversion', () => {
 
 describe('dmdss socket creation', () => {
   test('classifications default / override parsing', () => {
-    // ------- 既定は地震・津波＋EEW予報・警報（未契約区分で全体403にしない）。 -----------
+    // ------------------
+    // 既定は地震・津波＋EEW予報・警報（未契約区分で全体403にしない）。
+    // ------------------
     expect(parseDmdssClassifications(null)).toEqual([
       'telegram.earthquake',
       'eew.forecast',
       'eew.warning',
     ]);
-    // ------- 契約済みなら全6区分をenvで指定できる。 -----------
+    // ------------------
+    // 契約済みなら全6区分をenvで指定できる。
+    // ------------------
     expect(
       parseDmdssClassifications(
         'eew.forecast,eew.warning,telegram.earthquake,telegram.volcano,' +

@@ -27,7 +27,11 @@ type LoadState =
   | {status: 'error'; message: string}
   | {status: 'ok'; items: ApprovalItem[]; total: number};
 
-/** ------- 承認キュー画面。承認待ち一覧と承認・却下操作、判定メモ入力を持つ。 ----------- */
+/**
+ * ------------------
+ * 承認キュー画面。承認待ち一覧と承認・却下操作、判定メモ入力を持つ。
+ * ------------------
+ */
 export function ApprovalsView({
   sourceNames,
 }: {

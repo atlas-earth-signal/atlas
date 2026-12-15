@@ -33,7 +33,11 @@ export interface TileSourceInfo {
   maxZoom: number;
 }
 
-/** ------- タイル1件の取得結果。本文バイト・Content-Type・ETagを持つ。 ----------- */
+/**
+ * ------------------
+ * タイル1件の取得結果。本文バイト・Content-Type・ETagを持つ。
+ * ------------------
+ */
 export interface TileResult {
   bytes: Uint8Array;
   contentType: string;
@@ -48,10 +52,18 @@ const CONTENT_TYPES: Record<string, string> = {
 };
 
 const MAX_ZOOM = 22;
-/* ------- タイル1件のサイズ上限（巨大ファイルの全量読み防止） ----------- */
+/*
+ * ------------------
+ * タイル1件のサイズ上限（巨大ファイルの全量読み防止）
+ * ------------------
+ */
 const MAX_TILE_BYTES = 8 * 1024 * 1024;
 
-/** ------- XYZタイル座標が範囲内か。ズーム上限とx／yの範囲を検証する。 ----------- */
+/**
+ * ------------------
+ * XYZタイル座標が範囲内か。ズーム上限とx／yの範囲を検証する。
+ * ------------------
+ */
 export function isValidTileCoord(z: number, x: number, y: number): boolean {
   return (
     Number.isInteger(z) &&
@@ -70,7 +82,11 @@ function etagFor(bytes: Uint8Array): string {
   return `"${createHash('sha256').update(bytes).digest('hex').slice(0, 32)}"`;
 }
 
-/** ------- 自前ホストタイルの読み取り元。XYZディレクトリとMBTilesの両方を開ける。 ----------- */
+/**
+ * ------------------
+ * 自前ホストタイルの読み取り元。XYZディレクトリとMBTilesの両方を開ける。
+ * ------------------
+ */
 export class TileSource {
   readonly info: TileSourceInfo;
   private readonly root: string;
@@ -92,7 +108,11 @@ export class TileSource {
     }
     const st = statSync(path);
     if (st.isDirectory()) {
-      /* ------- ルート自体の実パスを基準にする（symlink先は許可） ----------- */
+      /*
+       * ------------------
+       * ルート自体の実パスを基準にする（symlink先は許可）
+       * ------------------
+       */
       this.root = realpathSync(path);
       this.db = null;
       this.info = {
@@ -188,11 +208,17 @@ export class TileSource {
     };
   }
 
-  /** ------- XYZタイル1件を取得する。存在しない／不正ならnull。 ----------- */
+  /**
+   * ------------------
+   * XYZタイル1件を取得する。存在しない／不正ならnull。
+   * ------------------
+   */
   get(z: number, x: number, y: number): TileResult | null {
     if (!isValidTileCoord(z, x, y)) return null;
     if (this.db) {
-      // ------- MBTilesはTMS行を保存する: tile_rowはXYZのyに対して反転している。 -----------
+      // ------------------
+      // MBTilesはTMS行を保存する: tile_rowはXYZのyに対して反転している。
+      // ------------------
       const tmsY = 2 ** z - 1 - y;
       const row = this.db
         .prepare(
@@ -301,7 +327,9 @@ export function handleTileRequest(
   const headers = {
     'Content-Type': tile.contentType,
     ETag: tile.etag,
-    // ------- タイルは滅多に変わらない。ブラウザに1日キャッシュさせ再検証させる。 -----------
+    // ------------------
+    // タイルは滅多に変わらない。ブラウザに1日キャッシュさせ再検証させる。
+    // ------------------
     'Cache-Control': 'public, max-age=86400, stale-while-revalidate=604800',
     'X-Content-Type-Options': 'nosniff',
   };

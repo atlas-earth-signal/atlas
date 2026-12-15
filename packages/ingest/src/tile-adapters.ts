@@ -33,14 +33,22 @@ import {
  * ------------------------------------------------------------------
  */
 
-/* ------- タイル取得 ----------- */
+/*
+ * ------------------
+ * タイル取得
+ * ------------------
+ */
 
 export interface TileMaxLevel {
   element: string;
   x: number;
   y: number;
   maxLevel: number;
-  /** ------- ピクセル位置からの都道府県別最大レベル（risk のみ）。 ----------- */
+  /**
+   * ------------------
+   * ピクセル位置からの都道府県別最大レベル（risk のみ）。
+   * ------------------
+   */
   prefLevels?: Record<string, number>;
 }
 
@@ -179,7 +187,11 @@ function validTile(
   return {x, y, level};
 }
 
-/* ------- jma-nowcast (雷ナウキャスト) ----------- */
+/*
+ * ------------------
+ * jma-nowcast (雷ナウキャスト)
+ * ------------------
+ */
 
 export const jmaNowcastAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
   id: 'jma-nowcast',
@@ -241,7 +253,11 @@ export const jmaNowcastAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
   },
 });
 
-/* ------- jma-risk (キキクル危険度分布) ----------- */
+/*
+ * ------------------
+ * jma-risk (キキクル危険度分布)
+ * ------------------
+ */
 
 const RISK_ELEMENTS: readonly {element: string; kind: Kind; name: string}[] = [
   {element: 'land', kind: 'sediment', name: '土砂災害'},
@@ -249,7 +265,11 @@ const RISK_ELEMENTS: readonly {element: string; kind: Kind; name: string}[] = [
   {element: 'flood_mesh', kind: 'flood', name: '洪水害'},
 ];
 
-/** ------- 気象庁キキクル（危険度分布）のアダプタ。都道府県単位に集約する。 ----------- */
+/**
+ * ------------------
+ * 気象庁キキクル（危険度分布）のアダプタ。都道府県単位に集約する。
+ * ------------------
+ */
 export const jmaRiskAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
   id: 'jma-risk',
   pollIntervalSec: 300,
@@ -332,7 +352,10 @@ export const jmaRiskAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
       const {x, y, level} = valid;
       const element = str(tile.element) ?? '';
       const spec = byElement.get(element);
-      if (!spec) continue; // ------- 未知要素はイベントにしない。 -----------
+      // ------------------
+      // 未知要素はイベントにしない。
+      // ------------------
+      if (!spec) continue;
       const key = `${element},${x},${y}`;
       if (seenTiles.has(key)) continue;
       seenTiles.add(key);
@@ -368,7 +391,11 @@ export const jmaRiskAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
         }
       }
     }
-    /* ------- 都道府県単位 hazard-risk 集約 ----------- */
+    /*
+     * ------------------
+     * 都道府県単位 hazard-risk 集約
+     * ------------------
+     */
     // -------------------------------------------------------------
     // 上のタイル別土砂／洪水イベントと共存する。タイルは位置の
     // 粒度を保ち、hazard-risk は a2s/bots が消費する安定した
@@ -388,7 +415,9 @@ export const jmaRiskAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
       for (const rawAgg of arr(data.hazard).slice(0, 47)) {
         const agg = obj(rawAgg);
         const prefName = str(agg.prefName);
-        // ------- 未知都道府県を hazard-risk-00 に衝突させない。 -----------
+        // ------------------
+        // 未知都道府県を hazard-risk-00 に衝突させない。
+        // ------------------
         if (!prefName || !PREFECTURE_NAMES.includes(prefName)) continue;
         const elements: Record<string, number | null> = {
           land: null,

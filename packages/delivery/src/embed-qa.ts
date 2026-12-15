@@ -28,7 +28,11 @@ const describeSource = (sourceId: string) => ({
   attribution: '出典: 気象庁（再配信: P2P地震情報）',
 });
 
-/** ------- embed1件の検証（制限・漏れ・必須要素）。 ----------- */
+/**
+ * ------------------
+ * embed1件の検証（制限・漏れ・必須要素）。
+ * ------------------
+ */
 export function checkEmbed(embed: DiscordEmbed): string[] {
   const issues: string[] = [];
   const limits = DISCORD_EMBED_LIMITS;
@@ -94,7 +98,9 @@ export function checkEmbed(embed: DiscordEmbed): string[] {
     issues.push('mention not neutralized');
   }
   if (
-    // ------- 制御文字の検出・除去自体が目的のため許容する -----------
+    // ------------------
+    // 制御文字の検出・除去自体が目的のため許容する
+    // ------------------
     // eslint-disable-next-line no-control-regex
     /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u202A-\u202E\u2066-\u2069]/.test(
       text,
@@ -112,7 +118,11 @@ export function checkEmbed(embed: DiscordEmbed): string[] {
   return issues;
 }
 
-/** ------- 全ケースのembed生成と検証。 ----------- */
+/**
+ * ------------------
+ * 全ケースのembed生成と検証。
+ * ------------------
+ */
 export function runEmbedQa(): EmbedQaCase[] {
   const cases: EmbedQaCase[] = flashQaCases().map(qaCase => {
     const event: AtlasEvent = {
