@@ -471,9 +471,14 @@ const GDACS_TYPE_JA: Record<string, string> = {
   TS: '津波',
 };
 const GDACS_LEVEL_JA: Record<string, string> = {
-  Green: '緑（低）',
-  Orange: '橙（中）',
-  Red: '赤（高）',
+  Green: '緑・低',
+  Orange: '橙・中',
+  Red: '赤・高',
+};
+const GDACS_LEVEL_DESC_JA: Record<string, string> = {
+  Green: '緑（影響は小さい）',
+  Orange: '橙（中程度の影響が見込まれる）',
+  Red: '赤（大きな影響が見込まれる）',
 };
 
 /**
@@ -536,7 +541,7 @@ export const gdacsAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
       const toDate = xmlTagText(block, 'gdacs:todate');
       const severityText = xmlTagText(block, 'gdacs:severity');
       const bodyLines = [
-        `警戒レベル：${GDACS_LEVEL_JA[level] ?? level}`,
+        `警戒レベル：${GDACS_LEVEL_DESC_JA[level] ?? level}`,
         country ? `対象国・地域：${country}` : null,
         severityText ? `規模・影響：${gdacsSeverityJa(severityText)}` : null,
         'GDACSの自動推定です。公式発表の代替ではありません。',
@@ -547,7 +552,7 @@ export const gdacsAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
         kind: 'global-alert',
         title:
           `世界災害警報 ${typeJa}${country ? ` ${country}` : ''}` +
-          `（${GDACS_LEVEL_JA[level] ?? level}）`,
+          `【警戒レベル ${GDACS_LEVEL_JA[level] ?? level}】`,
         body: bodyLines.join('\n'),
         region: country,
         severity:

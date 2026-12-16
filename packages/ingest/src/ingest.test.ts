@@ -820,7 +820,7 @@ describe('gdacs adapter', () => {
     expect(e?.externalId).toBe('gdacs:EQ:1581813');
     expect(e?.severity).toBe('high');
     expect(e?.title).toContain('世界災害警報 地震');
-    expect(e?.title).toContain('橙（中）');
+    expect(e?.title).toContain('【警戒レベル 橙・中】');
     expect(e?.latitude).toBeCloseTo(-48.8764);
     expect(e?.body).toContain('公式発表の代替ではありません');
     expect((e?.metadata?.original as {title: string}).title).toBe(
