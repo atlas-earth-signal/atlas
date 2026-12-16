@@ -939,3 +939,28 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .display-ticker-track, .display-epicenter-pulse { animation: none !important; }
 }
+
+/*
+ * ------------------
+ * スマホ縦持ち（Androidアプリ等）: 配信画面を画面いっぱいにし、
+ * 地図・要約・地震リストが潰れたり重なったりしないようにする。
+ * 免責文は案内行と重なるため縦持ちでは出さない
+ * （案内行・フッター側に同趣旨を表示する）。
+ * ------------------
+ */
+@media (orientation: portrait) and (max-width: 900px) {
+  .display-root.broadcast {
+    width: 100vw; height: 100dvh;
+  }
+  .display-root.broadcast .display-main { flex-direction: column; }
+  .display-root.broadcast .display-map { flex: 0 0 36%; }
+  .display-root.broadcast .display-side {
+    flex: 1 1 auto; max-width: none; min-width: 0;
+    border-left: none; border-top: 1px solid #2b4d73;
+  }
+  .display-root.broadcast .display-disclaimer { display: none; }
+  .display-broadcast-bar { flex-wrap: wrap; row-gap: 0.2vmin; }
+  .display-broadcast-clock { margin-left: 0; }
+  .display-quake-list li { min-height: 7.5vmin; }
+  .display-quake-list li:nth-child(n+4) { display: none; }
+}
