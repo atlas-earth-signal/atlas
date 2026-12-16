@@ -30,6 +30,7 @@ import {
   pickFocus,
   prefIntensity,
   severityRankOf,
+  speechText,
   streamTitle,
   summarize,
   type DisplayRange,
@@ -323,12 +324,28 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
      内容が伝わるよう、読み上げ文を画面下部へ字幕として出す。
      ------------------ */
   const speak = useCallback(
-    (text: string) => {
+    (text: string, priority = false) => {
       setSubtitle(text);
       if ('speechSynthesis' in window) {
-        const utter = new SpeechSynthesisUtterance(text);
+        /*
+         * ------------------
+         * 重要な速報は前の読み上げを止めて割り込む。
+         * 音声は日本語の自然な声（Nanami等）を優先する。
+         * ------------------
+         */
+        if (priority) window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(speechText(text));
         utter.lang = 'ja-JP';
         utter.rate = voiceRate;
+        utter.pitch = 1;
+        const voices = window.speechSynthesis
+          .getVoices()
+          .filter(v => v.lang.startsWith('ja'));
+        utter.voice =
+          voices.find(v => /Nanami|Haruka|Ayumi/i.test(v.name)) ??
+          voices.find(v => /Google/i.test(v.name)) ??
+          voices[0] ??
+          null;
         window.speechSynthesis.speak(utter);
       }
     },
@@ -405,7 +422,7 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
             }
             if (soundRef.current) playAlertSound(freshQuake);
             if (voiceRef.current) {
-              speakRef.current(`地震情報です。${freshQuake.title}。`);
+              speakRef.current(`地震情報です。${freshQuake.title}。`, true);
             }
           }
         }
@@ -415,6 +432,7 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
           if (voiceRef.current) {
             speakRef.current(
               `ATLASからお知らせです。${fresh.title}。${fresh.body ?? ''}`,
+              true,
             );
           }
         }

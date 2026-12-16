@@ -12,6 +12,7 @@ import {
   newYearCountdown,
   pickFocus,
   prefIntensity,
+  speechText,
   summarize,
 } from './display.ts';
 
@@ -197,5 +198,23 @@ describe('display mode helpers', () => {
     expect(depthText(5)).toBe('深さごく浅い');
     expect(depthText(42.4)).toBe('深さ42km');
     expect(depthText(null)).toBe('');
+  });
+});
+
+describe('speechText', () => {
+  test('normalizes units, abbreviations and intensity', () => {
+    const out = speechText(
+      'ATLASからお知らせです。震度5弱、M6.1、深さ10km、EEW【警戒レベル 緑・低】',
+    );
+    expect(out).toContain('アトラス');
+    expect(out).toContain('しんどごじゃく');
+    expect(out).toContain('マグニチュード6.1');
+    expect(out).toContain('10キロメートル');
+    expect(out).toContain('緊急地震速報');
+    expect(out).not.toContain('【');
+  });
+  test('truncates long text to first sentences', () => {
+    const out = speechText('一文目です。二文目です。三文目です。四文目です。');
+    expect(out).toBe('一文目です。二文目です。三文目です。');
   });
 });

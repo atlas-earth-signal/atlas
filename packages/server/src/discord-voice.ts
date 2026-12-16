@@ -1,3 +1,55 @@
+/**
+ * ------------------
+ * 読み上げ用に文を整える。単位・略語・記号を読みやすい形へ
+ * 置き換え、長すぎる本文は先頭の文だけに短縮する。
+ * 字幕表示には元の文を使い、音声だけこちらを使う。
+ * ------------------
+ */
+export function speechText(text: string): string {
+  let out = text
+    .replace(/https?:\/\/\S+/g, '')
+    .replace(/ATLAS/g, 'アトラス')
+    .replace(/EEW/g, '緊急地震速報')
+    .replace(/GDACS/g, 'ジーダックス')
+    .replace(/\bM(\d+(?:\.\d+)?)\b/g, 'マグニチュード$1')
+    .replace(/震度([1-7])(弱|強)?/g, (_m, n: string, suffix?: string) => {
+      const reading: Record<string, string> = {
+        '1': 'いち',
+        '2': 'に',
+        '3': 'さん',
+        '4': 'よん',
+        '5': 'ご',
+        '6': 'ろく',
+        '7': 'なな',
+      };
+      const tail = suffix === '弱' ? 'じゃく' : suffix === '強' ? 'きょう' : '';
+      return `しんど${reading[n] ?? n}${tail}`;
+    })
+    .replace(/(\d)km\/h/g, '$1キロメートル毎時')
+    .replace(/(\d)km/g, '$1キロメートル')
+    .replace(/(\d)m\/s/g, '$1メートル毎秒')
+    .replace(/(\d)mm/g, '$1ミリ')
+    .replace(/(\d)cm/g, '$1センチ')
+    .replace(/(\d)hPa/g, '$1ヘクトパスカル')
+    .replace(/(\d)%/g, '$1パーセント')
+    .replace(/(\d)℃/g, '$1度')
+    .replace(/【([^】]*)】/g, '、$1、')
+    .replace(/[（）()]/g, '、')
+    .replace(/[・/:：]/g, '、')
+    .replace(/(\d)\s*[-〜~]\s*(\d)/g, '$1から$2')
+    .replace(/\s+/g, ' ')
+    .replace(/、+/g, '、')
+    .replace(/。+/g, '。')
+    .trim();
+  /* ------------------
+     長文は先頭3文・180文字まで。速報の要点だけ読む。
+     ------------------ */
+  const sentences = out.split('。').filter(Boolean);
+  if (sentences.length > 3) out = `${sentences.slice(0, 3).join('。')}。`;
+  if (out.length > 180) out = `${out.slice(0, 180)}。以下省略します。`;
+  return out;
+}
+
 import {spawn} from 'node:child_process';
 import {createSocket, type Socket} from 'node:dgram';
 import {mkdtemp, readFile, rm} from 'node:fs/promises';
@@ -316,7 +368,7 @@ export class DiscordVoice {
       .then(async () => {
         if (!this.ready) return;
         await this.playPcm(alertTonePcm());
-        const pcm = await this.synthesize(text);
+        const pcm = await this.synthesize(speechText(text));
         if (pcm) await this.playPcm(pcm);
       })
       .catch(err => {
