@@ -984,3 +984,16 @@ body {
   .display-root.broadcast { width: 100vw; height: 100dvh; }
   .display-controls { max-width: 60vw; }
 }
+
+@media (orientation: landscape) and (max-height: 600px) {
+  /* 横持ちの低い画面ではグラフを畳み、地震リストを潰さない。 */
+  .display-hourly, .display-hourly-label, .display-trend,
+  .display-trend-label { display: none; }
+  .display-quake-list li { min-height: 11vh; }
+  .display-quake-list li:nth-child(n+3) { display: none; }
+  .display-controls { max-width: 62vw; }
+  .display-controls button, .display-controls a {
+    font-size: 12px; padding: 3px 8px;
+  }
+  .display-clock { font-size: clamp(12px, 3.2vmin, 20px); }
+}
