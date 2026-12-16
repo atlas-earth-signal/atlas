@@ -579,7 +579,9 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
        最新地震カードやリストに出しても情報にならないため外す。
        ------------------ */
     const informative = japan.filter(
-      q => (q.region && q.region !== '震源・震度情報') || q.maxIntensity,
+      q =>
+        (q.region && q.region.trim() !== '震源・震度情報') ||
+        (q.maxIntensity && q.maxIntensity !== '-'),
     );
     if (informative.length) return informative;
     return japan.length ? japan : all;
@@ -616,6 +618,8 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
     const recent = allEvents.filter(
       e =>
         e.occurredAt !== null &&
+        e.title.trim() !== '震源・震度情報' &&
+        e.region?.trim() !== '震源・震度情報' &&
         now.getTime() - Date.parse(e.occurredAt) < 48 * 3_600_000,
     );
     return (recent.length ? recent : allEvents).slice(0, 24);

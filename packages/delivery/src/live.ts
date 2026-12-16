@@ -53,7 +53,8 @@ export function buildLiveEmbed(snapshot: LiveSnapshot) {
   const recent = events.filter(e => eventTime(e) >= dayAgo);
   const quakes = recent
     .filter(
-      e => e.kind === 'quake' && e.region && e.region !== '震源・震度情報',
+      e =>
+        e.kind === 'quake' && e.region && e.region.trim() !== '震源・震度情報',
     )
     .sort((a, b) => eventTime(b) - eventTime(a));
   const alerts = recent
