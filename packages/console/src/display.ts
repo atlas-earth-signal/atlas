@@ -812,3 +812,71 @@ export function kyoshinCircles(
     {label: '震度1', radiusDeg: base * 1.8, color: '#9aa5b1'},
   ];
 }
+
+/**
+ * ------------------
+ * 地図層の定義。震度・停電・強震に加え、雨雲・台風・津波・
+ * 火山・河川・避難・交通・ヒート・海外を切り替えられる。
+ * ------------------
+ */
+export const MAP_LAYERS = [
+  'quake',
+  'outage',
+  'alert',
+  'rain',
+  'typhoon',
+  'tsunami',
+  'volcano',
+  'river',
+  'evacuation',
+  'transport',
+  'heat',
+  'world',
+] as const;
+export type MapLayer = (typeof MAP_LAYERS)[number];
+
+export const MAP_LAYER_LABEL: Record<MapLayer, string> = {
+  quake: '震度分布',
+  outage: '停電マップ',
+  alert: '強震モニタ風',
+  rain: '雨雲レーダー',
+  typhoon: '台風進路',
+  tsunami: '津波マップ',
+  volcano: '火山マップ',
+  river: '河川水位',
+  evacuation: '避難情報',
+  transport: '交通マップ',
+  heat: '過去地震ヒート',
+  world: '海外地震',
+};
+
+/** 層ごとに対象とする種別（マーカー表示用）。 */
+export const LAYER_KINDS: Partial<Record<MapLayer, string[]>> = {
+  typhoon: ['typhoon'],
+  tsunami: ['tsunami'],
+  volcano: ['volcano'],
+  river: ['river', 'dam', 'flood'],
+  evacuation: ['evacuation'],
+  transport: ['road-closure', 'traffic-anomaly', 'telecom-outage'],
+  world: ['global-alert'],
+};
+
+/**
+ * ------------------
+ * 避難・津波など、地域名から都道府県を塗る層の集計。
+ * ------------------
+ */
+export function prefEventCounts(
+  events: EventDto[],
+  kinds: string[],
+): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const e of events) {
+    if (!kinds.includes(e.kind) || e.status !== 'active') continue;
+    const text = `${e.region ?? ''} ${e.title} ${e.body ?? ''}`;
+    for (const pref of PREFECTURE_NAMES) {
+      if (text.includes(pref)) out.set(pref, (out.get(pref) ?? 0) + 1);
+    }
+  }
+  return out;
+}

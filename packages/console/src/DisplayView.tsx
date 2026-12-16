@@ -25,9 +25,14 @@ import {
   intensityPointGroups,
   intensityRank,
   isJapanEvent,
+  LAYER_KINDS,
+  MAP_LAYERS,
+  MAP_LAYER_LABEL,
   kyoshinCircles,
   outageByPref,
   outageColor,
+  prefEventCounts,
+  type MapLayer,
   newYearCountdown,
   otherInfoList,
   pickFocus,
@@ -311,13 +316,12 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
   const [guideIndex, setGuideIndex] = useState(0);
   const [alert, setAlert] = useState<EventDto | null>(null);
   const [cursorIdle, setCursorIdle] = useState(false);
-  const [mapLayer, setMapLayer] = useState<'quake' | 'outage' | 'alert'>(
-    params.get('layer') === 'outage'
-      ? 'outage'
-      : params.get('layer') === 'alert'
-        ? 'alert'
-        : 'quake',
+  const [mapLayer, setMapLayer] = useState<MapLayer>(
+    MAP_LAYERS.includes(params.get('layer') as MapLayer)
+      ? (params.get('layer') as MapLayer)
+      : 'quake',
   );
+  const [rainTime, setRainTime] = useState<string | null>(null);
   const seenAlertIds = useRef<Set<string> | null>(null);
   const seenQuakeIds = useRef<Set<string> | null>(null);
   const lastHourRef = useRef<number | null>(null);
@@ -563,8 +567,8 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
       } else if (e.key === 'p' || e.key === 'P') {
         void openPipRef.current();
       } else if (e.key === 'l' || e.key === 'L') {
-        setMapLayer(v =>
-          v === 'quake' ? 'outage' : v === 'outage' ? 'alert' : 'quake',
+        setMapLayer(
+          v => MAP_LAYERS[(MAP_LAYERS.indexOf(v) + 1) % MAP_LAYERS.length]!,
         );
       }
     };
@@ -632,11 +636,73 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
     [prefectures],
   );
   const range = useMemo(
-    () => (nationwide ? JAPAN_RANGE : fitRange(focus, prefLabels)),
-    [nationwide, focus, prefLabels],
+    () =>
+      mapLayer === 'world'
+        ? {minLon: -180, maxLon: 180, minLat: -60, maxLat: 75}
+        : nationwide
+          ? JAPAN_RANGE
+          : fitRange(focus, prefLabels),
+    [mapLayer, nationwide, focus, prefLabels],
   );
+  /*
+   * ------------------
+   * 雨雲レーダー層のときだけ、気象庁ナウキャストの
+   * 最新時刻を取得する（5分ごとに更新）。
+   * ------------------
+   */
+  useEffect(() => {
+    if (mapLayer !== 'rain') return;
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const res = await fetch(
+          'https://www.jma.go.jp/bosai/jmatile/data/nowc/targetTimes_N1.json',
+        );
+        const list = (await res.json()) as {basetime: string}[];
+        if (!cancelled && list[0]) setRainTime(list[0].basetime);
+      } catch {
+        /* ------------------
+           取得できなければ雨雲なしで表示を続ける。
+           ------------------ */
+      }
+    };
+    void load();
+    const timer = setInterval(load, 300_000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [mapLayer]);
   const intensityByPref = useMemo(() => prefIntensity(mapQuake), [mapQuake]);
   const outages = useMemo(() => outageByPref(allEvents), [allEvents]);
+  const layerPrefs = useMemo(
+    () =>
+      mapLayer === 'evacuation' || mapLayer === 'tsunami'
+        ? prefEventCounts(allEvents, LAYER_KINDS[mapLayer] ?? [])
+        : new Map<string, number>(),
+    [allEvents, mapLayer],
+  );
+  const layerEvents = useMemo(() => {
+    const kinds = LAYER_KINDS[mapLayer];
+    if (mapLayer === 'world') {
+      return allEvents.filter(
+        e =>
+          e.status === 'active' &&
+          typeof e.latitude === 'number' &&
+          typeof e.longitude === 'number' &&
+          (e.kind === 'global-alert' ||
+            (e.kind === 'quake' && !isJapanEvent(e))),
+      );
+    }
+    if (!kinds) return [];
+    return allEvents.filter(
+      e =>
+        kinds.includes(e.kind) &&
+        e.status === 'active' &&
+        typeof e.latitude === 'number' &&
+        typeof e.longitude === 'number',
+    );
+  }, [allEvents, mapLayer]);
   const health = useMemo(
     () => ({
       total: sources.length,
@@ -895,12 +961,17 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
             {prefPaths.map(p => {
               const scale = intensityByPref.get(p.name);
               const outage = outages.get(p.name);
+              const layerCount = layerPrefs.get(p.name);
               const fill =
                 mapLayer === 'outage' && outage
                   ? outageColor(outage.households)
-                  : scale
-                    ? INTENSITY_COLORS[scale]
-                    : '#33413a';
+                  : layerCount
+                    ? mapLayer === 'tsunami'
+                      ? '#5b9bd5'
+                      : '#e5484d'
+                    : scale
+                      ? INTENSITY_COLORS[scale]
+                      : '#33413a';
               return (
                 <path
                   key={p.name}
@@ -954,6 +1025,101 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
                   </g>
                 );
               })()}
+            {mapLayer === 'rain' &&
+              rainTime &&
+              (() => {
+                /*
+                 * ------------------
+                 * 気象庁ナウキャスト雨雲タイル（z=6）を
+                 * 現在の地図範囲へ重ねる。
+                 * ------------------
+                 */
+                const z = 6;
+                const n = 2 ** z;
+                const tileX = (lon: number) =>
+                  Math.floor(((lon + 180) / 360) * n);
+                const tileY = (lat: number) => {
+                  const rad = (lat * Math.PI) / 180;
+                  return Math.floor(
+                    ((1 -
+                      Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) /
+                      2) *
+                      n,
+                  );
+                };
+                const lonOf = (x: number) => (x / n) * 360 - 180;
+                const latOf = (y: number) =>
+                  (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / n))) * 180) /
+                  Math.PI;
+                const tiles = [];
+                for (
+                  let x = tileX(range.minLon);
+                  x <= tileX(range.maxLon);
+                  x++
+                ) {
+                  for (
+                    let y = tileY(range.maxLat);
+                    y <= tileY(range.minLat);
+                    y++
+                  ) {
+                    const nw = project(lonOf(x), latOf(y));
+                    const se = project(lonOf(x + 1), latOf(y + 1));
+                    tiles.push(
+                      <image
+                        key={`${x}-${y}`}
+                        href={`https://www.jma.go.jp/bosai/jmatile/data/nowc/${rainTime}/none/${rainTime}/surf/hrpns/${z}/${x}/${y}.png`}
+                        x={nw.x}
+                        y={nw.y}
+                        width={se.x - nw.x}
+                        height={se.y - nw.y}
+                        opacity={0.75}
+                        preserveAspectRatio="none"
+                      />,
+                    );
+                  }
+                }
+                return <g aria-label="雨雲レーダー">{tiles}</g>;
+              })()}
+            {mapLayer === 'heat' &&
+              quakes
+                .filter(
+                  q =>
+                    typeof q.latitude === 'number' &&
+                    typeof q.longitude === 'number',
+                )
+                .map(q => {
+                  const pt = project(q.longitude!, q.latitude!);
+                  return (
+                    <circle
+                      key={`heat-${q.id}`}
+                      cx={pt.x}
+                      cy={pt.y}
+                      r={26}
+                      fill="#e5484d"
+                      fillOpacity={0.14}
+                    >
+                      <title>{q.title}</title>
+                    </circle>
+                  );
+                })}
+            {layerEvents.map(e => {
+              const pt = project(e.longitude!, e.latitude!);
+              return (
+                <g key={`layer-${e.id}`}>
+                  <circle
+                    cx={pt.x}
+                    cy={pt.y}
+                    r={mapLayer === 'typhoon' ? 34 : 10}
+                    fill="none"
+                    stroke="#ffd966"
+                    strokeWidth={2.5}
+                    strokeDasharray={mapLayer === 'typhoon' ? '7 5' : undefined}
+                  />
+                  <circle cx={pt.x} cy={pt.y} r={5} fill="#ffd966" />
+                  <title>{e.title}</title>
+                </g>
+              );
+            })}
             {quakes
               .filter(
                 q =>
@@ -1092,7 +1258,15 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
                   </span>
                 ))}
                 <span className="display-legend-note">
-                  {mapLayer === 'alert' ? '推定震度円（強震モニタ風）' : '震度'}
+                  {mapLayer === 'quake'
+                    ? '震度'
+                    : `${MAP_LAYER_LABEL[mapLayer]}${
+                        layerEvents.length
+                          ? ` ${layerEvents.length}件`
+                          : layerPrefs.size
+                            ? ` ${layerPrefs.size}都道府県`
+                            : ''
+                      }`}
                 </span>
               </>
             )}
@@ -1159,6 +1333,30 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
                 <div className="display-hourly-label">
                   地震回数（直近24時間・1時間ごと）
                 </div>
+                <svg
+                  className="display-trend"
+                  viewBox="0 0 100 28"
+                  preserveAspectRatio="none"
+                  aria-label="震度推移"
+                >
+                  <polyline
+                    fill="none"
+                    stroke="#ffb74d"
+                    strokeWidth={1.6}
+                    points={quakes
+                      .slice(0, 20)
+                      .reverse()
+                      .map((q, i, arr) => {
+                        const x =
+                          arr.length > 1 ? (i / (arr.length - 1)) * 100 : 50;
+                        const y =
+                          26 - Math.min(24, intensityRank(q.maxIntensity) * 3);
+                        return `${x},${y}`;
+                      })
+                      .join(' ')}
+                  />
+                </svg>
+                <div className="display-hourly-label">震度推移（直近20件）</div>
               </>
             ) : panelMode === '警戒情報' ? (
               alerts.length ? (
@@ -1450,17 +1648,13 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
           <button
             type="button"
             onClick={() =>
-              setMapLayer(v =>
-                v === 'quake' ? 'outage' : v === 'outage' ? 'alert' : 'quake',
+              setMapLayer(
+                v =>
+                  MAP_LAYERS[(MAP_LAYERS.indexOf(v) + 1) % MAP_LAYERS.length]!,
               )
             }
           >
-            地図:
-            {mapLayer === 'quake'
-              ? '震度分布'
-              : mapLayer === 'outage'
-                ? '停電マップ'
-                : '強震モニタ風'}
+            地図:{MAP_LAYER_LABEL[mapLayer]}
           </button>
           <button
             type="button"
