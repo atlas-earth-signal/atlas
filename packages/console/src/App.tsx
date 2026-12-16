@@ -162,7 +162,8 @@ export function App() {
   const counts = useMemo(() => {
     const ok = sources.filter(s => s.health === 'ok').length;
     const err = sources.filter(s => s.health === 'error').length;
-    return {ok, err, total: sources.length};
+    // キー未設定（無効・不明）は分母から外し、実働経路だけ数える。
+    return {ok, err, total: ok + err};
   }, [sources]);
 
   const sourceNames = useMemo(
@@ -291,7 +292,10 @@ export function App() {
                   <span className={`dot health-${s.health}`} aria-hidden />
                   <span className="source-name">{s.displayName}</span>
                   <span className="source-health">
-                    {labelOf(HEALTH_LABEL, s.health) ?? s.health}
+                    {(s.id === 'dmdss' || s.id === 'cwa') &&
+                    (s.health === 'disabled' || s.health === 'unknown')
+                      ? 'キー未設定'
+                      : (labelOf(HEALTH_LABEL, s.health) ?? s.health)}
                   </span>
                 </li>
               ))}

@@ -59,6 +59,7 @@ describe('adapter registry', () => {
       'evac-portal',
       'mlit-road',
       'nowphas',
+      'xroad',
     ]);
     // ------------------
     // 全アダプタ id がカタログに存在する

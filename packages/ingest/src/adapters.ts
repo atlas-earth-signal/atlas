@@ -131,6 +131,8 @@ export const OPT_IN_SOURCE_IDS: readonly string[] = Object.freeze([
   'evac-portal',
   'mlit-road',
   'nowphas',
+  // xroad は観測のみでイベントを生成しないため既定無効。
+  'xroad',
 ]);
 
 /**
