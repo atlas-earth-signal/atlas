@@ -137,6 +137,20 @@ export interface AtlasConfig {
    * ------------------
    */
   discordApplicationId: string | null;
+  /*
+   * ------------------
+   * Discordライブ投稿先チャンネルid。botトークンと併せて有効化。
+   * ------------------
+   */
+  discordLiveChannelId: string | null;
+  discordLiveIntervalSec: number;
+  /*
+   * ------------------
+   * Discordボイス読み上げ先（ギルドidとボイスチャンネルid）。
+   * ------------------
+   */
+  discordGuildId: string | null;
+  discordVoiceChannelId: string | null;
   retentionEventDays: number;
   retentionRawDays: number;
   /* ------------------
@@ -811,6 +825,13 @@ export function parseConfig(
     discordBotToken,
     discordPublicKey,
     discordApplicationId,
+    discordLiveChannelId: env.ATLAS_DISCORD_LIVE_CHANNEL_ID?.trim() || null,
+    discordLiveIntervalSec: Math.max(
+      15,
+      int(env, 'ATLAS_DISCORD_LIVE_INTERVAL_SEC', 30, problems),
+    ),
+    discordGuildId: env.ATLAS_DISCORD_GUILD_ID?.trim() || null,
+    discordVoiceChannelId: env.ATLAS_DISCORD_VOICE_CHANNEL_ID?.trim() || null,
     mapTilesEnabled,
     mapTileLayer,
     mapTileUrl,

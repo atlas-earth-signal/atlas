@@ -16,7 +16,9 @@
   },
   "dependencies": {
     "@atlas/core": "*",
+    "@atlas/delivery": "*",
     "@atlas/ingest": "*",
-    "@atlas/delivery": "*"
+    "libsodium-wrappers": "^0.8.4",
+    "opusscript": "^0.1.1"
   }
 }

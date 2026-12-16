@@ -10,13 +10,14 @@ import {
   sourceMeta,
   staleExpireRules,
 } from '@atlas/ingest';
-import {Delivery} from '@atlas/delivery';
+import {Delivery, DiscordLivePoster} from '@atlas/delivery';
 import {createApp, publicEventDto} from './app.ts';
 import {formatConfigProblems, validateStartup} from './startup.ts';
 import {buildOpsStatus} from './ops-status.ts';
 import {safeErrorMessage} from './redact.ts';
 import {acquireInstanceLock, type InstanceLock} from './instance-lock.ts';
 import {serveNode, type NodeHttpServer} from './node-http.ts';
+import {DiscordVoice} from './discord-voice.ts';
 
 const logger = createLogger('atlas');
 
@@ -446,6 +447,75 @@ async function main(): Promise<void> {
   // ------------------
   deliveryTick();
   maintenanceTick();
+  /* ------------------
+     Discordライブ投稿＋ボイス読み上げ。botトークンと投稿先が
+     設定された場合のみ有効。読み上げは国内の直近30分以内の
+     高重要度イベントだけを対象にし、初回分は記録のみ。
+     ------------------ */
+  let liveTimer: ReturnType<typeof setInterval> | null = null;
+  let discordVoice: DiscordVoice | null = null;
+  if (config.discordBotToken && config.discordLiveChannelId) {
+    const poster = new DiscordLivePoster(
+      config.discordBotToken,
+      config.discordLiveChannelId,
+    );
+    if (config.discordGuildId && config.discordVoiceChannelId) {
+      discordVoice = new DiscordVoice(
+        config.discordBotToken,
+        config.discordGuildId,
+        config.discordVoiceChannelId,
+        logger,
+      );
+      void discordVoice.start().catch(err => {
+        logger.error('Discordボイス接続に失敗しました', {
+          error: safeErrorMessage(err),
+        });
+      });
+    }
+    const seenLiveIds = new Set<string>();
+    let liveFirst = true;
+    const liveTick = () => {
+      const events = store.listEvents({limit: 200});
+      const sources = adapters.map(a => ({
+        sourceId: a.id,
+        health: store.getSourceState(a.id).health,
+      }));
+      void poster.update({events, sources, now: new Date()}).catch(err => {
+        logger.error('Discordライブ投稿に失敗しました', {
+          error: safeErrorMessage(err),
+        });
+      });
+      if (discordVoice) {
+        for (const event of events) {
+          if (seenLiveIds.has(event.id)) continue;
+          seenLiveIds.add(event.id);
+          if (liveFirst) continue;
+          const occurred = Date.parse(event.occurredAt ?? event.firstSeenAt);
+          const domestic =
+            event.kind !== 'global-alert' &&
+            (event.latitude === null ||
+              (event.latitude >= 20 &&
+                event.latitude <= 50 &&
+                (event.longitude ?? 0) >= 122 &&
+                (event.longitude ?? 0) <= 152));
+          if (
+            event.status === 'active' &&
+            (event.severity === 'high' || event.severity === 'critical') &&
+            domestic &&
+            Date.now() - occurred < 30 * 60_000
+          ) {
+            discordVoice.announce(
+              `ATLASからお知らせです。${event.title}。${event.body ?? ''}`,
+            );
+          }
+        }
+      }
+      liveFirst = false;
+    };
+    liveTick();
+    liveTimer = setInterval(liveTick, config.discordLiveIntervalSec * 1000);
+  }
+
   const ingestTimer = setInterval(ingestTick, 5000);
   const deliveryTimer = setInterval(deliveryTick, 5000);
   const maintenanceTimer = setInterval(maintenanceTick, 60_000);
@@ -495,6 +565,8 @@ async function main(): Promise<void> {
     shuttingDown = true;
     logger.info('atlas shutting down', {signal});
     clearInterval(ingestTimer);
+    if (liveTimer) clearInterval(liveTimer);
+    discordVoice?.stop();
     clearInterval(deliveryTimer);
     clearInterval(maintenanceTimer);
     for (const client of wsClients) client.stop();

@@ -177,3 +177,21 @@ npm run build:exe:linux  # dist-exe/ATLAS と ATLAS-CLI
 GitHub Actions の `Windows exe` ワークフローが Windows 実機で
 ビルドとスモークテスト（起動・死活確認・コンソール配信・停止）を
 行い、タグ `v*` のときだけ Release へ添付します。
+
+## Discordライブ投稿とボイス読み上げ
+
+DiscordのGo Live（画面共有）は公式APIでボットに開放されていないため、
+公式の範囲では次の形で「配信」する。
+
+- **ライブ投稿**: `ATLAS_DISCORD_BOT_TOKEN` と
+  `ATLAS_DISCORD_LIVE_CHANNEL_ID` を設定すると、総合警戒レベル・
+  最新地震・警戒情報・監視状況をまとめたメッセージを投稿し、
+  `ATLAS_DISCORD_LIVE_INTERVAL_SEC`（既定30秒）ごとに編集し続ける。
+- **ボイス読み上げ**: 追加で `ATLAS_DISCORD_GUILD_ID` と
+  `ATLAS_DISCORD_VOICE_CHANNEL_ID` を設定すると、ボットが
+  ボイスチャンネルへ入り、国内の直近30分以内の高重要度イベントで
+  警報音と読み上げを流す。読み上げ音声の生成はWindows版のみ
+  （SAPI使用）。他OSでは警報音のみになる。
+
+ボットには対象チャンネルへの「メッセージ送信」「埋め込みリンク」と、
+ボイスチャンネルへの「接続」「発言」権限が必要。
