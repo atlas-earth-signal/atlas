@@ -958,9 +958,23 @@ body {
     flex: 1 1 auto; max-width: none; min-width: 0;
     border-left: none; border-top: 1px solid #2b4d73;
   }
-  .display-root.broadcast .display-disclaimer { display: none; }
+  .display-root .display-disclaimer { display: none; }
   .display-broadcast-bar { flex-wrap: wrap; row-gap: 0.2vmin; }
   .display-broadcast-clock { margin-left: 0; }
   .display-quake-list li { min-height: 7.5vmin; }
   .display-quake-list li:nth-child(n+4) { display: none; }
+}
+
+@media (orientation: portrait) and (max-width: 900px) {
+  /* 操作ボタンは時計の下へ回し、地図上部に重ねない。 */
+  .display-controls {
+    top: auto; bottom: 12vmin; right: 1.6vmin; left: 1.6vmin;
+    justify-content: flex-end; max-width: none;
+  }
+  .display-root:not(.broadcast) .display-main { flex-direction: column; }
+  .display-root:not(.broadcast) .display-map { flex: 0 0 36%; }
+  .display-root:not(.broadcast) .display-side {
+    flex: 1 1 auto; max-width: none; min-width: 0;
+    border-left: none; border-top: 1px solid #2b4d73;
+  }
 }

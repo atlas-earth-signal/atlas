@@ -6,6 +6,7 @@ import {
   magnitudeText,
   type EventDto,
 } from './common.tsx';
+import {isNativeShell} from './api-base.ts';
 import {
   INTENSITY_COLORS,
   INTENSITY_LABELS,
@@ -1697,12 +1698,17 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
 
       {!broadcast && (
         <nav className="display-controls" aria-label="常時表示の操作">
-          <button type="button" onClick={() => void goFullscreen()}>
-            全画面
-          </button>
-          <button type="button" onClick={() => void openPip()}>
-            PiP（小窓）
-          </button>
+          {/* Androidアプリ内では全画面・PiPが使えないため出さない。 */}
+          {!isNativeShell() && (
+            <>
+              <button type="button" onClick={() => void goFullscreen()}>
+                全画面
+              </button>
+              <button type="button" onClick={() => void openPip()}>
+                PiP（小窓）
+              </button>
+            </>
+          )}
           <button
             type="button"
             onClick={() =>
