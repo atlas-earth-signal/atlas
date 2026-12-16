@@ -6,7 +6,7 @@ import {
   magnitudeText,
   type EventDto,
 } from './common.tsx';
-import {isNativeShell} from './api-base.ts';
+import {atlasNative} from './api-base.ts';
 import {
   INTENSITY_COLORS,
   INTENSITY_LABELS,
@@ -839,6 +839,11 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
       .join(' ');
 
   const goFullscreen = async () => {
+    const native = atlasNative();
+    if (native) {
+      await native.enterFullscreen().catch(() => undefined);
+      return;
+    }
     try {
       await rootRef.current?.requestFullscreen();
       /* ------------------
@@ -866,6 +871,11 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
    * ------------------
    */
   const openPip = async () => {
+    const native = atlasNative();
+    if (native) {
+      await native.enterPip().catch(() => undefined);
+      return;
+    }
     const root = rootRef.current;
     const pip = (
       window as Window & {
@@ -1698,17 +1708,40 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
 
       {!broadcast && (
         <nav className="display-controls" aria-label="常時表示の操作">
-          {/* Androidアプリ内では全画面・PiPが使えないため出さない。 */}
-          {!isNativeShell() && (
-            <>
-              <button type="button" onClick={() => void goFullscreen()}>
-                全画面
-              </button>
-              <button type="button" onClick={() => void openPip()}>
-                PiP（小窓）
-              </button>
-            </>
-          )}
+          <button type="button" onClick={() => void goFullscreen()}>
+            全画面
+          </button>
+          <button type="button" onClick={() => void openPip()}>
+            PiP（小窓）
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const native = atlasNative();
+              if (native) {
+                void native.setLandscape().catch(() => undefined);
+              } else {
+                void screen.orientation
+                  ?.lock('landscape')
+                  .catch(() => undefined);
+              }
+            }}
+          >
+            横画面
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const native = atlasNative();
+              if (native) {
+                void native.setOrientationAuto().catch(() => undefined);
+              } else {
+                screen.orientation?.unlock();
+              }
+            }}
+          >
+            向き自動
+          </button>
           <button
             type="button"
             onClick={() =>

@@ -90,3 +90,27 @@ export function installApiBaseRewrite(): void {
   }
   window.EventSource = RewritingEventSource;
 }
+
+/**
+ * ------------------
+ * Androidアプリのネイティブ機能（全画面・PiP・横画面）。
+ * ブラウザでは null を返す。
+ * ------------------
+ */
+export interface AtlasNative {
+  enterFullscreen: () => Promise<void>;
+  exitFullscreen: () => Promise<void>;
+  enterPip: () => Promise<void>;
+  setLandscape: () => Promise<void>;
+  setPortrait: () => Promise<void>;
+  setOrientationAuto: () => Promise<void>;
+}
+
+export function atlasNative(): AtlasNative | null {
+  const cap = (
+    window as Window & {
+      Capacitor?: {Plugins?: {AtlasNative?: AtlasNative}};
+    }
+  ).Capacitor;
+  return cap?.Plugins?.AtlasNative ?? null;
+}

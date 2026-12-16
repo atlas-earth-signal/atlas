@@ -978,3 +978,9 @@ body {
     border-left: none; border-top: 1px solid #2b4d73;
   }
 }
+
+@media (orientation: landscape) and (max-height: 600px) {
+  /* スマホ横持ち: 配信画面・常時表示を画面いっぱいに使う。 */
+  .display-root.broadcast { width: 100vw; height: 100dvh; }
+  .display-controls { max-width: 60vw; }
+}
