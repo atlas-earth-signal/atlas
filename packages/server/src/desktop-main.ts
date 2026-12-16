@@ -175,6 +175,70 @@ function openBrowser(url: string): void {
 
 /**
  * ------------------
+ * 配信画面を単体ウィンドウで開く。Edge/Chromeのアプリモード
+ * （アドレスバーなし）を使い、専用プロファイルで通常の
+ * ブラウザと分離する。見つからなければ通常ブラウザで開く。
+ * ------------------
+ */
+function openAppWindow(url: string, dataDir: string): void {
+  if (process.platform !== 'win32') {
+    openBrowser(url);
+    return;
+  }
+  const candidates = [
+    join(
+      process.env['ProgramFiles(x86)'] ?? 'C:\\Program Files (x86)',
+      'Microsoft',
+      'Edge',
+      'Application',
+      'msedge.exe',
+    ),
+    join(
+      process.env.ProgramFiles ?? 'C:\\Program Files',
+      'Microsoft',
+      'Edge',
+      'Application',
+      'msedge.exe',
+    ),
+    join(
+      process.env.ProgramFiles ?? 'C:\\Program Files',
+      'Google',
+      'Chrome',
+      'Application',
+      'chrome.exe',
+    ),
+    join(
+      process.env.LOCALAPPDATA ?? '',
+      'Google',
+      'Chrome',
+      'Application',
+      'chrome.exe',
+    ),
+  ];
+  const exe = candidates.find(c => c && existsSync(c));
+  if (!exe) {
+    openBrowser(url);
+    return;
+  }
+  try {
+    spawn(
+      exe,
+      [
+        `--app=${url}`,
+        '--window-size=1920,1080',
+        `--user-data-dir=${join(dataDir, 'broadcast-window')}`,
+        '--no-first-run',
+        '--disable-extensions',
+      ],
+      {detached: true, stdio: 'ignore'},
+    ).unref();
+  } catch {
+    openBrowser(url);
+  }
+}
+
+/**
+ * ------------------
  * Windows のエラーダイアログ。背景起動で起動失敗したときに
  * 何も起きていないように見えるのを防ぐ。文面は環境変数で渡し、
  * コマンドラインへの埋め込みによる引用符事故を避ける。
@@ -551,7 +615,10 @@ async function desktopMain(): Promise<void> {
 
   if (running) {
     console.log(`ATLAS は既に起動中です: ${consoleUrl}`);
-    if (args.openBrowser) openBrowser(openUrl);
+    if (args.openBrowser) {
+      if (args.broadcastWindow) openAppWindow(openUrl, dataDir);
+      else openBrowser(openUrl);
+    }
     return;
   }
 
@@ -625,7 +692,8 @@ async function desktopMain(): Promise<void> {
       for (let i = 0; i < 60; i++) {
         if (await checkHealth(port)) {
           console.log(`コンソールを開きます: ${openUrl}`);
-          openBrowser(openUrl);
+          if (args.broadcastWindow) openAppWindow(openUrl, dataDir);
+          else openBrowser(openUrl);
           return;
         }
         await new Promise(r => setTimeout(r, 500));

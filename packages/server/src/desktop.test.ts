@@ -14,6 +14,14 @@ import {
 } from './desktop.ts';
 
 describe('desktop args', () => {
+  test('--broadcast-window opens broadcast as an app window', () => {
+    const args = parseDesktopArgs(['--broadcast-window']);
+    expect(args.broadcast).toBe(true);
+    expect(args.broadcastWindow).toBe(true);
+    expect(args.openBrowser).toBe(true);
+    expect(args.errors).toEqual([]);
+  });
+
   test('defaults open the browser in run mode', () => {
     const args = parseDesktopArgs([]);
     expect(args.mode).toBe('run');
