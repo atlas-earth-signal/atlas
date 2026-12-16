@@ -26,7 +26,9 @@ export type DesktopMode =
   | 'install-startup'
   | 'uninstall-startup'
   | 'help'
-  | 'version';
+  | 'version'
+  | 'check-update'
+  | 'update';
 
 /**
  * ------------------
@@ -78,6 +80,8 @@ export const DESKTOP_USAGE = [
   '  ATLAS.exe --install-startup    Windows ログイン時の自動起動を登録する',
   '  ATLAS.exe --uninstall-startup  自動起動の登録を解除する',
   '  ATLAS.exe --version        バージョンを表示する',
+  '  ATLAS.exe --check-update   最新版があるか確認する',
+  '  ATLAS.exe --update         最新版インストーラーを取得して更新する',
   '',
   'オプション:',
   '  --port <番号>        待ち受けポート（既定 8787）',
@@ -167,6 +171,12 @@ export function parseDesktopArgs(argv: string[]): DesktopArgs {
       case '--version':
       case '-v':
         setMode('version');
+        break;
+      case '--check-update':
+        setMode('check-update');
+        break;
+      case '--update':
+        setMode('update');
         break;
       case '--port': {
         const value = argv[++i];
@@ -427,4 +437,26 @@ export function selectNotifications(
      ------------------ */
   const capped = [...next].slice(-500);
   return {notify: notify.slice(0, 3), seen: new Set(capped)};
+}
+
+/**
+ * ------------------
+ * バージョン文字列（v接頭辞可）を数値比較する。
+ * a<b で負、a=b で0、a>b で正を返す。
+ * ------------------
+ */
+export function compareVersions(a: string, b: string): number {
+  const parse = (v: string) =>
+    v
+      .replace(/^v/, '')
+      .split('-')[0]!
+      .split('.')
+      .map(n => Number.parseInt(n, 10) || 0);
+  const pa = parse(a);
+  const pb = parse(b);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const diff = (pa[i] ?? 0) - (pb[i] ?? 0);
+    if (diff !== 0) return diff;
+  }
+  return 0;
 }

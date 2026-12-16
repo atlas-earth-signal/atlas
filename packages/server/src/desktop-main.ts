@@ -17,6 +17,7 @@ import {
   defaultEnvFile,
   DESKTOP_USAGE,
   extractConsoleAssets,
+  compareVersions,
   parseDesktopArgs,
   parseEnvFile,
   resolveDataDir,
@@ -557,6 +558,9 @@ async function desktopMain(): Promise<void> {
     console.log(`ATLAS ${readVersion()}`);
     return;
   }
+  if (args.mode === 'check-update' || args.mode === 'update') {
+    process.exit(await runUpdate(args.mode === 'update'));
+  }
   if (args.mode === 'install-startup' || args.mode === 'uninstall-startup') {
     process.exit(setStartup(args.mode === 'install-startup') ? 0 : 1);
   }
@@ -718,3 +722,91 @@ desktopMain().catch((err: unknown) => {
   showErrorDialog(`ATLAS を起動できませんでした。\n${message}`);
   process.exit(1);
 });
+/**
+ * ------------------
+ * アップデート確認・更新。GitHub Releasesの最新版と比べ、
+ * 新しければインストーラーを取得して起動する。
+ * 取得先は ATLAS_UPDATE_API_URL で差し替え可能。
+ * ------------------
+ */
+async function runUpdate(apply: boolean): Promise<number> {
+  const current = readVersion();
+  const apiUrl =
+    process.env.ATLAS_UPDATE_API_URL ??
+    'https://api.github.com/repos/atlas-earth-signal/atlas/releases/latest';
+  let release: {
+    tag_name?: string;
+    html_url?: string;
+    assets?: {name?: string; browser_download_url?: string}[];
+  };
+  try {
+    const res = await fetch(apiUrl, {
+      headers: {'User-Agent': `ATLAS/${current}`},
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!res.ok) {
+      console.error(
+        `アップデート確認に失敗しました（HTTP ${res.status}）。` +
+          'リポジトリが非公開の場合は取得できません。',
+      );
+      return 1;
+    }
+    release = (await res.json()) as typeof release;
+  } catch (error) {
+    console.error(
+      `アップデート確認に失敗しました: ${error instanceof Error ? error.message : String(error)}`,
+    );
+    return 1;
+  }
+  const latest = (release.tag_name ?? '').replace(/^v/, '');
+  if (!latest) {
+    console.error('最新版のバージョンを取得できませんでした。');
+    return 1;
+  }
+  console.log(`現在のバージョン: ${current} / 最新版: ${latest}`);
+  if (compareVersions(latest, current) <= 0) {
+    console.log('最新版です。');
+    return 0;
+  }
+  const asset = release.assets?.find(a =>
+    /^ATLAS-Setup-.*\.exe$/.test(a.name ?? ''),
+  );
+  if (!apply) {
+    console.log(
+      `新しいバージョン ${latest} があります。` +
+        'ATLAS.exe --update で更新できます。',
+    );
+    return 0;
+  }
+  if (!asset?.browser_download_url || !asset.name) {
+    console.error(
+      `インストーラーが見つかりません。手動で取得してください: ${release.html_url ?? ''}`,
+    );
+    return 1;
+  }
+  const dataDir = resolveDataDir(
+    parseDesktopArgs([]),
+    process.env,
+    process.platform,
+    homedir(),
+  );
+  const updateDir = join(dataDir, 'update');
+  mkdirSync(updateDir, {recursive: true});
+  const dest = join(updateDir, asset.name);
+  console.log(`インストーラーを取得しています: ${asset.name}`);
+  const res = await fetch(asset.browser_download_url, {
+    headers: {'User-Agent': `ATLAS/${current}`},
+    signal: AbortSignal.timeout(300_000),
+  });
+  if (!res.ok) {
+    console.error(`取得に失敗しました（HTTP ${res.status}）。`);
+    return 1;
+  }
+  writeFileSync(dest, Buffer.from(await res.arrayBuffer()));
+  console.log(`取得しました: ${dest}`);
+  if (process.platform === 'win32') {
+    spawn(dest, [], {detached: true, stdio: 'ignore'}).unref();
+    console.log('インストーラーを起動しました。画面の指示に従ってください。');
+  }
+  return 0;
+}

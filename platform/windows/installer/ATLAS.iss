@@ -86,3 +86,28 @@ begin
     SW_HIDE, ewWaitUntilTerminated, ResultCode);
   Result := True;
 end;
+
+// ------------------
+// アンインストール完了後、データフォルダ
+// （設定・DB・ログ・配信画面プロファイル）も消すか確認する。
+// 既定は残す（再インストールで引き継げる）。
+// サイレント時は確認せず残す。
+// ------------------
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  DataDir: String;
+begin
+  if CurUninstallStep = usPostUninstall then
+  begin
+    DataDir := ExpandConstant('{localappdata}\ATLAS');
+    if DirExists(DataDir) and not UninstallSilent then
+    begin
+      if MsgBox(
+        'データフォルダ（設定・データベース・ログ）も削除しますか？' + #13#10 +
+        DataDir + #13#10#13#10 +
+        '「いいえ」の場合は残り、再インストール時に引き継げます。',
+        mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
+        DelTree(DataDir, True, True, True);
+    end;
+  end;
+end;

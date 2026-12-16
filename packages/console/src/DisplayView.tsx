@@ -316,6 +316,7 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
   soundRef.current = sound;
   const rootRef = useRef<HTMLDivElement>(null);
   const goFullscreenRef = useRef<() => Promise<void>>(async () => undefined);
+  const openPipRef = useRef<() => Promise<void>>(async () => undefined);
 
   /* ------------------
      読み上げと字幕表示をまとめる。音声が聞き取れない視聴者にも
@@ -519,7 +520,7 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
   }, [now]);
 
   /* ------------------
-     キー操作。T=音声テスト、M=全国/焦点切替、F=全画面。
+     キー操作。T=音声テスト、M=全国/焦点切替、F=全画面、P=PiP。
      OBS側で画面を触らずに確認できるようにする。
      ------------------ */
   useEffect(() => {
@@ -531,6 +532,8 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
         setNationwide(v => !v);
       } else if (e.key === 'f' || e.key === 'F') {
         void goFullscreenRef.current();
+      } else if (e.key === 'p' || e.key === 'P') {
+        void openPipRef.current();
       }
     };
     window.addEventListener('keydown', onKey);
@@ -745,6 +748,59 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
     }
   };
   goFullscreenRef.current = goFullscreen;
+
+  /*
+   * ------------------
+   * ピクチャーインピクチャー（Document PiP、Edge/Chrome）。
+   * 画面全体を最前面の小窓へ移し、閉じたら元の場所へ戻す。
+   * Reactの描画は同じノードへ続くため更新は止まらない。
+   * ------------------
+   */
+  const openPip = async () => {
+    const root = rootRef.current;
+    const pip = (
+      window as Window & {
+        documentPictureInPicture?: {
+          requestWindow: (opts: {
+            width: number;
+            height: number;
+          }) => Promise<Window>;
+        };
+      }
+    ).documentPictureInPicture;
+    if (!root || !pip) return;
+    try {
+      const pipWindow = await pip.requestWindow({width: 960, height: 540});
+      const style = pipWindow.document.createElement('style');
+      let css = 'html,body{margin:0;background:#000;height:100%}';
+      for (const sheet of document.styleSheets) {
+        try {
+          for (const rule of sheet.cssRules) css += rule.cssText;
+        } catch {
+          /* ------------------
+             読めないスタイルシートは飛ばす。
+             ------------------ */
+        }
+      }
+      style.textContent = css;
+      pipWindow.document.head.append(style);
+      pipWindow.document.title = 'ATLAS 地震・災害ライブ';
+      const placeholder = document.createComment('atlas-pip');
+      root.parentNode?.insertBefore(placeholder, root);
+      pipWindow.document.body.append(root);
+      pipWindow.addEventListener('pagehide', () => {
+        placeholder.parentNode?.insertBefore(root, placeholder);
+        placeholder.remove();
+      });
+    } catch {
+      /*
+       * ------------------
+       * PiPにできなくても表示自体は続ける。
+       * ------------------
+       */
+    }
+  };
+  openPipRef.current = openPip;
 
   const epicenter =
     mapQuake &&
@@ -1287,6 +1343,9 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
         <nav className="display-controls" aria-label="常時表示の操作">
           <button type="button" onClick={() => void goFullscreen()}>
             全画面
+          </button>
+          <button type="button" onClick={() => void openPip()}>
+            PiP（小窓）
           </button>
           <button
             type="button"

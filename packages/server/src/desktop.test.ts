@@ -6,6 +6,7 @@ import {join} from 'node:path';
 import {
   defaultEnvFile,
   extractConsoleAssets,
+  compareVersions,
   parseDesktopArgs,
   parseEnvFile,
   resolveDataDir,
@@ -167,5 +168,13 @@ describe('desktop startup command', () => {
     expect(startupCommand('C:\\Program Files\\ATLAS\\ATLAS.exe')).toBe(
       '"C:\\Program Files\\ATLAS\\ATLAS.exe" --background',
     );
+  });
+});
+
+describe('compareVersions', () => {
+  test('compares numeric version parts', () => {
+    expect(compareVersions('0.2.0', '0.1.9')).toBeGreaterThan(0);
+    expect(compareVersions('v0.1.0', '0.1.0')).toBe(0);
+    expect(compareVersions('0.1.0', '0.2.0')).toBeLessThan(0);
   });
 });

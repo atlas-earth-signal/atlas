@@ -98,6 +98,38 @@ $itemStartup.Add_Click({
 
 [void]$menu.Items.Add("-")
 
+$itemUpdate = $menu.Items.Add("アップデートを確認")
+$itemUpdate.Add_Click({
+    $cli = Join-Path (Split-Path $ExePath) "ATLAS-CLI.exe"
+    $target = if (Test-Path $cli) { $cli } else { $ExePath }
+    $out = & $target --check-update 2>&1 | Out-String
+    $notifyIcon.BalloonTipTitle = "ATLAS アップデート確認"
+    $notifyIcon.BalloonTipText = $out.Trim()
+    $notifyIcon.BalloonTipIcon = [System.Windows.Forms.ToolTipIcon]::Info
+    $notifyIcon.ShowBalloonTip(10000)
+    if ($out -match "新しいバージョン") {
+        $answer = [System.Windows.Forms.MessageBox]::Show(
+            "$out`n今すぐ更新しますか？",
+            "ATLAS アップデート",
+            [System.Windows.Forms.MessageBoxButtons]::YesNo)
+        if ($answer -eq [System.Windows.Forms.DialogResult]::Yes) {
+            Start-Process $target -ArgumentList "--update"
+        }
+    }
+})
+
+$itemUninstall = $menu.Items.Add("ATLAS をアンインストール")
+$itemUninstall.Add_Click({
+    $unins = Join-Path (Split-Path $ExePath) "unins000.exe"
+    if (Test-Path $unins) {
+        Start-Process $unins
+    } else {
+        [System.Windows.Forms.MessageBox]::Show(
+            "アンインストーラーが見つかりません（単体exe版では、exeとデータフォルダを削除してください）。",
+            "ATLAS")
+    }
+})
+
 $itemExit = $menu.Items.Add("ATLAS を終了")
 $itemExit.Add_Click({
     # 本体側の見張りが stop.request を拾って終了処理に入る。
