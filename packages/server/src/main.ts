@@ -232,6 +232,14 @@ async function main(): Promise<void> {
        互換API・公開SSEへの配信は個別に隔離する。片方の例外で
        もう片方や後段処理を止めない。
        ------------------ */
+    /*
+     * ------------------
+     * 初期同期（起動直後の初回取得）の遷移は互換API・公開SSEへ
+     * 流さない。版更新時のハッシュ変化で過去情報がボットから
+     * 再送信される事故の再発防止。
+     * ------------------
+     */
+    if (ctx?.initialSync) return;
     try {
       compat.publishTransition(event, transition, {
         duplicateOf: ctx?.duplicateOf ?? null,

@@ -154,6 +154,14 @@ const MAX_RAW_PAYLOAD_CHARS = 64 * 1024 * 1024;
 export class Scheduler {
   private timer: ReturnType<typeof setInterval> | null = null;
   private inFlight = new Set<string>();
+  /*
+   * ------------------
+   * 起動後の初回ポーリングは初期同期として扱う。版更新で
+   * ハッシュ判定が変わると既存イベントが一斉に「更新」に
+   * なり、過去情報が再配信される事故を防ぐ。
+   * ------------------
+   */
+  private syncedSources = new Set<string>();
   private tickRunning: Promise<IngestResult[]> | null = null;
 
   private readonly opts: SchedulerOptions;
@@ -292,7 +300,9 @@ export class Scheduler {
         );
       }
       const events = sanitizeEvents(parsedEvents);
-      const initialSync = state.lastSuccessAt === null;
+      const initialSync =
+        state.lastSuccessAt === null || !this.syncedSources.has(adapter.id);
+      this.syncedSources.add(adapter.id);
       const transitions: IngestResult['transitions'] = [];
       for (const input of events) {
         const {event, transition, incident} = store.upsertEvent(input, now);
