@@ -9,9 +9,11 @@ import {
 import {
   INTENSITY_COLORS,
   INTENSITY_LABELS,
+  INTENSITY_ORDER,
   JAPAN_RANGE,
   KIND_LABEL,
   TSUNAMI_LABEL,
+  alertLevel,
   alertList,
   dedupeQuakes,
   depthText,
@@ -28,6 +30,7 @@ import {
   pickFocus,
   prefIntensity,
   severityRankOf,
+  streamTitle,
   summarize,
   type DisplayRange,
 } from './display.ts';
@@ -287,6 +290,10 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
   const demo = useMemo(() => demoEvent(params.get('demo') ?? ''), [params]);
   const rotate = params.get('rotate') !== '0';
   const layout = params.get('layout') ?? 'standard';
+  const note = params.get('note') ?? '';
+  const streamUrl = params.get('url') ?? '';
+  const voiceRate = Number(params.get('rate') ?? '1') || 1;
+  const screen = params.get('demo') ?? '';
   const [voice, setVoice] = useState(
     params.has('voice') ? params.get('voice') !== '0' : broadcast,
   );
@@ -334,10 +341,17 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
       if (seenAlertIds.current === null) {
         seenAlertIds.current = new Set(alertIds);
       } else {
+        /* ------------------
+           大バナーと警報音は国内の直近情報だけ。海外災害や
+           古い情報が後から同期されても速報扱いしない。
+           ------------------ */
         const fresh = nextEvents.find(
           e =>
             e.status === 'active' &&
             severityRankOf(e.severity) >= 3 &&
+            isJapanEvent(e) &&
+            e.occurredAt !== null &&
+            Date.now() - Date.parse(e.occurredAt) < 30 * 60_000 &&
             !seenAlertIds.current!.has(e.id),
         );
         for (const id of alertIds) seenAlertIds.current.add(id);
@@ -368,6 +382,7 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
                 `地震情報です。${freshQuake.title}。`,
               );
               utter.lang = 'ja-JP';
+              utter.rate = voiceRate;
               window.speechSynthesis.speak(utter);
             }
           }
@@ -380,6 +395,7 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
               `ATLASからお知らせです。${fresh.title}。${fresh.body ?? ''}`,
             );
             utter.lang = 'ja-JP';
+            utter.rate = voiceRate;
             window.speechSynthesis.speak(utter);
           }
         }
@@ -478,6 +494,7 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
           `${hour}時をお知らせします。`,
         );
         utter.lang = 'ja-JP';
+        utter.rate = voiceRate;
         window.speechSynthesis.speak(utter);
       }
     }
@@ -494,6 +511,7 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
         if ('speechSynthesis' in window) {
           const utter = new SpeechSynthesisUtterance('ATLAS音声テストです。');
           utter.lang = 'ja-JP';
+          utter.rate = voiceRate;
           window.speechSynthesis.speak(utter);
         }
       } else if (e.key === 'm' || e.key === 'M') {
@@ -543,6 +561,14 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
       demo?.kind === 'quake' ? [demo, ...quakeEvents] : quakeEvents;
     const all = dedupeQuakes(source);
     const japan = all.filter(isJapanEvent);
+    /* ------------------
+       震源地名も最大震度も無い「震源・震度情報」だけの報は、
+       最新地震カードやリストに出しても情報にならないため外す。
+       ------------------ */
+    const informative = japan.filter(
+      q => (q.region && q.region !== '震源・震度情報') || q.maxIntensity,
+    );
+    if (informative.length) return informative;
     return japan.length ? japan : all;
   }, [demo, quakeEvents]);
   const latestQuake = quakes[0] ?? null;
@@ -623,6 +649,10 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
   const hourly = useMemo(
     () => hourlyQuakeCounts(quakes, now.getTime()),
     [quakes, now],
+  );
+  const level = useMemo(
+    () => alertLevel(allEvents, quakes, now.getTime()),
+    [allEvents, quakes, now],
   );
   const panelModes = [
     '状況要約',
@@ -707,9 +737,10 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
         .join(' ')}
     >
       {broadcast && (
-        <header className="display-broadcast-bar">
+        <header className={`display-broadcast-bar level-${level.level}`}>
           <span className="display-broadcast-live">● LIVE</span>
           <strong>ATLAS 地震・災害ライブ</strong>
+          <span className="display-level-label">{level.label}</span>
           <span>
             全情報源 {health.ok}/{health.total} 監視中
           </span>
@@ -740,6 +771,38 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
                 </path>
               );
             })}
+            {quakes
+              .filter(
+                q =>
+                  q.id !== mapQuake?.id &&
+                  typeof q.latitude === 'number' &&
+                  typeof q.longitude === 'number' &&
+                  q.latitude >= range.minLat &&
+                  q.latitude <= range.maxLat &&
+                  q.longitude >= range.minLon &&
+                  q.longitude <= range.maxLon,
+              )
+              .map(q => {
+                const p = project(q.longitude!, q.latitude!);
+                const r =
+                  typeof q.magnitude === 'number'
+                    ? Math.max(3, Math.min(11, q.magnitude * 1.7))
+                    : 4;
+                return (
+                  <circle
+                    key={`past-${q.id}`}
+                    cx={p.x}
+                    cy={p.y}
+                    r={r}
+                    fill="#ffb74d"
+                    fillOpacity={0.55}
+                    stroke="#ffffff"
+                    strokeWidth={1}
+                  >
+                    <title>{q.title}</title>
+                  </circle>
+                );
+              })}
             {markers.map(e => {
               const p = project(e.longitude!, e.latitude!);
               const isFocus = focus?.id === e.id;
@@ -800,6 +863,15 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
           <div className="display-clock">
             <div>{clock} 更新</div>
             <div>{newYearCountdown(now)}</div>
+          </div>
+          <div className="display-legend" aria-label="震度凡例">
+            {INTENSITY_ORDER.map(scale => (
+              <span key={scale}>
+                <i style={{background: INTENSITY_COLORS[scale]}} />
+                {INTENSITY_LABELS[scale]}
+              </span>
+            ))}
+            <span className="display-legend-note">震度</span>
           </div>
           <div className="display-map-note">
             地図データ: Natural Earth
@@ -1082,6 +1154,24 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
         </div>
       </footer>
 
+      {['standby', 'break', 'ending'].includes(screen) && (
+        <div className="display-screen" role="status">
+          <div className="display-screen-title">
+            {screen === 'standby'
+              ? 'まもなく配信開始'
+              : screen === 'break'
+                ? '休憩中'
+                : '配信終了'}
+          </div>
+          <div className="display-screen-sub">
+            ATLAS 地震・災害ライブは全情報源の監視を続けています。
+          </div>
+          <div className="display-screen-clock">{clock}</div>
+        </div>
+      )}
+      {note && <div className="display-note">{note}</div>}
+      {streamUrl && <div className="display-stream-url">{streamUrl}</div>}
+
       {eew && (
         <div className="display-eew" role="alert">
           <div className="display-eew-head">緊急地震速報</div>
@@ -1127,6 +1217,16 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
             onClick={() => setVoice(v => !v)}
           >
             読み上げ{voice ? 'ON' : 'OFF'}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              void navigator.clipboard
+                ?.writeText(streamTitle(quakes, level, new Date()))
+                .catch(() => undefined);
+            }}
+          >
+            配信タイトルをコピー
           </button>
           <a href="#/broadcast">配信画面</a>
           <a href="#/">コンソールへ戻る</a>

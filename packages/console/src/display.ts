@@ -394,6 +394,8 @@ export function summarize(
   const alerts = events.filter(
     e =>
       e.status === 'active' &&
+      e.kind !== 'global-alert' &&
+      isJapanEvent(e) &&
       severityRankOf(e.severity) >= 3 &&
       nowMs - eventTime(e) < 24 * 3_600_000,
   );
@@ -521,6 +523,8 @@ export function alertList(events: EventDto[], nowMs: number): EventDto[] {
     .filter(
       e =>
         e.kind !== 'quake' &&
+        e.kind !== 'global-alert' &&
+        isJapanEvent(e) &&
         e.status === 'active' &&
         severityRankOf(e.severity) >= 2 &&
         nowMs - eventTime(e) < 24 * 3_600_000,
@@ -573,4 +577,80 @@ export function otherInfoList(events: EventDto[], nowMs: number): EventDto[] {
     })
     .sort((a, b) => eventTime(b) - eventTime(a))
     .slice(0, 8);
+}
+
+/**
+ * ------------------
+ * 総合警戒レベル。配信画面上部バーの色と表示に使う。
+ * ------------------
+ */
+export interface AlertLevel {
+  level: 'normal' | 'caution' | 'warning' | 'danger';
+  label: string;
+}
+
+/**
+ * ------------------------------------------------------------------
+ * 直近の事象から総合警戒レベルを決める。EEW・津波警報・震度5弱
+ * 以上は危険、震度4や重要度highは警戒、震度3や中重要度は注意。
+ * ------------------------------------------------------------------
+ */
+export function alertLevel(
+  events: EventDto[],
+  quakes: EventDto[],
+  nowMs: number,
+): AlertLevel {
+  const recent = (e: EventDto, hours: number) =>
+    nowMs - eventTime(e) < hours * 3_600_000;
+  const danger =
+    events.some(
+      e =>
+        e.status === 'active' &&
+        recent(e, 1) &&
+        (e.kind === 'eew' || e.severity === 'critical'),
+    ) ||
+    quakes.some(
+      q =>
+        recent(q, 3) &&
+        (intensityRank(q.maxIntensity) >= 4 || q.tsunamiStatus === 'warning'),
+    );
+  if (danger) return {level: 'danger', label: '危険・警戒中'};
+  const warning =
+    events.some(
+      e =>
+        e.status === 'active' &&
+        recent(e, 6) &&
+        severityRankOf(e.severity) >= 3,
+    ) || quakes.some(q => recent(q, 6) && intensityRank(q.maxIntensity) >= 3);
+  if (warning) return {level: 'warning', label: '警戒中'};
+  const caution =
+    events.some(
+      e =>
+        e.status === 'active' &&
+        recent(e, 6) &&
+        severityRankOf(e.severity) >= 2,
+    ) || quakes.some(q => recent(q, 6) && intensityRank(q.maxIntensity) >= 2);
+  if (caution) return {level: 'caution', label: '注意'};
+  return {level: 'normal', label: '平常監視中'};
+}
+
+/**
+ * ------------------------------------------------------------------
+ * 配信タイトル案。現在の状況から地震ライブらしい題名を作る。
+ * 配信者がコピーしてそのまま使える形にする。
+ * ------------------------------------------------------------------
+ */
+export function streamTitle(
+  quakes: EventDto[],
+  level: AlertLevel,
+  now: Date,
+): string {
+  const date = `${now.getMonth() + 1}/${now.getDate()}`;
+  const latest = quakes[0];
+  const latestText = latest
+    ? `最新地震 ${latest.region ?? latest.title}${
+        latest.maxIntensity ? ` 最大震度${latest.maxIntensity}` : ''
+      }`
+    : '地震・災害情報を常時監視';
+  return `【地震ライブ】${date} ATLAS 全情報源監視中｜${level.label}｜${latestText}`;
 }
