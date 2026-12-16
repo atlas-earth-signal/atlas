@@ -24,6 +24,8 @@ process, and npm workspaces.
   defaults), [docs/source-coverage.md](docs/source-coverage.md)
   (27 routes × 34 kinds, public visibility, public API surface),
   [docs/compat-api.md](docs/compat-api.md) (a2s-compatible `/v1/*`).
+- **Windows desktop**: [docs/windows-exe.md](docs/windows-exe.md)
+  (single-executable build, installer, tray, data folder).
 - **Operators**: [docs/operations.md](docs/operations.md) (startup,
   configuration, monitoring, backup/restore, troubleshooting),
   [docs/data-sources.md](docs/data-sources.md) (per-source
@@ -66,11 +68,15 @@ curl http://127.0.0.1:8787/api/v1/sources
 curl -N http://127.0.0.1:8787/api/v1/stream   # SSE
 ```
 
-There is no single-binary build: `npm run build` compiles the
+For servers, deploy the repository (or its build output plus
+`node_modules`) with Node >= 22: `npm run build` compiles the
 TypeScript with `tsc` and builds the console into
 `packages/console/dist`, which the Node process serves at runtime.
-Deploy the repository (or its build output plus `node_modules`)
-with Node >= 22.
+
+For Windows desktops there is also a single-executable build
+(`ATLAS.exe`, tray-resident, no Node.js install needed) and an
+installer; see [docs/windows-exe.md](docs/windows-exe.md).
+Build it with `npm run build:exe`.
 
 ## Configuration
 

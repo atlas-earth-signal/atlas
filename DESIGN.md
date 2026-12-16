@@ -14,7 +14,14 @@ change ledger. History lives in git.
   datastore. No PostgreSQL / Redis / Celery. Scheduling and the
   delivery queue run in-process with persisted state.
 - React + Vite console, built to `packages/console/dist` and served
-  by the same Node process. There is no single-binary build.
+  by the same Node process.
+- Windows single-executable distribution (`platform/windows/`,
+  docs/windows-exe.md): the same server bundle plus console assets
+  embedded in a Node.js SEA binary, tray-resident, data under
+  `%LOCALAPPDATA%\ATLAS`. The server core is unchanged; the desktop
+  entry (`packages/server/src/desktop-main.ts`) only prepares the
+  data folder / config file and bridges to the same env-var config.
+  PNG flash images fall back to SVG there (no native resvg).
 - Public-ready: no personal infrastructure data or secrets in the repo,
   safe defaults (loopback bind, delivery dry-run, opt-in destinations),
   MIT license.

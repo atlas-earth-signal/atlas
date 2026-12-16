@@ -22,10 +22,11 @@ npm start               # node で起動: サーバー + 取得 + 配信（既�
 - 停止は SIGINT / SIGTERM（Ctrl-C、`systemctl stop` 等）。進行中の
   取得・配信を最大10秒待ってから終了する。配信待ちジョブは SQLite に
   残り、次回起動時に再開される。
-- 単一バイナリ配布はしない。`npm run build` の成果物（tsc 出力と
+- サーバー配置は `npm run build` の成果物（tsc 出力と
   `packages/console/dist`）をリポジトリ／`node_modules` ごと配置し、
-  Node で起動する。PNG 速報画像の任意依存 `@resvg/resvg-js` が
-  無い場合は SVG にフォールバックする。
+  Node で起動する。Windows デスクトップ向けには単体実行ファイル版
+  （[windows-exe.md](windows-exe.md)）もある。PNG 速報画像の
+  任意依存 `@resvg/resvg-js` が無い場合は SVG にフォールバックする。
 
 systemd で常駐させる場合の例（パスとユーザーは環境に合わせる）:
 

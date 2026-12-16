@@ -1,0 +1,103 @@
+# ------------------
+# Windows 単体実行ファイル（ATLAS.exe / ATLAS-CLI.exe）と
+# インストーラーのビルド＋実機スモークテスト。
+# タグ v* を付けたときだけ GitHub Release へ添付する。
+# ------------------
+name: Windows exe
+permissions:
+  contents: read
+concurrency:
+  group: windows-exe-${{ github.ref }}
+  cancel-in-progress: true
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build:exe
+      # ------------------
+      # 実機スモーク: バージョン表示、背景起動、死活確認、
+      # コンソール配信、情報源一覧、停止までを通す。
+      # ------------------
+      - name: Smoke test ATLAS.exe
+        shell: pwsh
+        run: |
+          $dataDir = Join-Path $env:RUNNER_TEMP "atlas-data"
+          .\dist-exe\ATLAS-CLI.exe --version
+          if ($LASTEXITCODE -ne 0) { throw "version failed" }
+          $proc = Start-Process .\dist-exe\ATLAS.exe `
+            -ArgumentList "--background","--data-dir",$dataDir,"--port","18787" `
+            -PassThru
+          try {
+            $ok = $false
+            foreach ($i in 1..60) {
+              try {
+                $health = Invoke-RestMethod "http://127.0.0.1:18787/healthz" -TimeoutSec 2
+                if ($health.status -eq "ok") { $ok = $true; break }
+              } catch { Start-Sleep -Milliseconds 500 }
+            }
+            if (-not $ok) { throw "healthz did not become ok" }
+            $console = Invoke-WebRequest "http://127.0.0.1:18787/" -TimeoutSec 5
+            if ($console.Content -notmatch "ATLAS Console") { throw "console not served" }
+            $sources = Invoke-RestMethod "http://127.0.0.1:18787/api/v1/sources" -TimeoutSec 5
+            if ($sources.items.Count -lt 19) { throw "sources missing" }
+            Write-Host "sources: $($sources.items.Count)"
+          } finally {
+            .\dist-exe\ATLAS-CLI.exe --stop --data-dir $dataDir --port 18787
+            Start-Sleep -Seconds 2
+            if (-not $proc.HasExited) { Stop-Process -Id $proc.Id -Force }
+          }
+      - name: Build installer
+        shell: pwsh
+        run: |
+          if (-not (Get-Command iscc -ErrorAction SilentlyContinue)) {
+            choco install innosetup -y --no-progress
+          }
+          .\platform\windows\build-installer.bat
+          if ($LASTEXITCODE -ne 0) { throw "installer build failed" }
+      - name: Checksums
+        shell: pwsh
+        run: |
+          Get-ChildItem dist-exe\*.exe | ForEach-Object {
+            $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
+            "$hash  $($_.Name)" | Tee-Object -Append dist-exe\SHA256SUMS.txt
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: atlas-windows-exe
+          path: |
+            dist-exe/ATLAS.exe
+            dist-exe/ATLAS-CLI.exe
+            dist-exe/ATLAS-Setup-*.exe
+            dist-exe/SHA256SUMS.txt
+          if-no-files-found: error
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: atlas-windows-exe
+          path: dist-exe
+      - name: Attach to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+            || gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+                 --title "ATLAS $GITHUB_REF_NAME" --generate-notes
+          gh release upload "$GITHUB_REF_NAME" dist-exe/* \
+            --repo "$GITHUB_REPOSITORY" --clobber

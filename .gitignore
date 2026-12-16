@@ -12,3 +12,8 @@ coverage/
 .DS_Store
 flash-qa-out/
 *.db.lock
+
+# ------------------
+# 単体実行ファイルのビルド成果物
+# ------------------
+dist-exe/

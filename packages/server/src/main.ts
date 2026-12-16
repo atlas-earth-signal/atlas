@@ -44,9 +44,15 @@ async function main(): Promise<void> {
     }
     failStartup('設定の読み取りに失敗しました', [safeErrorMessage(err)]);
   }
-  const consoleDir = fileURLToPath(
-    new URL('../../console/dist', import.meta.url),
-  );
+  /* ------------------
+     コンソール静的ファイルの場所。通常はリポジトリ内の
+     packages/console/dist。単体実行ファイル配布では実行ファイル内に
+     同梱したコンソールをデータフォルダへ展開し、その場所を
+     ATLAS_CONSOLE_DIR で渡す（import.meta.url からは辿れないため）。
+     ------------------ */
+  const consoleDir =
+    process.env.ATLAS_CONSOLE_DIR?.trim() ||
+    fileURLToPath(new URL('../../console/dist', import.meta.url));
   const check = validateStartup(process.env, config, {consoleDir});
   for (const warning of check.warnings) logger.warn(warning, {});
   if (check.errors.length) {

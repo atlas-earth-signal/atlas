@@ -2,8 +2,11 @@
   "description": "ATLAS — disaster and infrastructure information aggregation and alerting (TypeScript + Node.js)",
   "devDependencies": {
     "@types/node": "^24.0.0",
+    "esbuild": "^0.28.2",
     "expect": "^30.5.2",
     "gts": "^7.0.0",
+    "postject": "^1.0.0-alpha.6",
+    "resedit": "^3.1.1",
     "typescript": "^5.9.3"
   },
   "engines": {
@@ -18,6 +21,8 @@
     "build": "npm run build:console && npm run build:server",
     "build:console": "npm run build -w @atlas/console",
     "build:server": "npm run build -w @atlas/core && npm run build -w @atlas/ingest && npm run build -w @atlas/delivery && npm run build -w @atlas/server",
+    "build:exe": "node platform/windows/build-exe.mjs",
+    "build:exe:linux": "node platform/windows/build-exe.mjs --target linux-x64",
     "check-boundaries": "node scripts/check-boundaries.ts",
     "check-public": "bash scripts/check-public.sh",
     "dev": "npm run build:server && node packages/server/dist/main.js",

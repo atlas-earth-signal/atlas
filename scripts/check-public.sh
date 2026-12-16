@@ -78,6 +78,7 @@ for pat in "${patterns[@]}"; do
   hits="$(grep -RIlE \
       --exclude-dir=node_modules \
       --exclude-dir=dist \
+      --exclude-dir=dist-exe \
       --exclude-dir=.git \
       --exclude=.git \
       --exclude=package-lock.json \

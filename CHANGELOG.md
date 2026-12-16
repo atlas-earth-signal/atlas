@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- Windows single-executable platform: `ATLAS.exe` (tray-resident,
+  opens the console, high-severity tray notifications, login
+  auto-start) and `ATLAS-CLI.exe`, plus an Inno Setup installer.
+  Data and config live under `%LOCALAPPDATA%\ATLAS`; safe defaults
+  (loopback, delivery dry-run) are unchanged. See
+  docs/windows-exe.md.
+- `ATLAS_CONSOLE_DIR` overrides the console static-file directory
+  (used by the single-executable build).
+
 ## 0.1.0
 
 Initial release.
