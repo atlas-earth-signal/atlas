@@ -42,6 +42,6 @@ cd platform/android && npm ci && npx cap sync android
 cd android && ./gradlew assembleDebug
 ```
 
-成果物は
+署名は固定のデバッグ鍵（`platform/android/android/atlas-debug.keystore`）で、上書きインストールできます。成果物は
 `platform/android/android/app/build/outputs/apk/debug/app-debug.apk`
 です。ストア配布用のリリース署名は未設定です。
