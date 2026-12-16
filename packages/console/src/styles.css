@@ -869,3 +869,11 @@ body {
 .display-root.layout-vertical .display-broadcast-clock { margin-left: 0; }
 .display-root.layout-vertical .display-side { width: auto; }
 .display-root.layout-vertical .display-side { max-width: none; flex-basis: auto; }
+
+/*
+ * ------------------
+ * 左下注記（免責文と地図出典）が重ならないよう、配信画面では
+ * 案内行とティッカーの高さ分だけ免責文を持ち上げる
+ * ------------------
+ */
+.display-root.broadcast .display-disclaimer { bottom: 14.5vmin; }
