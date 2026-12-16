@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.1.0
+
+Initial release.
 
 - Windows single-executable platform: `ATLAS.exe` (tray-resident,
   opens the console, high-severity tray notifications, login
@@ -23,10 +25,6 @@
   alert list, per-point intensities), map zoom rotation, quake
   telops, hourly time signals, keyboard controls, URL parameters
   (`voice`/`sound`/`rotate`) and `demo=eew|quake` test displays.
-
-## 0.1.0
-
-Initial release.
 
 - Aggregation of disaster and infrastructure information from 27
   source routes into a single normalized event model (34 kinds),
