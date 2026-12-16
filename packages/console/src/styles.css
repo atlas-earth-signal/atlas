@@ -915,3 +915,17 @@ body {
 }
 .studio-note { grid-column: 1 / -1; color: #9fc3e8; font-size: 1.6vmin; margin: 0; }
 .studio-log { font-size: 1.7vmin; color: #c8dcf0; display: flex; flex-direction: column; gap: 0.3vmin; }
+
+/*
+ * ------------------
+ * 細部改善: はみ出し・折り返し・省略の統一
+ * ------------------
+ */
+.display-controls { left: 1.6vmin; }
+.display-controls button, .display-controls a { white-space: nowrap; }
+.display-panel-tabs button { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.display-latest-head span:last-child { text-align: right; white-space: nowrap; }
+.display-quake-meta { flex-wrap: wrap; row-gap: 0; }
+.display-quake-region { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.display-legend { flex-wrap: wrap; justify-content: flex-end; max-width: 92%; }
+.display-map-note { max-width: 60%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

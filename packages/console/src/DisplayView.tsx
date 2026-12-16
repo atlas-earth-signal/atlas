@@ -1285,12 +1285,13 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
               </>
             ) : (
               <>
-                {INTENSITY_ORDER.map(scale => (
-                  <span key={scale}>
-                    <i style={{background: INTENSITY_COLORS[scale]}} />
-                    {INTENSITY_LABELS[scale]}
-                  </span>
-                ))}
+                {(mapLayer === 'quake' || mapLayer === 'alert') &&
+                  INTENSITY_ORDER.map(scale => (
+                    <span key={scale}>
+                      <i style={{background: INTENSITY_COLORS[scale]}} />
+                      {INTENSITY_LABELS[scale]}
+                    </span>
+                  ))}
                 <span className="display-legend-note">
                   {mapLayer === 'quake'
                     ? '震度'
@@ -1307,9 +1308,11 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
           </div>
           <div className="display-map-note">
             地図データ: Natural Earth
-            {mapQuake
+            {mapLayer === 'quake' && mapQuake
               ? ` / ${mapQuake.region ?? mapQuake.title}の震度分布`
-              : ''}
+              : mapLayer !== 'quake'
+                ? ` / ${MAP_LAYER_LABEL[mapLayer]}`
+                : ''}
           </div>
           {focus && focus.kind !== 'quake' && (
             <div className="display-focus">
