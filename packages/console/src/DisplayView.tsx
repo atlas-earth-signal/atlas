@@ -692,10 +692,9 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
             e.status === 'active' &&
             typeof e.latitude === 'number' &&
             typeof e.longitude === 'number' &&
-            (e.kind === 'global-alert' ||
-              (e.kind === 'quake' &&
-                !isJapanEvent(e) &&
-                (e.magnitude ?? 0) >= 4.5)),
+            e.kind === 'quake' &&
+            !isJapanEvent(e) &&
+            (e.magnitude ?? 0) >= 4.5,
         )
         .sort((a, b) => (b.magnitude ?? 0) - (a.magnitude ?? 0))
         .slice(0, 80);
@@ -1152,75 +1151,78 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
                 </g>
               );
             })}
-            {quakes
-              .filter(
-                q =>
-                  q.id !== mapQuake?.id &&
-                  typeof q.latitude === 'number' &&
-                  typeof q.longitude === 'number' &&
-                  q.latitude >= range.minLat &&
-                  q.latitude <= range.maxLat &&
-                  q.longitude >= range.minLon &&
-                  q.longitude <= range.maxLon,
-              )
-              .map(q => {
-                const p = project(q.longitude!, q.latitude!);
-                const r =
-                  typeof q.magnitude === 'number'
-                    ? Math.max(3, Math.min(11, q.magnitude * 1.7))
-                    : 4;
+            {mapLayer !== 'world' &&
+              quakes
+                .filter(
+                  q =>
+                    q.id !== mapQuake?.id &&
+                    typeof q.latitude === 'number' &&
+                    typeof q.longitude === 'number' &&
+                    q.latitude >= range.minLat &&
+                    q.latitude <= range.maxLat &&
+                    q.longitude >= range.minLon &&
+                    q.longitude <= range.maxLon,
+                )
+                .map(q => {
+                  const p = project(q.longitude!, q.latitude!);
+                  const r =
+                    typeof q.magnitude === 'number'
+                      ? Math.max(3, Math.min(11, q.magnitude * 1.7))
+                      : 4;
+                  return (
+                    <circle
+                      key={`past-${q.id}`}
+                      cx={p.x}
+                      cy={p.y}
+                      r={r}
+                      fill="#ffb74d"
+                      fillOpacity={0.55}
+                      stroke="#ffffff"
+                      strokeWidth={1}
+                    >
+                      <title>{q.title}</title>
+                    </circle>
+                  );
+                })}
+            {mapLayer !== 'world' &&
+              markers.map(e => {
+                const p = project(e.longitude!, e.latitude!);
+                const isFocus = focus?.id === e.id;
                 return (
                   <circle
-                    key={`past-${q.id}`}
+                    key={e.id}
                     cx={p.x}
                     cy={p.y}
-                    r={r}
-                    fill="#ffb74d"
-                    fillOpacity={0.55}
+                    r={isFocus ? 10 : 6}
+                    fill={SEVERITY_COLOR[e.severity] ?? '#4da3ff'}
+                    fillOpacity={0.85}
                     stroke="#ffffff"
-                    strokeWidth={1}
+                    strokeWidth={isFocus ? 3 : 1.4}
                   >
-                    <title>{q.title}</title>
+                    <title>{e.title}</title>
                   </circle>
                 );
               })}
-            {markers.map(e => {
-              const p = project(e.longitude!, e.latitude!);
-              const isFocus = focus?.id === e.id;
-              return (
-                <circle
-                  key={e.id}
-                  cx={p.x}
-                  cy={p.y}
-                  r={isFocus ? 10 : 6}
-                  fill={SEVERITY_COLOR[e.severity] ?? '#4da3ff'}
-                  fillOpacity={0.85}
-                  stroke="#ffffff"
-                  strokeWidth={isFocus ? 3 : 1.4}
-                >
-                  <title>{e.title}</title>
-                </circle>
-              );
-            })}
-            {[...intensityByPref.entries()].map(([pref, scale]) => {
-              const label = prefLabels.get(pref);
-              if (!label) return null;
-              const p = project(label[0], label[1]);
-              return (
-                <g key={pref} className="display-shindo-badge">
-                  <rect
-                    x={p.x - (INTENSITY_LABELS[scale]!.length > 1 ? 26 : 17)}
-                    y={p.y - 17}
-                    width={INTENSITY_LABELS[scale]!.length > 1 ? 52 : 34}
-                    height={34}
-                    rx={5}
-                  />
-                  <text x={p.x} y={p.y + 8} textAnchor="middle">
-                    {INTENSITY_LABELS[scale]}
-                  </text>
-                </g>
-              );
-            })}
+            {mapLayer !== 'world' &&
+              [...intensityByPref.entries()].map(([pref, scale]) => {
+                const label = prefLabels.get(pref);
+                if (!label) return null;
+                const p = project(label[0], label[1]);
+                return (
+                  <g key={pref} className="display-shindo-badge">
+                    <rect
+                      x={p.x - (INTENSITY_LABELS[scale]!.length > 1 ? 26 : 17)}
+                      y={p.y - 17}
+                      width={INTENSITY_LABELS[scale]!.length > 1 ? 52 : 34}
+                      height={34}
+                      rx={5}
+                    />
+                    <text x={p.x} y={p.y + 8} textAnchor="middle">
+                      {INTENSITY_LABELS[scale]}
+                    </text>
+                  </g>
+                );
+              })}
             {range.maxLon - range.minLon < 13 &&
               prefPaths.map(pref => {
                 const pt = project(pref.label[0], pref.label[1]);
@@ -1239,7 +1241,7 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
                   </text>
                 );
               })}
-            {epicenter && (
+            {mapLayer !== 'world' && epicenter && (
               <g className="display-epicenter">
                 <circle
                   className="display-epicenter-wave"
