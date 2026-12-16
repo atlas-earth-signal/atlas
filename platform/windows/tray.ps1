@@ -41,6 +41,12 @@ $menu = New-Object System.Windows.Forms.ContextMenuStrip
 $itemOpen = $menu.Items.Add("コンソールを開く")
 $itemOpen.Add_Click({ Open-Console })
 
+$itemDisplay = $menu.Items.Add("常時表示モードを開く")
+$itemDisplay.Add_Click({ Start-Process "$consoleUrl#/display" })
+
+$itemBroadcast = $menu.Items.Add("配信画面を開く (OBS用)")
+$itemBroadcast.Add_Click({ Start-Process "$consoleUrl#/broadcast" })
+
 $itemConfig = $menu.Items.Add("設定ファイルを開く (atlas.env)")
 $itemConfig.Add_Click({
     Start-Process notepad.exe (Join-Path $DataDir "atlas.env")

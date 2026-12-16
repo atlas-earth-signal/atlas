@@ -34,6 +34,13 @@ describe('desktop args', () => {
     expect(args.dataDir).toBe('C:\\ATLAS data');
   });
 
+  test('--display opens the always-on display mode', () => {
+    const args = parseDesktopArgs(['--background', '--display']);
+    expect(args.display).toBe(true);
+    expect(args.openBrowser).toBe(true);
+    expect(parseDesktopArgs([]).display).toBe(false);
+  });
+
   test('unknown args and bad ports are errors, not silent ignores', () => {
     expect(parseDesktopArgs(['--nope']).errors.length).toBe(1);
     expect(parseDesktopArgs(['--port', '0']).errors.length).toBe(1);

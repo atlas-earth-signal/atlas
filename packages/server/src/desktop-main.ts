@@ -506,6 +506,11 @@ async function desktopMain(): Promise<void> {
   mkdirSync(dataDir, {recursive: true});
   const {port, errors} = loadConfig(dataDir, args);
   const consoleUrl = `http://127.0.0.1:${port}/`;
+  const openUrl = args.broadcast
+    ? `${consoleUrl}#/broadcast`
+    : args.display
+      ? `${consoleUrl}#/display`
+      : consoleUrl;
   const pidRecord = readPidRecord(dataDir);
   const running =
     (await checkHealth(port)) ||
@@ -546,7 +551,7 @@ async function desktopMain(): Promise<void> {
 
   if (running) {
     console.log(`ATLAS は既に起動中です: ${consoleUrl}`);
-    if (args.openBrowser) openBrowser(consoleUrl);
+    if (args.openBrowser) openBrowser(openUrl);
     return;
   }
 
@@ -619,8 +624,8 @@ async function desktopMain(): Promise<void> {
     void (async () => {
       for (let i = 0; i < 60; i++) {
         if (await checkHealth(port)) {
-          console.log(`コンソールを開きます: ${consoleUrl}`);
-          openBrowser(consoleUrl);
+          console.log(`コンソールを開きます: ${openUrl}`);
+          openBrowser(openUrl);
           return;
         }
         await new Promise(r => setTimeout(r, 500));

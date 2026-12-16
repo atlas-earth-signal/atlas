@@ -5,6 +5,7 @@ import {
   canonicalKind,
   contentHash,
   decideTransition,
+  JP_PREFECTURES,
   decodeArchiveCursor,
   DELIVERY_DECISION_KINDS,
   fingerprint,
@@ -602,6 +603,7 @@ export function createApp(deps: AppDeps) {
     '/api/v1/sources',
     '/api/v1/stream',
     '/api/v1/console-config',
+    '/api/v1/console-geo',
   ]);
   function isPublicSurface(path: string): boolean {
     return (
@@ -735,6 +737,21 @@ export function createApp(deps: AppDeps) {
                   }
                 : null,
             },
+          },
+          config.publicCacheMaxAgeSec,
+        );
+      }
+      if (path === '/api/v1/console-geo' && req.method === 'GET') {
+        // ----------------------------------------------------------
+        // 常時表示モードの震度分布図用に、都道府県形状（Natural Earth、
+        // パブリックドメイン）をそのまま渡す。コンソールはパッケージ
+        // 境界の都合で @atlas/core を直接読めないため、HTTPで配る。
+        // ----------------------------------------------------------
+        return cachedJson(
+          req,
+          {
+            prefectures: JP_PREFECTURES,
+            attribution: '地図データ: Natural Earth',
           },
           config.publicCacheMaxAgeSec,
         );
@@ -1555,7 +1572,7 @@ export function createApp(deps: AppDeps) {
       // -------------------------------------------------------------
       const knownRoute =
         path === '/healthz' ||
-        /^\/api\/v1\/(events|archive|sources|deliveries|delivery-decisions|approvals|raw-payloads|stream|console-config|ops\/status|discord\/interactions)$/.test(
+        /^\/api\/v1\/(events|archive|sources|deliveries|delivery-decisions|approvals|raw-payloads|stream|console-config|console-geo|ops\/status|discord\/interactions)$/.test(
           path,
         ) ||
         /^\/api\/v1\/(approvals\/[^/]+\/(approve|reject)|raw-payloads\/[^/]+\/reprocess|events\/[^/]+\/image\.(svg|png))$/.test(

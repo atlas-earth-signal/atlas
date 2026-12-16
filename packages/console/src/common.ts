@@ -194,6 +194,29 @@ export interface EventDto {
   magnitudeType?: string | null;
   reviewStatus?: string | null;
   sourceUpdatedAt?: string | null;
+  /**
+   * ------------------
+   * 最大震度の表示ラベル（"1"〜"7"、"5弱"等）。無い場合はnull。
+   * ------------------
+   */
+  maxIntensity?: string | null;
+  /**
+   * ------------------
+   * 津波区分キー（none / checking / watch / warning等）。
+   * ------------------
+   */
+  tsunamiStatus?: string | null;
+  /**
+   * ------------------
+   * 観測点・細分区域ごとの震度。常時表示の震度分布図に使う。
+   * ------------------
+   */
+  intensityPoints?: {
+    pref: string;
+    addr: string;
+    scale: string;
+    isArea: boolean;
+  }[];
   depthKm?: number | null;
   latitude: number | null;
   longitude: number | null;

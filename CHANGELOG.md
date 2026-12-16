@@ -10,6 +10,15 @@
   docs/windows-exe.md.
 - `ATLAS_CONSOLE_DIR` overrides the console static-file directory
   (used by the single-executable build).
+- Always-on display mode (`#/display`, `ATLAS.exe --display`, tray
+  menu): a fullscreen projector view that watches every source and
+  kind, auto-focuses the most important recent event, shows the
+  latest quake intensity distribution, a situation summary, source
+  health, a quake list and an all-kinds ticker, with optional
+  speech announcements for new high-severity events. The
+  `#/broadcast` variant (`ATLAS.exe --broadcast`) is a 16:9
+  OBS browser-source layout for earthquake livestreaming, with
+  alert sounds and a full-screen EEW overlay.
 
 ## 0.1.0
 

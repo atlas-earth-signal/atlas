@@ -872,4 +872,17 @@ describe('delivery-decision SSE wiring', () => {
     expect(JSON.stringify(body)).not.toContain('t'.repeat(20));
     store.close();
   });
+  test('console-geo exposes prefecture shapes for the display mode', async () => {
+    const {app, store} = setup({});
+    const res = await app.handle(new Request('http://x/api/v1/console-geo'));
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      prefectures: {name: string; label: number[]; rings: string}[];
+      attribution: string;
+    };
+    expect(body.prefectures.length).toBe(47);
+    expect(body.prefectures.map(p => p.name)).toContain('熊本県');
+    expect(body.attribution).toContain('Natural Earth');
+    store.close();
+  });
 });

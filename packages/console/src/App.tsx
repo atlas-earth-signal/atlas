@@ -1,5 +1,6 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {DeliveryView} from './DeliveryView.tsx';
+import {DisplayView} from './DisplayView.tsx';
 import {MapView} from './MapView.tsx';
 import {ArchiveView} from './ArchiveView.tsx';
 import {ApprovalsView} from './ApprovalsView.tsx';
@@ -47,10 +48,18 @@ function dateText(iso: string): string {
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleString('ja-JP');
 }
 
-type Tab = 'overview' | 'map' | 'archive' | 'approvals' | 'delivery';
+type Tab =
+  | 'overview'
+  | 'display'
+  | 'broadcast'
+  | 'map'
+  | 'archive'
+  | 'approvals'
+  | 'delivery';
 
 const TABS: {id: Tab; hash: string; label: string}[] = [
   {id: 'overview', hash: '#/', label: '概要'},
+  {id: 'display', hash: '#/display', label: '常時表示'},
   {id: 'map', hash: '#/map', label: '地図'},
   {id: 'archive', hash: '#/archive', label: 'アーカイブ'},
   {id: 'approvals', hash: '#/approvals', label: '承認'},
@@ -58,12 +67,16 @@ const TABS: {id: Tab; hash: string; label: string}[] = [
 ];
 
 function tabFromHash(): Tab {
+  /* ------------------
+     配信画面はタブには出さず、URL直接指定（OBSブラウザソース）専用。
+     ------------------ */
+  if (window.location.hash === '#/broadcast') return 'broadcast';
   return TABS.find(t => t.hash === window.location.hash)?.id ?? 'overview';
 }
 
 /**
  * ------------------
- * コンソールのルート。概要・地図・アーカイブ・承認・配信判定のタブを切り替える。
+ * コンソールのルート。概要・常時表示・地図・アーカイブ・承認・配信判定のタブを切り替える。
  * ------------------
  */
 export function App() {
@@ -152,6 +165,13 @@ export function App() {
     () => new Map(sources.map(s => [s.id, s.displayName])),
     [sources],
   );
+
+  /* ------------------
+     常時表示は投影専用の全画面レイアウトで、通常の見出しや
+     タブは出さない（戻る導線は画面内の操作ボタンに置く）。
+     ------------------ */
+  if (tab === 'display') return <DisplayView />;
+  if (tab === 'broadcast') return <DisplayView broadcast />;
 
   return (
     <div className="layout">

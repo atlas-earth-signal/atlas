@@ -1,0 +1,467 @@
+/* ==============================
+   常時表示モード（純粋ヘルパー）
+   ============================== */
+/* ------------------
+   プロジェクター等への常時表示向け。全情報源・全種別を監視し、
+   注目すべき事象へ自動で焦点を合わせ、状況を文章で要約する
+   「自律監視」画面の判断材料をここで作る。Reactには依存しない。
+   ------------------ */
+import type {EventDto} from './common.ts';
+
+/**
+ * ------------------
+ * 震度クラスの弱い順。色とラベルは速報カード・分布図と揃える。
+ * ------------------
+ */
+export const INTENSITY_ORDER = [
+  '1',
+  '2',
+  '3',
+  '4',
+  '5-',
+  '5+',
+  '6-',
+  '6+',
+  '7',
+] as const;
+
+/**
+ * ------------------
+ * 震度分布図の塗り色（delivery の DISTRIBUTION_COLORS と同値）。
+ * ------------------
+ */
+export const INTENSITY_COLORS: Record<string, string> = {
+  '1': '#9aa5b1',
+  '2': '#5b9bd5',
+  '3': '#70ad47',
+  '4': '#ffd966',
+  '5-': '#ed7d31',
+  '5+': '#e5484d',
+  '6-': '#c00000',
+  '6+': '#7030a0',
+  '7': '#b40068',
+};
+
+/**
+ * ------------------
+ * 震度クラスキーから表示ラベルへの対応。
+ * ------------------
+ */
+export const INTENSITY_LABELS: Record<string, string> = {
+  '1': '1',
+  '2': '2',
+  '3': '3',
+  '4': '4',
+  '5-': '5弱',
+  '5+': '5強',
+  '6-': '6弱',
+  '6+': '6強',
+  '7': '7',
+};
+
+const INTENSITY_ALIASES: Record<string, string> = {
+  '5弱': '5-',
+  '5強': '5+',
+  '6弱': '6-',
+  '6強': '6+',
+};
+
+/**
+ * ------------------
+ * 震度表記（"5弱" / "5-"）をクラスキーへ正規化する。不明はnull。
+ * ------------------
+ */
+export function intensityKey(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const key = Object.hasOwn(INTENSITY_ALIASES, value)
+    ? INTENSITY_ALIASES[value]!
+    : value;
+  return Object.hasOwn(INTENSITY_LABELS, key) ? key : null;
+}
+
+/**
+ * ------------------
+ * 震度の強さ（弱い順の添字）。不明は -1。
+ * ------------------
+ */
+export function intensityRank(value: string | null | undefined): number {
+  const key = intensityKey(value);
+  return key ? (INTENSITY_ORDER as readonly string[]).indexOf(key) : -1;
+}
+
+/**
+ * ------------------
+ * 津波区分の日本語表示。
+ * ------------------
+ */
+export const TSUNAMI_LABEL: Record<string, string> = {
+  none: '津波の心配はありません',
+  unknown: '津波については不明です',
+  checking: '津波を調査中です',
+  'non-effective': '若干の海面変動が予想されます',
+  watch: '津波注意報が発表されています',
+  warning: '津波警報が発表されています',
+};
+
+/**
+ * ------------------
+ * 種別の日本語表示（常時表示の要約・ティッカー用）。
+ * ------------------
+ */
+export const KIND_LABEL: Record<string, string> = {
+  quake: '地震',
+  eew: '緊急地震速報',
+  tsunami: '津波',
+  warning: '気象警報・注意報',
+  typhoon: '台風',
+  flood: '洪水',
+  sediment: '土砂災害',
+  tornado: '竜巻',
+  'record-rain': '記録的短時間大雨',
+  'linear-rain': '線状降水帯',
+  volcano: '火山',
+  river: '河川',
+  dam: 'ダム',
+  heat: '熱中症',
+  evacuation: '避難情報',
+  'quake-advisory': '地震関連情報',
+  'weather-info': '気象情報',
+  'power-outage': '停電',
+  'telecom-outage': '通信障害',
+  tide: '潮位',
+  lightning: '雷',
+  'fdma-report': '消防庁情報',
+  'marine-warning': '海上警報',
+  'marine-forecast': '海上予報',
+  forecast: '天気予報',
+  outlook: '天候見通し',
+  'road-closure': '道路通行止め',
+  userquake: '地震感知',
+  'hazard-risk': '危険度分布',
+  'air-quality': '大気質',
+  'traffic-anomaly': '交通異常',
+  wave: '波浪',
+  'global-alert': '海外災害',
+  'tide-info': '潮位情報',
+};
+
+const SEVERITY_RANK: Record<string, number> = {
+  info: 0,
+  low: 1,
+  medium: 2,
+  high: 3,
+  critical: 4,
+};
+
+/**
+ * ------------------
+ * 重要度の強さ。不明は情報扱い。
+ * ------------------
+ */
+export function severityRankOf(severity: string): number {
+  return Object.hasOwn(SEVERITY_RANK, severity) ? SEVERITY_RANK[severity]! : 0;
+}
+
+function eventTime(e: EventDto): number {
+  const t = e.occurredAt ? Date.parse(e.occurredAt) : NaN;
+  return Number.isFinite(t) ? t : -Infinity;
+}
+
+/**
+ * ------------------------------------------------------------------
+ * 同じ地震を複数経路が報じた重複を束ねる。発生分・震源地名・
+ * マグニチュード（小数1桁）が同じものは同一とみなし、観測点別
+ * 震度を持つ報、最大震度を持つ報の順に代表を選ぶ。新しい順に返す。
+ * ------------------------------------------------------------------
+ */
+export function dedupeQuakes(events: EventDto[]): EventDto[] {
+  const quakes = events.filter(e => e.kind === 'quake');
+  const groups = new Map<string, EventDto>();
+  const score = (e: EventDto) =>
+    (e.intensityPoints?.length ? 4 : 0) +
+    (e.maxIntensity ? 2 : 0) +
+    (typeof e.magnitude === 'number' ? 1 : 0);
+  for (const e of quakes) {
+    const t = eventTime(e);
+    const minute = Number.isFinite(t) ? Math.floor(t / 60_000) : 'x';
+    const mag = typeof e.magnitude === 'number' ? e.magnitude.toFixed(1) : 'x';
+    const key = `${minute}|${e.region ?? e.title}|${mag}`;
+    const current = groups.get(key);
+    if (!current || score(e) > score(current)) groups.set(key, e);
+  }
+  return [...groups.values()].sort((a, b) => eventTime(b) - eventTime(a));
+}
+
+/**
+ * ------------------------------------------------------------------
+ * 日本周辺の事象か。常時表示・配信画面は日本の地震を主役にするため、
+ * 海外地震（USGS等）は震度情報があるか大規模な場合だけ扱い、
+ * 通常は日本周辺の地震を最新・リストに使う。位置が無いものは
+ * 震度情報の有無で判断する。
+ * ------------------------------------------------------------------
+ */
+export function isJapanEvent(e: EventDto): boolean {
+  if (e.intensityPoints?.length || e.maxIntensity) return true;
+  if (
+    typeof e.latitude === 'number' &&
+    typeof e.longitude === 'number' &&
+    Number.isFinite(e.latitude) &&
+    Number.isFinite(e.longitude)
+  ) {
+    return (
+      e.latitude >= 20 &&
+      e.latitude <= 50 &&
+      e.longitude >= 122 &&
+      e.longitude <= 152
+    );
+  }
+  /* ------------------
+     位置が無い警報・注意報等は国内情報として扱う。
+     ------------------ */
+  return true;
+}
+
+/**
+ * ------------------
+ * 都道府県ごとの最大震度（クラスキー）。震度分布図の塗り分け用。
+ * ------------------
+ */
+export function prefIntensity(e: EventDto | null): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const point of e?.intensityPoints ?? []) {
+    const key = intensityKey(point.scale);
+    if (!key) continue;
+    const current = out.get(point.pref);
+    if (!current || intensityRank(key) > intensityRank(current)) {
+      out.set(point.pref, key);
+    }
+  }
+  return out;
+}
+
+/**
+ * ------------------
+ * 地図の表示範囲（経緯度）。
+ * ------------------
+ */
+export interface DisplayRange {
+  minLon: number;
+  maxLon: number;
+  minLat: number;
+  maxLat: number;
+}
+
+/**
+ * ------------------
+ * 全国表示の既定範囲（沖縄〜北海道）。
+ * ------------------
+ */
+export const JAPAN_RANGE: DisplayRange = {
+  minLon: 128.5,
+  maxLon: 146.5,
+  minLat: 30.5,
+  maxLat: 45.8,
+};
+
+/**
+ * ------------------------------------------------------------------
+ * 焦点イベントへ地図を寄せる範囲。震度観測県のラベル位置と震源を
+ * 包み、最小の広がりを確保して余白を付ける。位置情報が無ければ
+ * 全国表示へ倒す。
+ * ------------------------------------------------------------------
+ */
+export function fitRange(
+  focus: EventDto | null,
+  prefLabels: Map<string, [number, number]>,
+): DisplayRange {
+  if (!focus) return JAPAN_RANGE;
+  const points: [number, number][] = [];
+  if (
+    typeof focus.latitude === 'number' &&
+    typeof focus.longitude === 'number' &&
+    Number.isFinite(focus.latitude) &&
+    Number.isFinite(focus.longitude)
+  ) {
+    points.push([focus.longitude, focus.latitude]);
+  }
+  for (const pref of prefIntensity(focus).keys()) {
+    const label = prefLabels.get(pref);
+    if (label) points.push(label);
+  }
+  if (!points.length) return JAPAN_RANGE;
+  let minLon = Math.min(...points.map(p => p[0]));
+  let maxLon = Math.max(...points.map(p => p[0]));
+  let minLat = Math.min(...points.map(p => p[1]));
+  let maxLat = Math.max(...points.map(p => p[1]));
+  /* ------------------
+     最小の広がり: 近すぎるズームで周辺が見えなくならないようにする。
+     ------------------ */
+  const minLonSpan = 5.5;
+  const minLatSpan = 4.2;
+  if (maxLon - minLon < minLonSpan) {
+    const c = (minLon + maxLon) / 2;
+    minLon = c - minLonSpan / 2;
+    maxLon = c + minLonSpan / 2;
+  }
+  if (maxLat - minLat < minLatSpan) {
+    const c = (minLat + maxLat) / 2;
+    minLat = c - minLatSpan / 2;
+    maxLat = c + minLatSpan / 2;
+  }
+  const padLon = (maxLon - minLon) * 0.12;
+  const padLat = (maxLat - minLat) * 0.12;
+  return {
+    minLon: minLon - padLon,
+    maxLon: maxLon + padLon,
+    minLat: minLat - padLat,
+    maxLat: maxLat + padLat,
+  };
+}
+
+/**
+ * ------------------------------------------------------------------
+ * 自律監視の焦点選定。直近6時間で最も重要度の高い有効イベントを
+ * 優先し、同点は新しい順。無ければ最新地震、それも無ければ
+ * 最新イベント。平常時は最新地震へ寄せた画面になる。
+ * ------------------------------------------------------------------
+ */
+export function pickFocus(
+  events: EventDto[],
+  quakes: EventDto[],
+  nowMs: number,
+): EventDto | null {
+  const recent = events.filter(
+    e =>
+      e.status === 'active' &&
+      severityRankOf(e.severity) >= 2 &&
+      isJapanEvent(e) &&
+      nowMs - eventTime(e) < 6 * 3_600_000,
+  );
+  if (recent.length) {
+    return [...recent].sort(
+      (a, b) =>
+        severityRankOf(b.severity) - severityRankOf(a.severity) ||
+        eventTime(b) - eventTime(a),
+    )[0]!;
+  }
+  return quakes[0] ?? events[0] ?? null;
+}
+
+/**
+ * ------------------
+ * 情報源の稼働状況（要約文の材料）。
+ * ------------------
+ */
+export interface SourceHealth {
+  total: number;
+  ok: number;
+  error: number;
+  disabled: number;
+}
+
+/**
+ * ------------------------------------------------------------------
+ * 状況要約の文章を組み立てる。全種別の直近動向、最大震度、
+ * 有効な警戒情報、情報源の稼働を短い文で並べる。データから
+ * 機械的に作る要約であり、推測は混ぜない。
+ * ------------------------------------------------------------------
+ */
+export function summarize(
+  events: EventDto[],
+  quakes: EventDto[],
+  health: SourceHealth,
+  nowMs: number,
+): string[] {
+  const lines: string[] = [];
+  const dayAgo = nowMs - 24 * 3_600_000;
+  const quakes24 = quakes.filter(e => eventTime(e) >= dayAgo);
+  const maxQuake = quakes24.reduce<EventDto | null>(
+    (best, e) =>
+      !best || intensityRank(e.maxIntensity) > intensityRank(best.maxIntensity)
+        ? e
+        : best,
+    null,
+  );
+  if (quakes24.length) {
+    const maxText = maxQuake?.maxIntensity
+      ? `、最大震度は${maxQuake.region ?? ''}の震度${maxQuake.maxIntensity}`
+      : '';
+    lines.push(`直近24時間の地震は${quakes24.length}件${maxText}です。`);
+  } else {
+    lines.push('直近24時間に記録された地震はありません。');
+  }
+
+  const alerts = events.filter(
+    e =>
+      e.status === 'active' &&
+      severityRankOf(e.severity) >= 3 &&
+      nowMs - eventTime(e) < 24 * 3_600_000,
+  );
+  if (alerts.length) {
+    const kinds = [
+      ...new Set(alerts.map(e => KIND_LABEL[e.kind] ?? e.kind)),
+    ].slice(0, 4);
+    lines.push(
+      `重要度の高い情報が${alerts.length}件有効です（${kinds.join('・')}）。`,
+    );
+  } else {
+    lines.push('重要度の高い警戒情報は現在ありません。');
+  }
+
+  const activeKinds = new Set(
+    events.filter(e => eventTime(e) >= dayAgo).map(e => e.kind),
+  );
+  lines.push(
+    `全${Object.keys(KIND_LABEL).length}種別のうち、直近24時間に動きがあったのは${activeKinds.size}種別です。`,
+  );
+
+  if (health.total > 0) {
+    const errorText = health.error ? `、異常${health.error}経路` : '';
+    lines.push(
+      `情報源は${health.total}経路中${health.ok}経路が正常${errorText}で、監視を続けています。`,
+    );
+  }
+  return lines;
+}
+
+/**
+ * ------------------
+ * 新年までの残り時間の表示（常時表示の時計脇）。
+ * ------------------
+ */
+export function newYearCountdown(now: Date): string {
+  const target = new Date(now.getFullYear() + 1, 0, 1);
+  const diff = Math.max(0, target.getTime() - now.getTime());
+  const days = Math.floor(diff / 86_400_000);
+  const hours = Math.floor((diff % 86_400_000) / 3_600_000);
+  const minutes = Math.floor((diff % 3_600_000) / 60_000);
+  const seconds = Math.floor((diff % 60_000) / 1000);
+  return `新年まで ${days}日 ${hours}時間 ${minutes}分 ${seconds}秒`;
+}
+
+/**
+ * ------------------
+ * 深さの表示。「ごく浅い」は10km未満の慣用表現に寄せる。
+ * ------------------
+ */
+export function depthText(depthKm: number | null | undefined): string {
+  if (typeof depthKm !== 'number' || !Number.isFinite(depthKm)) return '';
+  if (depthKm < 10) return '深さごく浅い';
+  return `深さ${Math.round(depthKm)}km`;
+}
+
+/**
+ * ------------------
+ * 日時の表示（2026/12/16 13:30 形式、常時表示用）。
+ * ------------------
+ */
+export function displayDateTime(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return (
+    `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ` +
+    `${pad(d.getHours())}:${pad(d.getMinutes())}`
+  );
+}
