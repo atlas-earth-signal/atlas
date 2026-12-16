@@ -15,13 +15,16 @@ import {
   alertList,
   dedupeQuakes,
   depthText,
+  elapsedText,
   displayDateTime,
   fitRange,
   hourlyQuakeCounts,
   intensityKey,
   intensityPointGroups,
+  intensityRank,
   isJapanEvent,
   newYearCountdown,
+  otherInfoList,
   pickFocus,
   prefIntensity,
   severityRankOf,
@@ -83,6 +86,17 @@ function demoEvent(kind: string): EventDto | null {
       source: null,
       maxIntensity: '5強',
     };
+  }
+  if (kind === 'tsunami') {
+    const base = demoEvent('quake');
+    return base
+      ? {
+          ...base,
+          id: 'demo-tsunami',
+          title: '【テスト】地震情報 熊本県熊本地方 M6.1 津波警報',
+          tsunamiStatus: 'warning',
+        }
+      : null;
   }
   if (kind === 'quake') {
     return {
@@ -272,6 +286,7 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
   const params = useMemo(displayParams, []);
   const demo = useMemo(() => demoEvent(params.get('demo') ?? ''), [params]);
   const rotate = params.get('rotate') !== '0';
+  const layout = params.get('layout') ?? 'standard';
   const [voice, setVoice] = useState(
     params.has('voice') ? params.get('voice') !== '0' : broadcast,
   );
@@ -339,6 +354,14 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
           for (const e of quakeList) seenQuakeIds.current.add(e.id);
           if (freshQuake) {
             setTelop(freshQuake);
+            /* ------------------
+               震度3以上は速報モードとして、地図を焦点へ固定し
+               情報パネルを観測点別震度へ寄せる。
+               ------------------ */
+            if (intensityRank(freshQuake.maxIntensity) >= 2) {
+              setNationwide(false);
+              setPanel(2);
+            }
             if (soundRef.current) playAlertSound(freshQuake);
             if (voiceRef.current && 'speechSynthesis' in window) {
               const utter = new SpeechSynthesisUtterance(
@@ -593,11 +616,20 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
     [allEvents, now],
   );
   const pointGroups = useMemo(() => intensityPointGroups(mapQuake), [mapQuake]);
+  const others = useMemo(
+    () => otherInfoList(allEvents, now.getTime()),
+    [allEvents, now],
+  );
   const hourly = useMemo(
     () => hourlyQuakeCounts(quakes, now.getTime()),
     [quakes, now],
   );
-  const panelModes = ['状況要約', '警戒情報', '観測点別震度'] as const;
+  const panelModes = [
+    '状況要約',
+    '警戒情報',
+    '観測点別震度',
+    'その他情報',
+  ] as const;
   const panelMode = panelModes[panel % panelModes.length]!;
 
   const project = projector(range);
@@ -668,6 +700,8 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
         'display-root',
         cursorIdle || broadcast ? 'idle' : '',
         broadcast ? 'broadcast' : '',
+        layout === 'map' ? 'layout-map' : '',
+        layout === 'info' ? 'layout-info' : '',
       ]
         .filter(Boolean)
         .join(' ')}
@@ -745,6 +779,18 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
             })}
             {epicenter && (
               <g className="display-epicenter">
+                <circle
+                  className="display-epicenter-wave"
+                  cx={epicenter.x}
+                  cy={epicenter.y}
+                  r={18}
+                />
+                <circle
+                  className="display-epicenter-wave delay"
+                  cx={epicenter.x}
+                  cy={epicenter.y}
+                  r={18}
+                />
                 <path
                   d={`M${epicenter.x - 16},${epicenter.y - 16} L${epicenter.x + 16},${epicenter.y + 16} M${epicenter.x + 16},${epicenter.y - 16} L${epicenter.x - 16},${epicenter.y + 16}`}
                 />
@@ -837,6 +883,25 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
               ) : (
                 <p>現在、警戒情報はありません。</p>
               )
+            ) : panelMode === 'その他情報' ? (
+              others.length ? (
+                <ul className="display-alert-list">
+                  {others.map(e => (
+                    <li key={e.id}>
+                      <b
+                        style={{
+                          color: SEVERITY_COLOR[e.severity] ?? '#fff',
+                        }}
+                      >
+                        {KIND_LABEL[e.kind] ?? e.kind}
+                      </b>{' '}
+                      {e.title}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p>その他情報の動きはありません。</p>
+              )
             ) : pointGroups.length ? (
               <ul className="display-point-list">
                 {pointGroups.map(g => (
@@ -868,7 +933,10 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
           {latestQuake ? (
             <section className="display-latest" aria-label="最新の地震">
               <div className="display-latest-head">
-                <span>{displayDateTime(latestQuake.occurredAt)}ごろ</span>
+                <span>
+                  {displayDateTime(latestQuake.occurredAt)}ごろ（
+                  {elapsedText(latestQuake.occurredAt, now.getTime())}）
+                </span>
                 <span>
                   {latestQuake.tsunamiStatus
                     ? (labelOf(TSUNAMI_LABEL, latestQuake.tsunamiStatus) ?? '')
@@ -938,6 +1006,7 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
                   <div className="display-quake-meta">
                     <span>{displayDateTime(q.occurredAt)}ごろ</span>
                     <strong>{magnitudeText(q) ?? ''}</strong>
+                    <span>{depthText(q.depthKm)}</span>
                   </div>
                   <div className="display-quake-region">
                     {q.region ?? q.title}
@@ -957,6 +1026,24 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
           </ol>
         </aside>
       </div>
+
+      {latestQuake?.tsunamiStatus &&
+        ['watch', 'warning', 'non-effective', 'checking'].includes(
+          latestQuake.tsunamiStatus,
+        ) && (
+          <div
+            className={`display-tsunami tsunami-${latestQuake.tsunamiStatus}`}
+            role="alert"
+          >
+            <strong>
+              {labelOf(TSUNAMI_LABEL, latestQuake.tsunamiStatus) ?? ''}
+            </strong>
+            <span>
+              {latestQuake.region ?? latestQuake.title}の地震に伴う情報です。
+              海岸や川の河口付近から離れてください。
+            </span>
+          </div>
+        )}
 
       {telop && (
         <div className="display-telop" role="status">
@@ -1002,6 +1089,9 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
           {eew.body && <div className="display-eew-body">{eew.body}</div>}
           <div className="display-eew-note">
             強い揺れに警戒してください。数値は推定値です。
+            {eew.occurredAt
+              ? `（${elapsedText(eew.occurredAt, now.getTime())}）`
+              : ''}
           </div>
         </div>
       )}

@@ -532,3 +532,45 @@ export function alertList(events: EventDto[], nowMs: number): EventDto[] {
     )
     .slice(0, 8);
 }
+
+/**
+ * ------------------
+ * 発生からの経過時間の表示（配信画面の最新地震カード用）。
+ * ------------------
+ */
+export function elapsedText(
+  iso: string | null | undefined,
+  nowMs: number,
+): string {
+  if (!iso) return '';
+  const t = Date.parse(iso);
+  if (!Number.isFinite(t)) return '';
+  const sec = Math.max(0, Math.floor((nowMs - t) / 1000));
+  if (sec < 60) return `発生から${sec}秒`;
+  const min = Math.floor(sec / 60);
+  if (min < 60) return `発生から${min}分`;
+  const hours = Math.floor(min / 60);
+  if (hours < 24) return `発生から${hours}時間${min % 60}分`;
+  return `発生から${Math.floor(hours / 24)}日`;
+}
+
+/**
+ * ------------------------------------------------------------------
+ * その他情報パネル用。地震・警戒情報以外（台風・火山・停電・
+ * 交通など）の直近24時間の動きを新しい順に並べる。
+ * ------------------------------------------------------------------
+ */
+export function otherInfoList(events: EventDto[], nowMs: number): EventDto[] {
+  const seen = new Set<string>();
+  return events
+    .filter(e => {
+      if (e.kind === 'quake' || e.kind === 'eew') return false;
+      if (nowMs - eventTime(e) >= 24 * 3_600_000) return false;
+      const key = `${e.kind}|${e.title}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .sort((a, b) => eventTime(b) - eventTime(a))
+    .slice(0, 8);
+}
