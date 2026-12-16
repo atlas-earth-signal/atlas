@@ -92,6 +92,7 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
   const [live, setLive] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const [apiBaseDraft, setApiBaseDraft] = useState<string | null>(null);
 
   /* ------------------
      取得の競合対策: 前回リクエストを中断し、古い応答が新しい
@@ -180,16 +181,11 @@ export function App() {
      Androidアプリ等の別オリジン実行では接続先サーバーが要る。
      未設定の初回は入力を促し、変更後は再読み込みして張り替える。
      ------------------ */
-  const editApiBase = () => {
-    const value = window.prompt(
-      'ATLASサーバーの接続先URL（例: http://atlas:8787）。' +
-        '空欄で同一オリジンに戻ります。',
-      apiBase() || 'http://atlas:8787',
-    );
-    if (value === null) return;
-    setApiBase(value);
-    window.location.reload();
-  };
+  /* ------------------
+     window.prompt はAndroid WebViewで使えないため、画面内の
+     入力欄で接続先を受け取る。未設定の初回は自動で開く。
+     ------------------ */
+  const editApiBase = () => setApiBaseDraft(apiBase() || 'http://atlas:8787');
   useEffect(() => {
     if (isNativeShell() && !apiBase()) editApiBase();
     // 初回だけ促す。
@@ -213,6 +209,40 @@ export function App() {
           </button>
         )}
       </header>
+      {apiBaseDraft !== null && (
+        <form
+          className="banner"
+          onSubmit={e => {
+            e.preventDefault();
+            setApiBase(apiBaseDraft);
+            window.location.reload();
+          }}
+        >
+          <label>
+            ATLASサーバーの接続先URL（例: http://atlas:8787）
+            <input
+              value={apiBaseDraft}
+              onChange={e => setApiBaseDraft(e.target.value)}
+              inputMode="url"
+              autoCapitalize="none"
+              autoCorrect="off"
+              style={{display: 'block', width: '100%', marginTop: 8}}
+            />
+          </label>
+          <div style={{marginTop: 8, display: 'flex', gap: 8}}>
+            <button type="submit" className="tab active">
+              保存して接続
+            </button>
+            <button
+              type="button"
+              className="tab"
+              onClick={() => setApiBaseDraft(null)}
+            >
+              あとで
+            </button>
+          </div>
+        </form>
+      )}
       <nav className="tabs" aria-label="表示切替">
         {TABS.map(t => (
           <a
