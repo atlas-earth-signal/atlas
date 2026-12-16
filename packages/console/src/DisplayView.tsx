@@ -295,6 +295,7 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
   const [prefectures, setPrefectures] = useState<PrefectureShape[]>([]);
   const [live, setLive] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const [lastSuccessAt, setLastSuccessAt] = useState<number | null>(null);
   const [now, setNow] = useState(() => new Date());
   const params = useMemo(displayParams, []);
   const demo = useMemo(() => demoEvent(params.get('demo') ?? ''), [params]);
@@ -376,15 +377,17 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
 
   const reload = useCallback(async () => {
     try {
+      const getJson = async (url: string): Promise<unknown> => {
+        const r = await fetch(url);
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json() as Promise<unknown>;
+      };
       const [ev, qk, src] = await Promise.all([
-        fetch('/api/v1/events?limit=200').then(
-          r => r.json() as Promise<unknown>,
-        ),
-        fetch('/api/v1/events?kind=quake&limit=60').then(
-          r => r.json() as Promise<unknown>,
-        ),
-        fetch('/api/v1/sources').then(r => r.json() as Promise<unknown>),
+        getJson('/api/v1/events?limit=200'),
+        getJson('/api/v1/events?kind=quake&limit=60'),
+        getJson('/api/v1/sources'),
       ]);
+      setLastSuccessAt(Date.now());
       const nextEvents = itemsOf<EventDto>(ev);
       setEvents(nextEvents);
       setQuakeEvents(itemsOf<EventDto>(qk));
@@ -939,7 +942,11 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
     >
       {broadcast && (
         <header className={`display-broadcast-bar level-${level.level}`}>
-          <span className="display-broadcast-live">● LIVE</span>
+          <span className="display-broadcast-live">
+            {lastSuccessAt !== null && now.getTime() - lastSuccessAt > 90_000
+              ? '● 更新停止中'
+              : '● LIVE'}
+          </span>
           <strong>ATLAS 地震・災害ライブ</strong>
           <span className="display-level-label">{level.label}</span>
           <span>
@@ -1262,7 +1269,12 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
             )}
           </svg>
           <div className="display-clock">
-            <div>{clock} 更新</div>
+            <div>
+              {clock}
+              {lastSuccessAt !== null && now.getTime() - lastSuccessAt > 90_000
+                ? ' 更新停止中'
+                : ''}
+            </div>
             <div>{newYearCountdown(now)}</div>
           </div>
           <div className="display-legend" aria-label="地図凡例">

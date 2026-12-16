@@ -21,13 +21,29 @@ export function inferSeverity(input: EventInput): Severity {
   switch (input.kind) {
     case 'eew':
       return mag !== null && mag >= 7 ? 'critical' : 'high';
-    case 'quake':
-      if (mag === null) return 'medium';
+    case 'quake': {
+      /*
+       * ------------------
+       * 浅い地震はMが小さくても震度が大きい。最大震度
+       * （maxScale: 10=震度1 … 70=震度7、または文字列）
+       * とMの高い方で判定する。
+       * ------------------
+       */
+      const rawScale = input.metadata?.maxScale;
+      const scale =
+        typeof rawScale === 'number' && Number.isFinite(rawScale)
+          ? rawScale
+          : null;
+      if (scale !== null && scale >= 60) return 'critical';
+      if (scale !== null && scale >= 50) return 'high';
+      if (mag === null)
+        return scale !== null && scale >= 40 ? 'medium' : 'medium';
       if (mag >= 7) return 'critical';
       if (mag >= 6) return 'high';
-      if (mag >= 5) return 'medium';
-      if (mag >= 4) return 'low';
+      if (mag >= 5 || (scale !== null && scale >= 40)) return 'medium';
+      if (mag >= 4 || (scale !== null && scale >= 30)) return 'low';
       return 'info';
+    }
     case 'tsunami':
     case 'evacuation':
       return 'high';

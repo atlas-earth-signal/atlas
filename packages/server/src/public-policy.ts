@@ -182,6 +182,7 @@ export function publicEventDto(
     longitude: e.longitude,
     occurredAt: e.occurredAt,
     firstSeenAt: e.firstSeenAt,
+    updatedAt: e.updatedAt ?? null,
     source:
       meta && policy.isPublicSource(e.sourceId)
         ? {

@@ -72,6 +72,20 @@ export function contentHash(input: EventInput): string {
       STATE_SNAPSHOT_KINDS.has(input.kind) ? null : (input.occurredAt ?? null),
       input.expiresAt ?? null,
       phenomena,
+      /*
+       * ------------------
+       * 配信対象のメタデータ（最大震度・観測点・津波区分・
+       * 停電戸数等）の変更も「更新」として数える。
+       * 電文URL等の揮発キーは含めない。
+       * ------------------
+       */
+      [
+        'maxScale',
+        'maxIntensity',
+        'tsunamiStatus',
+        'households',
+        'intensityPoints',
+      ].map(key => input.metadata?.[key] ?? null),
     ]),
   );
 }
