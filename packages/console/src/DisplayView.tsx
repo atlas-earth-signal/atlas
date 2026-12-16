@@ -743,6 +743,7 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
       allEvents.find(
         e =>
           e.kind === 'eew' &&
+          e.eewState !== 'cancelled' &&
           e.status === 'active' &&
           e.occurredAt !== null &&
           now.getTime() - Date.parse(e.occurredAt) < 180_000,

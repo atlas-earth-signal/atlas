@@ -77,7 +77,22 @@ export function maskEewSummary(event: AtlasEvent): AtlasEvent {
     latitude: null,
     longitude: null,
     externalId: null,
-    metadata: {},
+    /*
+     * ------------------
+     * 取消・警報／予報・最終報の区分だけは安全な列挙値として
+     * 残す。取消後も全画面表示が続く事故を防ぐため。
+     * ------------------
+     */
+    metadata: {
+      eewState:
+        event.metadata?.isCancel === true
+          ? 'cancelled'
+          : event.metadata?.isFinal === true
+            ? 'final'
+            : event.metadata?.isWarn === true
+              ? 'warning'
+              : 'forecast',
+    },
     /* ------------------
            経路横断の内部情報も落とす。maskEventの利用先はDTO以外
            （bot返信・画像描画）にもあり、内部ソースidや事象idを
@@ -183,6 +198,18 @@ export function publicEventDto(
     occurredAt: e.occurredAt,
     firstSeenAt: e.firstSeenAt,
     updatedAt: e.updatedAt ?? null,
+    eewState:
+      e.kind === 'eew' && typeof e.metadata?.eewState === 'string'
+        ? e.metadata.eewState
+        : e.kind === 'eew'
+          ? e.metadata?.isCancel === true
+            ? 'cancelled'
+            : e.metadata?.isFinal === true
+              ? 'final'
+              : e.metadata?.isWarn === true
+                ? 'warning'
+                : 'forecast'
+          : null,
     source:
       meta && policy.isPublicSource(e.sourceId)
         ? {

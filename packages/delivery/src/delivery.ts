@@ -687,7 +687,7 @@ export class Delivery {
       config.deliveryDigestMaxAgeSec,
     )) {
       try {
-        this.flushBucket(bucketKey, now, counts);
+        store.runInTransaction(() => this.flushBucket(bucketKey, now, counts));
       } catch (err) {
         logger.error('digest flush failed for bucket; will retry next tick', {
           bucketKey,

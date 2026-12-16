@@ -206,6 +206,8 @@ export interface EventDto {
    * ------------------
    */
   tsunamiStatus?: string | null;
+  eewState?: string | null;
+  updatedAt?: string | null;
   /**
    * ------------------
    * 観測点・細分区域ごとの震度。常時表示の震度分布図に使う。

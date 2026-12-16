@@ -607,7 +607,8 @@ export function alertLevel(
       e =>
         e.status === 'active' &&
         recent(e, 1) &&
-        (e.kind === 'eew' || e.severity === 'critical'),
+        ((e.kind === 'eew' && e.eewState !== 'cancelled') ||
+          e.severity === 'critical'),
     ) ||
     quakes.some(
       q =>
