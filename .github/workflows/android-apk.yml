@@ -1,0 +1,46 @@
+name: Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'platform/android/**'
+      - 'packages/console/**'
+      - '.github/workflows/android-apk.yml'
+  tags: ['v*']
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Build console
+        run: |
+          npm ci
+          npm run build:console
+      - name: Sync Capacitor
+        working-directory: platform/android
+        run: |
+          npm ci
+          npx cap sync android
+      - name: Build debug APK
+        working-directory: platform/android/android
+        run: ./gradlew assembleDebug
+      - name: Collect APK
+        run: |
+          mkdir -p dist-apk
+          cp platform/android/android/app/build/outputs/apk/debug/app-debug.apk dist-apk/ATLAS-debug.apk
+          cd dist-apk && sha256sum ATLAS-debug.apk > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: atlas-android-apk
+          path: dist-apk/

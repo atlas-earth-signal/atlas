@@ -14,6 +14,7 @@ import {
   magnitudeText,
   type EventDto,
 } from './common.tsx';
+import {apiBase, apiUrl, isNativeShell, setApiBase} from './api-base.ts';
 
 interface SourceDto {
   id: string;
@@ -175,6 +176,25 @@ export function App() {
      常時表示は投影専用の全画面レイアウトで、通常の見出しや
      タブは出さない（戻る導線は画面内の操作ボタンに置く）。
      ------------------ */
+  /* ------------------
+     Androidアプリ等の別オリジン実行では接続先サーバーが要る。
+     未設定の初回は入力を促し、変更後は再読み込みして張り替える。
+     ------------------ */
+  const editApiBase = () => {
+    const value = window.prompt(
+      'ATLASサーバーの接続先URL（例: http://atlas:8787）。' +
+        '空欄で同一オリジンに戻ります。',
+      apiBase() || 'http://atlas:8787',
+    );
+    if (value === null) return;
+    setApiBase(value);
+    window.location.reload();
+  };
+  useEffect(() => {
+    if (isNativeShell() && !apiBase()) editApiBase();
+    // 初回だけ促す。
+  }, []);
+
   if (tab === 'display') return <DisplayView />;
   if (tab === 'broadcast') return <DisplayView broadcast />;
   if (tab === 'studio') return <StudioView />;
@@ -187,6 +207,11 @@ export function App() {
         <span className={live ? 'live on' : 'live'}>
           {live ? '● 接続中' : '○ 切断中'}
         </span>
+        {(isNativeShell() || apiBase()) && (
+          <button type="button" className="tab" onClick={editApiBase}>
+            接続先{apiBase() ? `: ${apiBase()}` : 'を設定'}
+          </button>
+        )}
       </header>
       <nav className="tabs" aria-label="表示切替">
         {TABS.map(t => (
@@ -266,7 +291,9 @@ export function App() {
                         <span>{e.source.attribution}</span>
                       )}
                       <a
-                        href={`/api/v1/events/${encodeURIComponent(e.id)}/image.svg`}
+                        href={apiUrl(
+                          `/api/v1/events/${encodeURIComponent(e.id)}/image.svg`,
+                        )}
                         target="_blank"
                         rel="noreferrer"
                       >

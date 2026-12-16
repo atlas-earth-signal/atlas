@@ -16,6 +16,7 @@ export default [
     ignores: [
       '**/node_modules/**',
       '**/dist/**',
+      'platform/android/**',
       'packages/delivery/src/municipality-data.ts',
       'packages/delivery/src/geo-data.ts',
       'packages/delivery/src/region-data.ts',
