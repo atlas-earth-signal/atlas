@@ -9,7 +9,10 @@ import {
   hourlyQuakeCounts,
   intensityKey,
   intensityPointGroups,
+  kyoshinCircles,
   newYearCountdown,
+  outageByPref,
+  outageColor,
   pickFocus,
   prefIntensity,
   speechText,
@@ -216,5 +219,42 @@ describe('speechText', () => {
   test('truncates long text to first sentences', () => {
     const out = speechText('一文目です。二文目です。三文目です。四文目です。');
     expect(out).toBe('一文目です。二文目です。三文目です。');
+  });
+});
+
+describe('outage map helpers', () => {
+  test('aggregates outage households by prefecture', () => {
+    const map = outageByPref([
+      ev({
+        kind: 'power-outage',
+        status: 'active',
+        region: '千葉県千葉市',
+        title: '停電情報 千葉県千葉市',
+        body: '約1,200軒が停電しています',
+      }),
+      ev({
+        kind: 'power-outage',
+        status: 'active',
+        region: '千葉県船橋市',
+        title: '停電情報',
+        body: '約300戸',
+      }),
+      ev({
+        kind: 'power-outage',
+        status: 'recovered',
+        region: '東京都',
+        title: '復旧',
+        body: '約999軒',
+      }),
+    ]);
+    expect(map.get('千葉県')).toEqual({households: 1500, count: 2});
+    expect(map.has('東京都')).toBe(false);
+    expect(outageColor(1500)).toBe('#e5484d');
+  });
+  test('kyoshin circles grow with magnitude', () => {
+    const small = kyoshinCircles(4, 10);
+    const big = kyoshinCircles(7, 10);
+    expect(big[0]!.radiusDeg).toBeGreaterThan(small[0]!.radiusDeg);
+    expect(big).toHaveLength(4);
   });
 });

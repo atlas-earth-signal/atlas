@@ -706,3 +706,109 @@ export function speechText(text: string): string {
   if (out.length > 180) out = `${out.slice(0, 180)}。以下省略します。`;
   return out;
 }
+
+/**
+ * ------------------
+ * 停電マップ用に、停電イベントを都道府県別の戸数へ集計する。
+ * 戸数は本文・タイトルの「約○軒／○戸」表記から拾う。
+ * ------------------
+ */
+export const PREFECTURE_NAMES = [
+  '北海道',
+  '青森県',
+  '岩手県',
+  '宮城県',
+  '秋田県',
+  '山形県',
+  '福島県',
+  '茨城県',
+  '栃木県',
+  '群馬県',
+  '埼玉県',
+  '千葉県',
+  '東京都',
+  '神奈川県',
+  '新潟県',
+  '富山県',
+  '石川県',
+  '福井県',
+  '山梨県',
+  '長野県',
+  '岐阜県',
+  '静岡県',
+  '愛知県',
+  '三重県',
+  '滋賀県',
+  '京都府',
+  '大阪府',
+  '兵庫県',
+  '奈良県',
+  '和歌山県',
+  '鳥取県',
+  '島根県',
+  '岡山県',
+  '広島県',
+  '山口県',
+  '徳島県',
+  '香川県',
+  '愛媛県',
+  '高知県',
+  '福岡県',
+  '佐賀県',
+  '長崎県',
+  '熊本県',
+  '大分県',
+  '宮崎県',
+  '鹿児島県',
+  '沖縄県',
+];
+
+export function outageByPref(
+  events: EventDto[],
+): Map<string, {households: number; count: number}> {
+  const out = new Map<string, {households: number; count: number}>();
+  for (const e of events) {
+    if (e.kind !== 'power-outage' || e.status !== 'active') continue;
+    const text = `${e.region ?? ''} ${e.title} ${e.body ?? ''}`;
+    const pref = PREFECTURE_NAMES.find(name => text.includes(name));
+    if (!pref) continue;
+    const m = text.match(/約?\s*([\d,]+)\s*(?:軒|戸)/);
+    const households = m ? Number(m[1]!.replaceAll(',', '')) : 0;
+    const cur = out.get(pref) ?? {households: 0, count: 0};
+    cur.households += households;
+    cur.count += 1;
+    out.set(pref, cur);
+  }
+  return out;
+}
+
+/** 停電戸数から地図の塗り色を決める。 */
+export function outageColor(households: number): string {
+  if (households >= 10000) return '#c00000';
+  if (households >= 1000) return '#e5484d';
+  if (households >= 100) return '#ed7d31';
+  if (households > 0) return '#ffd966';
+  return '#5b9bd5';
+}
+
+/**
+ * ------------------
+ * 強震モニタ風の推定震度円。震源からの距離で震度が
+ * 弱まる目安を同心円で示す（実測ではない推定表示）。
+ * 半径は経度差換算の概算。
+ * ------------------
+ */
+export function kyoshinCircles(
+  magnitude: number | null,
+  depthKm: number | null,
+): {label: string; radiusDeg: number; color: string}[] {
+  const m = magnitude ?? 5;
+  const depthFactor = Math.max(0.5, 1 - (depthKm ?? 10) / 300);
+  const base = Math.max(0.3, (m - 3.5) * 0.55) * depthFactor;
+  return [
+    {label: '震度5弱以上', radiusDeg: base * 0.45, color: '#e5484d'},
+    {label: '震度4', radiusDeg: base * 0.75, color: '#ed7d31'},
+    {label: '震度3', radiusDeg: base * 1.15, color: '#ffd966'},
+    {label: '震度1', radiusDeg: base * 1.8, color: '#9aa5b1'},
+  ];
+}

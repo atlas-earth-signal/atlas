@@ -25,6 +25,9 @@ import {
   intensityPointGroups,
   intensityRank,
   isJapanEvent,
+  kyoshinCircles,
+  outageByPref,
+  outageColor,
   newYearCountdown,
   otherInfoList,
   pickFocus,
@@ -308,6 +311,13 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
   const [guideIndex, setGuideIndex] = useState(0);
   const [alert, setAlert] = useState<EventDto | null>(null);
   const [cursorIdle, setCursorIdle] = useState(false);
+  const [mapLayer, setMapLayer] = useState<'quake' | 'outage' | 'alert'>(
+    params.get('layer') === 'outage'
+      ? 'outage'
+      : params.get('layer') === 'alert'
+        ? 'alert'
+        : 'quake',
+  );
   const seenAlertIds = useRef<Set<string> | null>(null);
   const seenQuakeIds = useRef<Set<string> | null>(null);
   const lastHourRef = useRef<number | null>(null);
@@ -538,7 +548,7 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
   }, [now]);
 
   /* ------------------
-     キー操作。T=音声テスト、M=全国/焦点切替、F=全画面、P=PiP。
+     キー操作。T=音声テスト、M=全国/焦点切替、F=全画面、P=PiP、L=地図層切替。
      OBS側で画面を触らずに確認できるようにする。
      ------------------ */
   useEffect(() => {
@@ -552,6 +562,10 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
         void goFullscreenRef.current();
       } else if (e.key === 'p' || e.key === 'P') {
         void openPipRef.current();
+      } else if (e.key === 'l' || e.key === 'L') {
+        setMapLayer(v =>
+          v === 'quake' ? 'outage' : v === 'outage' ? 'alert' : 'quake',
+        );
       }
     };
     window.addEventListener('keydown', onKey);
@@ -622,6 +636,7 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
     [nationwide, focus, prefLabels],
   );
   const intensityByPref = useMemo(() => prefIntensity(mapQuake), [mapQuake]);
+  const outages = useMemo(() => outageByPref(allEvents), [allEvents]);
   const health = useMemo(
     () => ({
       total: sources.length,
@@ -879,22 +894,66 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
           >
             {prefPaths.map(p => {
               const scale = intensityByPref.get(p.name);
+              const outage = outages.get(p.name);
+              const fill =
+                mapLayer === 'outage' && outage
+                  ? outageColor(outage.households)
+                  : scale
+                    ? INTENSITY_COLORS[scale]
+                    : '#33413a';
               return (
                 <path
                   key={p.name}
                   d={pathOf(p.rings, project)}
-                  fill={scale ? INTENSITY_COLORS[scale] : '#33413a'}
-                  fillOpacity={scale ? 0.92 : 1}
+                  fill={fill}
+                  fillOpacity={scale || outage ? 0.92 : 1}
                   stroke="#d7e3ee"
-                  strokeWidth={scale ? 1.6 : 1}
+                  strokeWidth={scale || outage ? 1.6 : 1}
                 >
                   <title>
                     {p.name}
                     {scale ? ` 震度${INTENSITY_LABELS[scale]}` : ''}
+                    {outage
+                      ? ` 停電 約${outage.households.toLocaleString()}軒`
+                      : ''}
                   </title>
                 </path>
               );
             })}
+            {(eew ?? (mapLayer === 'alert' ? mapQuake : null)) &&
+              (() => {
+                const src = eew ?? mapQuake!;
+                if (
+                  typeof src.latitude !== 'number' ||
+                  typeof src.longitude !== 'number'
+                )
+                  return null;
+                const c = project(src.longitude, src.latitude);
+                const pxPerDeg =
+                  MAP_W / Math.max(1, range.maxLon - range.minLon);
+                return (
+                  <g aria-label="強震モニタ風 推定震度円">
+                    {kyoshinCircles(src.magnitude ?? null, src.depthKm ?? null)
+                      .slice()
+                      .reverse()
+                      .map(circle => (
+                        <circle
+                          key={circle.label}
+                          cx={c.x}
+                          cy={c.y}
+                          r={circle.radiusDeg * pxPerDeg}
+                          fill={circle.color}
+                          fillOpacity={0.16}
+                          stroke={circle.color}
+                          strokeWidth={2}
+                          strokeDasharray="8 5"
+                        >
+                          <title>{circle.label}（推定）</title>
+                        </circle>
+                      ))}
+                  </g>
+                );
+              })()}
             {quakes
               .filter(
                 q =>
@@ -1006,14 +1065,37 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
             <div>{clock} 更新</div>
             <div>{newYearCountdown(now)}</div>
           </div>
-          <div className="display-legend" aria-label="震度凡例">
-            {INTENSITY_ORDER.map(scale => (
-              <span key={scale}>
-                <i style={{background: INTENSITY_COLORS[scale]}} />
-                {INTENSITY_LABELS[scale]}
-              </span>
-            ))}
-            <span className="display-legend-note">震度</span>
+          <div className="display-legend" aria-label="地図凡例">
+            {mapLayer === 'outage' ? (
+              <>
+                {[
+                  ['#ffd966', '100軒未満'],
+                  ['#ed7d31', '100軒〜'],
+                  ['#e5484d', '1,000軒〜'],
+                  ['#c00000', '10,000軒〜'],
+                ].map(([color, label]) => (
+                  <span key={label}>
+                    <i style={{background: color}} />
+                    {label}
+                  </span>
+                ))}
+                <span className="display-legend-note">
+                  停電戸数（{outages.size}都道府県）
+                </span>
+              </>
+            ) : (
+              <>
+                {INTENSITY_ORDER.map(scale => (
+                  <span key={scale}>
+                    <i style={{background: INTENSITY_COLORS[scale]}} />
+                    {INTENSITY_LABELS[scale]}
+                  </span>
+                ))}
+                <span className="display-legend-note">
+                  {mapLayer === 'alert' ? '推定震度円（強震モニタ風）' : '震度'}
+                </span>
+              </>
+            )}
           </div>
           <div className="display-map-note">
             地図データ: Natural Earth
@@ -1364,6 +1446,21 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
           </button>
           <button type="button" onClick={() => void openPip()}>
             PiP（小窓）
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              setMapLayer(v =>
+                v === 'quake' ? 'outage' : v === 'outage' ? 'alert' : 'quake',
+              )
+            }
+          >
+            地図:
+            {mapLayer === 'quake'
+              ? '震度分布'
+              : mapLayer === 'outage'
+                ? '停電マップ'
+                : '強震モニタ風'}
           </button>
           <button
             type="button"
