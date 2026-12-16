@@ -81,7 +81,7 @@ export abstract class DeliveryStore extends EventStore {
      */
     const rows = this.db
       .query(
-        "SELECT * FROM delivery_queue WHERE status = 'pending' AND next_attempt_at <= ? ORDER BY created_at, rowid LIMIT ?",
+        "SELECT * FROM delivery_queue WHERE status = 'pending' AND next_attempt_at <= ? ORDER BY immediate DESC, created_at, rowid LIMIT ?",
       )
       .all(now.toISOString(), clampLimit(limit, 50, 1000)) as Row[];
     return rows.map(toDelivery);

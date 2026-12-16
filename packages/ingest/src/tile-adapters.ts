@@ -193,6 +193,14 @@ function validTile(
  * ------------------
  */
 
+/*
+ * ------------------
+ * フレーム時刻が前回と同じならタイル全件（245枚）を再取得せず
+ * 前回結果を返す。気象庁CDNへの負荷を抑える。
+ * ------------------
+ */
+const tileFrameCache = new Map<string, {frameKey: string; body: string}>();
+
 export const jmaNowcastAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
   id: 'jma-nowcast',
   pollIntervalSec: 300,
@@ -205,6 +213,11 @@ export const jmaNowcastAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
       15_000,
     );
     const frame = parseTargetTimes(body, ['thns']);
+    const frameKey = `${frame.basetime}/${frame.validtime}`;
+    const cached = tileFrameCache.get('jma-nowcast');
+    if (cached && cached.frameKey === frameKey) {
+      return {body: cached.body, contentType: 'application/json'};
+    }
     const results = await fetchTileMaxLevels(
       ctx,
       (_element, x, y) =>
@@ -214,13 +227,12 @@ export const jmaNowcastAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
     const tiles = results
       .filter(t => t.maxLevel >= 1)
       .map(t => ({x: t.x, y: t.y, max_level: t.maxLevel}));
-    return {
-      body: JSON.stringify({
-        frame: {...frame, fetchedAtIso: ctx.now.toISOString()},
-        tiles,
-      }),
-      contentType: 'application/json',
-    };
+    const payload = JSON.stringify({
+      frame: {...frame, fetchedAtIso: ctx.now.toISOString()},
+      tiles,
+    });
+    tileFrameCache.set('jma-nowcast', {frameKey, body: payload});
+    return {body: payload, contentType: 'application/json'};
   },
   parse(raw) {
     const data = obj(parseJson(raw));
@@ -285,6 +297,11 @@ export const jmaRiskAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
       body,
       RISK_ELEMENTS.map(e => e.element),
     );
+    const frameKey = `${frame.basetime}/${frame.member}/${frame.validtime}`;
+    const cached = tileFrameCache.get('jma-risk');
+    if (cached && cached.frameKey === frameKey) {
+      return {body: cached.body, contentType: 'application/json'};
+    }
     const results = await fetchTileMaxLevels(
       ctx,
       (element, x, y) =>
@@ -321,12 +338,14 @@ export const jmaRiskAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
         hazardMap.set(prefName, agg);
       }
     }
+    const payload = JSON.stringify({
+      frame: {...frame, fetchedAtIso: ctx.now.toISOString()},
+      tiles,
+      hazard: [...hazardMap.values()],
+    });
+    tileFrameCache.set('jma-risk', {frameKey, body: payload});
     return {
-      body: JSON.stringify({
-        frame: {...frame, fetchedAtIso: ctx.now.toISOString()},
-        tiles,
-        hazard: [...hazardMap.values()],
-      }),
+      body: payload,
       contentType: 'application/json',
     };
   },

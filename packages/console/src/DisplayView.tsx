@@ -1570,23 +1570,31 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
         </aside>
       </div>
 
-      {latestQuake?.tsunamiStatus &&
-        ['watch', 'warning', 'non-effective', 'checking'].includes(
-          latestQuake.tsunamiStatus,
-        ) && (
+      {(() => {
+        const tsunamiEvent = allEvents.find(
+          e =>
+            e.status === 'active' &&
+            e.tsunamiStatus &&
+            ['watch', 'warning', 'non-effective', 'checking'].includes(
+              e.tsunamiStatus,
+            ),
+        );
+        if (!tsunamiEvent?.tsunamiStatus) return null;
+        return (
           <div
-            className={`display-tsunami tsunami-${latestQuake.tsunamiStatus}`}
+            className={`display-tsunami tsunami-${tsunamiEvent.tsunamiStatus}`}
             role="alert"
           >
             <strong>
-              {labelOf(TSUNAMI_LABEL, latestQuake.tsunamiStatus) ?? ''}
+              {labelOf(TSUNAMI_LABEL, tsunamiEvent.tsunamiStatus) ?? ''}
             </strong>
             <span>
-              {latestQuake.region ?? latestQuake.title}の地震に伴う情報です。
+              {tsunamiEvent.region ?? tsunamiEvent.title}の地震に伴う情報です。
               海岸や川の河口付近から離れてください。
             </span>
           </div>
-        )}
+        );
+      })()}
 
       {telop && (
         <div className="display-telop" role="status">

@@ -198,11 +198,11 @@ export function StudioView() {
   const switchScene = useCallback(
     async (key: SceneKey, reason: string) => {
       if (currentRef.current === key) return;
-      setCurrent(key);
       const name = settingsRef.current.scenes[key];
-      addLog(`シーン切替: ${SCENE_LABEL[key]}（${name}）— ${reason}`);
       try {
         await obsRef.current.setScene(name);
+        setCurrent(key);
+        addLog(`シーン切替: ${SCENE_LABEL[key]}（${name}）— ${reason}`);
       } catch (error) {
         addLog(
           `OBS切替失敗: ${error instanceof Error ? error.message : String(error)}`,
@@ -226,6 +226,9 @@ export function StudioView() {
           fetch('/api/v1/events?limit=200'),
           fetch('/api/v1/events?kind=quake&limit=60'),
         ]);
+        if (!eventsRes.ok || !quakesRes.ok) {
+          throw new Error('取得失敗');
+        }
         const events = itemsOf<EventDto>(await eventsRes.json());
         const quakes = dedupeQuakes(itemsOf<EventDto>(await quakesRes.json()));
         if (cancelled) return;

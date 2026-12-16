@@ -352,6 +352,28 @@ export class Delivery {
     // 復旧/失効通知は元が送信されていれば常に出る。
     // new/updatedは重要度しきい値を満たさなければならない。
     // ------------------
+    /*
+     * ------------------
+     * 復旧・失効は、元イベントの送信実績がある場合だけ出す。
+     * しきい値未満で抑制されたイベントの復旧だけが届く
+     * 孤立通知を防ぐ。
+     * ------------------
+     */
+    if (transition === 'expired') {
+      const sent = ['webhook', 'discord', 'discord-bot'].some(
+        channel => store.lastDeliveryAt(event.id, channel) !== null,
+      );
+      if (!sent) {
+        this.decide(
+          event,
+          transition,
+          'below-threshold',
+          now,
+          'no prior delivery',
+        );
+        return [];
+      }
+    }
     if (
       (transition === 'new' || transition === 'updated') &&
       severityRank(event.severity) < severityRank(config.deliveryMinSeverity)

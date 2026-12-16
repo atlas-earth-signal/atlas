@@ -929,3 +929,13 @@ body {
 .display-quake-region { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .display-legend { flex-wrap: wrap; justify-content: flex-end; max-width: 92%; }
 .display-map-note { max-width: 60%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.display-demo-band {
+  position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+  z-index: 11; background: #ffd966; color: #10222f; font-weight: 800;
+  padding: 0.3vmin 2vmin; border-radius: 0 0 0.8vmin 0.8vmin;
+  font-size: clamp(11px, 1.6vmin, 20px); pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .display-ticker-track, .display-epicenter-pulse { animation: none !important; }
+}

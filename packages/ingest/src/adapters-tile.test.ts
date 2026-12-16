@@ -421,8 +421,8 @@ describe('jma-nowcast / jma-risk adapters', () => {
       if (url.endsWith('targetTimes_N3.json')) {
         return Response.json([
           {
-            basetime: '20261212044000',
-            validtime: '20261212044000',
+            basetime: '20261212044500',
+            validtime: '20261212044500',
             elements: ['thns'],
           },
         ]);
