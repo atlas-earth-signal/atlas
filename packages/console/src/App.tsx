@@ -1,6 +1,7 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {DeliveryView} from './DeliveryView.tsx';
 import {DisplayView} from './DisplayView.tsx';
+import {StudioView} from './StudioView.tsx';
 import {MapView} from './MapView.tsx';
 import {ArchiveView} from './ArchiveView.tsx';
 import {ApprovalsView} from './ApprovalsView.tsx';
@@ -52,6 +53,7 @@ type Tab =
   | 'overview'
   | 'display'
   | 'broadcast'
+  | 'studio'
   | 'map'
   | 'archive'
   | 'approvals'
@@ -72,6 +74,7 @@ function tabFromHash(): Tab {
      ------------------ */
   const hash = window.location.hash.split('?')[0];
   if (hash === '#/broadcast') return 'broadcast';
+  if (hash === '#/studio') return 'studio';
   return TABS.find(t => t.hash === hash)?.id ?? 'overview';
 }
 
@@ -173,6 +176,7 @@ export function App() {
      ------------------ */
   if (tab === 'display') return <DisplayView />;
   if (tab === 'broadcast') return <DisplayView broadcast />;
+  if (tab === 'studio') return <StudioView />;
 
   return (
     <div className="layout">

@@ -65,6 +65,24 @@ $itemBroadcastWindow.Add_Click({
     }
 })
 
+$itemStudio = $menu.Items.Add("配信スタジオを開く（自動シーン切換え）")
+$itemStudio.Add_Click({
+    $edge = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
+    if (-not (Test-Path $edge)) {
+        $edge = "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe"
+    }
+    if (Test-Path $edge) {
+        Start-Process $edge -ArgumentList @(
+            "--app=$consoleUrl#/studio",
+            "--window-size=1100,900",
+            "--user-data-dir=$(Join-Path $DataDir 'broadcast-window')",
+            "--no-first-run"
+        )
+    } else {
+        Start-Process "$consoleUrl#/studio"
+    }
+})
+
 $itemConfig = $menu.Items.Add("設定ファイルを開く (atlas.env)")
 $itemConfig.Add_Click({
     Start-Process notepad.exe (Join-Path $DataDir "atlas.env")

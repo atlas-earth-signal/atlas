@@ -50,6 +50,8 @@ export interface DesktopArgs {
    * ------------------
    */
   broadcastWindow: boolean;
+  /** 配信スタジオ（#/studio）を単体ウィンドウで開くか。 */
+  studio: boolean;
   /** ログを標準出力へ出すか。false のときはログファイルのみ。 */
   foreground: boolean;
   /** データフォルダの明示指定（未指定は null）。 */
@@ -75,6 +77,7 @@ export const DESKTOP_USAGE = [
   '  ATLAS.exe --display        常時表示モードを開く（未起動なら起動する）',
   '  ATLAS.exe --broadcast      配信画面を開く（OBSブラウザソース用）',
   '  ATLAS.exe --broadcast-window  配信画面を単体ウィンドウで開く',
+  '  ATLAS.exe --studio         配信スタジオ（自動シーン切換え）を開く',
   '  ATLAS.exe --status         起動状態を表示する',
   '  ATLAS.exe --stop           起動中の ATLAS を終了する',
   '  ATLAS.exe --install-startup    Windows ログイン時の自動起動を登録する',
@@ -106,6 +109,7 @@ export function parseDesktopArgs(argv: string[]): DesktopArgs {
     display: false,
     broadcast: false,
     broadcastWindow: false,
+    studio: false,
     foreground: false,
     dataDir: null,
     port: null,
@@ -149,6 +153,11 @@ export function parseDesktopArgs(argv: string[]): DesktopArgs {
         break;
       case '--broadcast-window':
         args.broadcast = true;
+        args.broadcastWindow = true;
+        args.openBrowser = true;
+        break;
+      case '--studio':
+        args.studio = true;
         args.broadcastWindow = true;
         args.openBrowser = true;
         break;

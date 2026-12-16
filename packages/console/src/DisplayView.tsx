@@ -28,6 +28,7 @@ import {
   LAYER_KINDS,
   MAP_LAYERS,
   MAP_LAYER_LABEL,
+  WORLD_LAND,
   kyoshinCircles,
   outageByPref,
   outageColor,
@@ -685,14 +686,19 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
   const layerEvents = useMemo(() => {
     const kinds = LAYER_KINDS[mapLayer];
     if (mapLayer === 'world') {
-      return allEvents.filter(
-        e =>
-          e.status === 'active' &&
-          typeof e.latitude === 'number' &&
-          typeof e.longitude === 'number' &&
-          (e.kind === 'global-alert' ||
-            (e.kind === 'quake' && !isJapanEvent(e))),
-      );
+      return allEvents
+        .filter(
+          e =>
+            e.status === 'active' &&
+            typeof e.latitude === 'number' &&
+            typeof e.longitude === 'number' &&
+            (e.kind === 'global-alert' ||
+              (e.kind === 'quake' &&
+                !isJapanEvent(e) &&
+                (e.magnitude ?? 0) >= 4.5)),
+        )
+        .sort((a, b) => (b.magnitude ?? 0) - (a.magnitude ?? 0))
+        .slice(0, 80);
     }
     if (!kinds) return [];
     return allEvents.filter(
@@ -958,6 +964,21 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
             viewBox={`0 0 ${MAP_W} ${MAP_H}`}
             preserveAspectRatio="xMidYMid meet"
           >
+            {mapLayer === 'world' &&
+              WORLD_LAND.map((poly, i) => (
+                <polygon
+                  key={`land-${i}`}
+                  points={poly
+                    .map(([lon, lat]) => {
+                      const pt = project(lon, lat);
+                      return `${pt.x},${pt.y}`;
+                    })
+                    .join(' ')}
+                  fill="#33413a"
+                  stroke="#d7e3ee"
+                  strokeWidth={1}
+                />
+              ))}
             {prefPaths.map(p => {
               const scale = intensityByPref.get(p.name);
               const outage = outages.get(p.name);
@@ -1109,13 +1130,24 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
                   <circle
                     cx={pt.x}
                     cy={pt.y}
-                    r={mapLayer === 'typhoon' ? 34 : 10}
+                    r={
+                      mapLayer === 'typhoon'
+                        ? 34
+                        : mapLayer === 'world'
+                          ? 6
+                          : 10
+                    }
                     fill="none"
                     stroke="#ffd966"
                     strokeWidth={2.5}
                     strokeDasharray={mapLayer === 'typhoon' ? '7 5' : undefined}
                   />
-                  <circle cx={pt.x} cy={pt.y} r={5} fill="#ffd966" />
+                  <circle
+                    cx={pt.x}
+                    cy={pt.y}
+                    r={mapLayer === 'world' ? 3 : 5}
+                    fill="#ffd966"
+                  />
                   <title>{e.title}</title>
                 </g>
               );

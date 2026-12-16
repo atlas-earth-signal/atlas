@@ -591,6 +591,7 @@ body {
 .display-controls {
   position: absolute; top: 1.6vmin; right: 1.6vmin; z-index: 6;
   display: flex; gap: 0.8vmin; opacity: 0; transition: opacity 0.25s;
+  flex-wrap: wrap; justify-content: flex-end; max-width: 72vw;
 }
 .display-root:hover .display-controls,
 .display-controls:focus-within { opacity: 1; }
@@ -878,3 +879,39 @@ body {
  */
 .display-root.broadcast .display-disclaimer { bottom: 14.5vmin; }
 .display-trend { width: 100%; height: 4.2vmin; margin-top: 0.6vmin; }
+
+/*
+ * ------------------
+ * 配信スタジオ（自動シーン切換え制御画面）
+ * ------------------
+ */
+.studio-root {
+  min-height: 100vh; background: #0a1626; color: #eef4fa;
+  font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Noto Sans JP", sans-serif;
+  padding: 2vmin; display: flex; flex-direction: column; gap: 1.6vmin;
+}
+.studio-head { display: flex; gap: 2.4vmin; flex-wrap: wrap; font-size: 2.2vmin; }
+.studio-head strong { font-size: 2.8vmin; }
+.studio-scenes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1vmin; }
+.studio-scenes button {
+  background: #12283f; color: #eef4fa; border: 1px solid #4d7396;
+  border-radius: 1vmin; padding: 2.2vmin 1vmin; font-size: 2.4vmin; cursor: pointer;
+  display: flex; flex-direction: column; gap: 0.4vmin;
+}
+.studio-scenes button small { font-size: 1.5vmin; color: #9fc3e8; }
+.studio-scenes button.active { background: #b3261e; border-color: #ff8a80; }
+.studio-settings {
+  display: grid; grid-template-columns: repeat(2, 1fr); gap: 1vmin;
+  background: #0e2036; border: 1px solid #2b4d73; border-radius: 1vmin; padding: 1.6vmin;
+}
+.studio-settings label { display: flex; flex-direction: column; gap: 0.4vmin; font-size: 1.7vmin; }
+.studio-settings input[type="text"], .studio-settings input:not([type]) , .studio-settings input[type="password"] {
+  background: #081426; color: #eef4fa; border: 1px solid #4d7396;
+  border-radius: 0.6vmin; padding: 0.8vmin; font-size: 1.8vmin;
+}
+.studio-settings button {
+  background: #1c4d7a; color: #fff; border: none; border-radius: 0.8vmin;
+  padding: 1.2vmin; font-size: 2vmin; cursor: pointer;
+}
+.studio-note { grid-column: 1 / -1; color: #9fc3e8; font-size: 1.6vmin; margin: 0; }
+.studio-log { font-size: 1.7vmin; color: #c8dcf0; display: flex; flex-direction: column; gap: 0.3vmin; }

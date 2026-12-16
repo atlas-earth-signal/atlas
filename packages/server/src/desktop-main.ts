@@ -574,11 +574,13 @@ async function desktopMain(): Promise<void> {
   mkdirSync(dataDir, {recursive: true});
   const {port, errors} = loadConfig(dataDir, args);
   const consoleUrl = `http://127.0.0.1:${port}/`;
-  const openUrl = args.broadcast
-    ? `${consoleUrl}#/broadcast`
-    : args.display
-      ? `${consoleUrl}#/display`
-      : consoleUrl;
+  const openUrl = args.studio
+    ? `${consoleUrl}#/studio`
+    : args.broadcast
+      ? `${consoleUrl}#/broadcast`
+      : args.display
+        ? `${consoleUrl}#/display`
+        : consoleUrl;
   const pidRecord = readPidRecord(dataDir);
   const running =
     (await checkHealth(port)) ||
