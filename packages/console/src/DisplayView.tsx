@@ -754,7 +754,8 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
     typeof latestQuake.longitude === 'number'
       ? miniProject(latestQuake.longitude, latestQuake.latitude)
       : null;
-  const clock = `${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, '0')}/${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+  const weekday = '日月火水木金土'[now.getDay()];
+  const clock = `${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, '0')}/${String(now.getDate()).padStart(2, '0')}(${weekday}) ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
 
   return (
     <div
@@ -766,6 +767,8 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
         layout === 'map' ? 'layout-map' : '',
         layout === 'info' ? 'layout-info' : '',
         layout === 'chat' ? 'layout-chat' : '',
+        layout === 'vertical' ? 'layout-vertical' : '',
+        alert || telop || eew ? 'alerting' : '',
       ]
         .filter(Boolean)
         .join(' ')}
@@ -777,6 +780,11 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
           <span className="display-level-label">{level.label}</span>
           <span>
             全情報源 {health.ok}/{health.total} 監視中
+            {health.error > 0 && (
+              <span className="display-health-error">
+                （異常{health.error}経路）
+              </span>
+            )}
           </span>
           <span>
             本日 地震{todayQuakes.length}件
@@ -1299,6 +1307,29 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
             }}
           >
             配信タイトルをコピー
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const text = [
+                'ATLAS 地震・災害ライブ',
+                '',
+                '全34種別の災害・インフラ情報を自動監視し、',
+                '地震・津波・警報などを速報します。',
+                '',
+                '【画面の見方】',
+                '・左: 震度分布図（最新地震へ自動ズーム）',
+                '・右上: 状況要約／警戒情報／観測点別震度',
+                '・右下: 最新地震と最近の地震リスト',
+                '・下部: 全種別の最新情報ティッカー',
+                '',
+                '※ATLASは非公式の情報集約です。',
+                '避難判断には自治体・気象庁の公式発表を確認してください。',
+              ].join('\n');
+              void navigator.clipboard?.writeText(text).catch(() => undefined);
+            }}
+          >
+            概要欄をコピー
           </button>
           <a href="#/broadcast">配信画面</a>
           <a href="#/">コンソールへ戻る</a>

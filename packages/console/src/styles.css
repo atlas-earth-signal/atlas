@@ -838,3 +838,34 @@ body {
   justify-content: center; padding-top: 1.4vmin;
   font-size: clamp(12px, 1.8vmin, 22px); font-weight: 700;
 }
+
+/*
+ * ------------------
+ * 配信作り込み第5弾（縦型・警報フラッシュ・異常警告）
+ * ------------------
+ */
+.display-root.alerting::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  box-shadow: inset 0 0 0 6px rgba(229, 72, 77, 0.95);
+  animation: display-alert-flash 1s ease-in-out infinite alternate;
+  z-index: 40;
+}
+@keyframes display-alert-flash {
+  from { box-shadow: inset 0 0 0 6px rgba(229, 72, 77, 0.95); }
+  to { box-shadow: inset 0 0 0 6px rgba(229, 72, 77, 0.25); }
+}
+.display-health-error { color: #ffb3b5; font-weight: 800; }
+.display-root.broadcast.layout-vertical {
+  width: min(100vw, 56.25vh); height: min(100vh, 177.78vw);
+}
+.display-root.layout-vertical .display-main { flex-direction: column; }
+.display-root.layout-vertical .display-map { flex: 0 0 42%; }
+.display-root.layout-vertical .display-side {
+  flex: 1 1 auto; border-left: none; border-top: 1px solid #2b4d73;
+}
+.display-root.layout-vertical .display-broadcast-bar {
+  flex-wrap: wrap; row-gap: 0.2vmin;
+}
+.display-root.layout-vertical .display-broadcast-clock { margin-left: 0; }
+.display-root.layout-vertical .display-side { width: auto; }
+.display-root.layout-vertical .display-side { max-width: none; flex-basis: auto; }
