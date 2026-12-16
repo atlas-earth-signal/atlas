@@ -12,11 +12,14 @@ import {
   JAPAN_RANGE,
   KIND_LABEL,
   TSUNAMI_LABEL,
+  alertList,
   dedupeQuakes,
   depthText,
   displayDateTime,
   fitRange,
+  hourlyQuakeCounts,
   intensityKey,
+  intensityPointGroups,
   isJapanEvent,
   newYearCountdown,
   pickFocus,
@@ -46,6 +49,71 @@ interface SourceDto {
   id: string;
   displayName: string;
   health: string;
+}
+
+/* ------------------
+   URLパラメータ（#/broadcast?voice=0&sound=1&rotate=0&demo=eew）。
+   OBSブラウザソース側で音声やローテーションを切り替えたり、
+   配信前に警報表示と音をテストしたりするための入口。
+   ------------------ */
+function displayParams(): URLSearchParams {
+  const hashQuery = window.location.hash.split('?')[1] ?? '';
+  const params = new URLSearchParams(hashQuery);
+  for (const [k, v] of new URLSearchParams(window.location.search)) {
+    if (!params.has(k)) params.set(k, v);
+  }
+  return params;
+}
+
+function demoEvent(kind: string): EventDto | null {
+  const nowIso = new Date().toISOString();
+  if (kind === 'eew') {
+    return {
+      id: 'demo-eew',
+      kind: 'eew',
+      title: '【テスト】熊本県熊本地方で地震 緊急地震速報',
+      body: '熊本県熊本地方で最大震度5強程度の揺れが予想されます。（配信テスト表示）',
+      region: '熊本県熊本地方',
+      severity: 'critical',
+      status: 'active',
+      magnitude: 6.1,
+      latitude: 32.8,
+      longitude: 130.7,
+      occurredAt: nowIso,
+      source: null,
+      maxIntensity: '5強',
+    };
+  }
+  if (kind === 'quake') {
+    return {
+      id: 'demo-quake',
+      kind: 'quake',
+      title: '【テスト】地震情報 熊本県熊本地方 M6.1',
+      body: '震源地は熊本県熊本地方です。最大震度は5強です。（配信テスト表示）',
+      region: '熊本県熊本地方',
+      severity: 'high',
+      status: 'active',
+      magnitude: 6.1,
+      depthKm: 10,
+      latitude: 32.8,
+      longitude: 130.7,
+      occurredAt: nowIso,
+      source: null,
+      maxIntensity: '5強',
+      tsunamiStatus: 'none',
+      intensityPoints: [
+        {pref: '熊本県', addr: '熊本市', scale: '5+', isArea: false},
+        {pref: '熊本県', addr: '宇城市', scale: '5-', isArea: false},
+        {pref: '福岡県', addr: '大牟田市', scale: '4', isArea: false},
+        {pref: '佐賀県', addr: '佐賀市', scale: '3', isArea: false},
+        {pref: '長崎県', addr: '島原市', scale: '3', isArea: false},
+        {pref: '大分県', addr: '日田市', scale: '2', isArea: false},
+        {pref: '宮崎県', addr: '延岡市', scale: '2', isArea: false},
+        {pref: '鹿児島県', addr: '出水市', scale: '1', isArea: false},
+      ],
+    };
+  }
+  return null;
 }
 
 const MAP_W = 1000;
@@ -153,6 +221,36 @@ function playAlertSound(event: EventDto): void {
   }
 }
 
+/* ------------------
+   時報チャイム。地震ライブ配信の定番として、正時に三音鳴らす。
+   ------------------ */
+function playTimeSignal(): void {
+  try {
+    audioCtx ??= new AudioContext();
+    void audioCtx.resume();
+    const ctx = audioCtx;
+    [660, 660, 990].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const start = ctx.currentTime + i * 0.45;
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(0.3, start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.4);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + 0.45);
+    });
+  } catch {
+    /*
+     * ------------------
+     * 音が出せない環境でも表示は続ける。
+     * ------------------
+     */
+  }
+}
+
 /**
  * ------------------------------------------------------------------
  * 常時表示モード。プロジェクター等へ全画面で出し続ける想定で、
@@ -171,16 +269,29 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
   const [live, setLive] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [now, setNow] = useState(() => new Date());
-  const [voice, setVoice] = useState(broadcast);
-  const [sound, setSound] = useState(broadcast);
+  const params = useMemo(displayParams, []);
+  const demo = useMemo(() => demoEvent(params.get('demo') ?? ''), [params]);
+  const rotate = params.get('rotate') !== '0';
+  const [voice, setVoice] = useState(
+    params.has('voice') ? params.get('voice') !== '0' : broadcast,
+  );
+  const [sound, setSound] = useState(
+    params.has('sound') ? params.get('sound') !== '0' : broadcast,
+  );
+  const [panel, setPanel] = useState(0);
+  const [nationwide, setNationwide] = useState(false);
+  const [telop, setTelop] = useState<EventDto | null>(null);
   const [alert, setAlert] = useState<EventDto | null>(null);
   const [cursorIdle, setCursorIdle] = useState(false);
   const seenAlertIds = useRef<Set<string> | null>(null);
+  const seenQuakeIds = useRef<Set<string> | null>(null);
+  const lastHourRef = useRef<number | null>(null);
   const voiceRef = useRef(voice);
   voiceRef.current = voice;
   const soundRef = useRef(sound);
   soundRef.current = sound;
   const rootRef = useRef<HTMLDivElement>(null);
+  const goFullscreenRef = useRef<() => Promise<void>>(async () => undefined);
 
   const reload = useCallback(async () => {
     try {
@@ -215,6 +326,29 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
             !seenAlertIds.current!.has(e.id),
         );
         for (const id of alertIds) seenAlertIds.current.add(id);
+        /* ------------------
+           新着地震は下部テロップで速報する。初回分は記録のみ。
+           ------------------ */
+        const quakeList = itemsOf<EventDto>(qk).filter(isJapanEvent);
+        if (seenQuakeIds.current === null) {
+          seenQuakeIds.current = new Set(quakeList.map(e => e.id));
+        } else {
+          const freshQuake = quakeList.find(
+            e => !seenQuakeIds.current!.has(e.id),
+          );
+          for (const e of quakeList) seenQuakeIds.current.add(e.id);
+          if (freshQuake) {
+            setTelop(freshQuake);
+            if (soundRef.current) playAlertSound(freshQuake);
+            if (voiceRef.current && 'speechSynthesis' in window) {
+              const utter = new SpeechSynthesisUtterance(
+                `地震情報です。${freshQuake.title}。`,
+              );
+              utter.lang = 'ja-JP';
+              window.speechSynthesis.speak(utter);
+            }
+          }
+        }
         if (fresh) {
           setAlert(fresh);
           if (soundRef.current) playAlertSound(fresh);
@@ -282,6 +416,73 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
     return () => clearInterval(timer);
   }, []);
 
+  /* ------------------
+     情報パネルと地図範囲の自動ローテーション。警報表示中は
+     地図を焦点へ固定し、視聴者が状況を追えるようにする。
+     ------------------ */
+  useEffect(() => {
+    if (!rotate) return;
+    const panelTimer = setInterval(() => setPanel(v => v + 1), 18_000);
+    const mapTimer = setInterval(() => setNationwide(v => !v), 30_000);
+    return () => {
+      clearInterval(panelTimer);
+      clearInterval(mapTimer);
+    };
+  }, [rotate]);
+  useEffect(() => {
+    if (alert) setNationwide(false);
+  }, [alert]);
+  useEffect(() => {
+    if (!telop) return;
+    const timer = setTimeout(() => setTelop(null), 18_000);
+    return () => clearTimeout(timer);
+  }, [telop]);
+
+  /* ------------------
+     時報。正時になった瞬間に一度だけ鳴らし、読み上げもする。
+     ------------------ */
+  useEffect(() => {
+    const hour = now.getHours();
+    if (lastHourRef.current === null) {
+      lastHourRef.current = hour;
+      return;
+    }
+    if (hour !== lastHourRef.current && now.getMinutes() === 0) {
+      lastHourRef.current = hour;
+      if (soundRef.current) playTimeSignal();
+      if (voiceRef.current && 'speechSynthesis' in window) {
+        const utter = new SpeechSynthesisUtterance(
+          `${hour}時をお知らせします。`,
+        );
+        utter.lang = 'ja-JP';
+        window.speechSynthesis.speak(utter);
+      }
+    }
+  }, [now]);
+
+  /* ------------------
+     キー操作。T=音声テスト、M=全国/焦点切替、F=全画面。
+     OBS側で画面を触らずに確認できるようにする。
+     ------------------ */
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 't' || e.key === 'T') {
+        playTimeSignal();
+        if ('speechSynthesis' in window) {
+          const utter = new SpeechSynthesisUtterance('ATLAS音声テストです。');
+          utter.lang = 'ja-JP';
+          window.speechSynthesis.speak(utter);
+        }
+      } else if (e.key === 'm' || e.key === 'M') {
+        setNationwide(v => !v);
+      } else if (e.key === 'f' || e.key === 'F') {
+        void goFullscreenRef.current();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   useEffect(() => {
     if (!alert) return;
     const timer = setTimeout(() => setAlert(null), 20_000);
@@ -306,22 +507,35 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
     };
   }, []);
 
+  /* ------------------
+     デモ表示（?demo=eew / ?demo=quake）は実データの先頭へ
+     テストイベントを差し込み、配信前の見え方と音を確認できる。
+     ------------------ */
+  const allEvents = useMemo(
+    () => (demo ? [demo, ...events] : events),
+    [demo, events],
+  );
   const quakes = useMemo(() => {
-    const all = dedupeQuakes(quakeEvents);
+    const source =
+      demo?.kind === 'quake' ? [demo, ...quakeEvents] : quakeEvents;
+    const all = dedupeQuakes(source);
     const japan = all.filter(isJapanEvent);
     return japan.length ? japan : all;
-  }, [quakeEvents]);
+  }, [demo, quakeEvents]);
   const latestQuake = quakes[0] ?? null;
   const focus = useMemo(
-    () => pickFocus(events, quakes, now.getTime()),
-    [events, quakes, now],
+    () => pickFocus(allEvents, quakes, now.getTime()),
+    [allEvents, quakes, now],
   );
   const mapQuake = focus?.kind === 'quake' ? focus : latestQuake;
   const prefLabels = useMemo(
     () => new Map(prefectures.map(p => [p.name, p.label])),
     [prefectures],
   );
-  const range = useMemo(() => fitRange(focus, prefLabels), [focus, prefLabels]);
+  const range = useMemo(
+    () => (nationwide ? JAPAN_RANGE : fitRange(focus, prefLabels)),
+    [nationwide, focus, prefLabels],
+  );
   const intensityByPref = useMemo(() => prefIntensity(mapQuake), [mapQuake]);
   const health = useMemo(
     () => ({
@@ -333,35 +547,35 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
     [sources],
   );
   const summary = useMemo(
-    () => summarize(events, quakes, health, now.getTime()),
-    [events, quakes, health, now],
+    () => summarize(allEvents, quakes, health, now.getTime()),
+    [allEvents, quakes, health, now],
   );
   const ticker = useMemo(() => {
-    const recent = events.filter(
+    const recent = allEvents.filter(
       e =>
         e.occurredAt !== null &&
         now.getTime() - Date.parse(e.occurredAt) < 48 * 3_600_000,
     );
-    return (recent.length ? recent : events).slice(0, 24);
-  }, [events, now]);
+    return (recent.length ? recent : allEvents).slice(0, 24);
+  }, [allEvents, now]);
   /* ------------------
      緊急地震速報は発生直後だけ全画面級に目立たせる。
      3分を過ぎたら通常画面へ戻す。
      ------------------ */
   const eew = useMemo(
     () =>
-      events.find(
+      allEvents.find(
         e =>
           e.kind === 'eew' &&
           e.status === 'active' &&
           e.occurredAt !== null &&
           now.getTime() - Date.parse(e.occurredAt) < 180_000,
       ) ?? null,
-    [events, now],
+    [allEvents, now],
   );
   const markers = useMemo(
     () =>
-      events.filter(
+      allEvents.filter(
         e =>
           e.status === 'active' &&
           typeof e.latitude === 'number' &&
@@ -371,8 +585,20 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
           e.longitude >= range.minLon &&
           e.longitude <= range.maxLon,
       ),
-    [events, range],
+    [allEvents, range],
   );
+
+  const alerts = useMemo(
+    () => alertList(allEvents, now.getTime()),
+    [allEvents, now],
+  );
+  const pointGroups = useMemo(() => intensityPointGroups(mapQuake), [mapQuake]);
+  const hourly = useMemo(
+    () => hourlyQuakeCounts(quakes, now.getTime()),
+    [quakes, now],
+  );
+  const panelModes = ['状況要約', '警戒情報', '観測点別震度'] as const;
+  const panelMode = panelModes[panel % panelModes.length]!;
 
   const project = projector(range);
   const miniProject = projector(JAPAN_RANGE);
@@ -419,6 +645,7 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
        */
     }
   };
+  goFullscreenRef.current = goFullscreen;
 
   const epicenter =
     mapQuake &&
@@ -504,9 +731,9 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
               return (
                 <g key={pref} className="display-shindo-badge">
                   <rect
-                    x={p.x - 17}
+                    x={p.x - (INTENSITY_LABELS[scale]!.length > 1 ? 26 : 17)}
                     y={p.y - 17}
-                    width={34}
+                    width={INTENSITY_LABELS[scale]!.length > 1 ? 52 : 34}
                     height={34}
                     rx={5}
                   />
@@ -554,10 +781,78 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
                 全情報源 {health.ok}/{health.total} 正常
               </span>
             </div>
-            {loaded ? (
-              summary.map(line => <p key={line}>{line}</p>)
-            ) : (
+            <div className="display-panel-tabs" aria-label="情報パネル">
+              {panelModes.map((mode, i) => (
+                <button
+                  key={mode}
+                  type="button"
+                  className={panelMode === mode ? 'active' : ''}
+                  onClick={() => setPanel(i)}
+                >
+                  {mode}
+                </button>
+              ))}
+            </div>
+            {!loaded ? (
               <p>全情報源へ接続しています…</p>
+            ) : panelMode === '状況要約' ? (
+              <>
+                {summary.map(line => (
+                  <p key={line}>{line}</p>
+                ))}
+                <div
+                  className="display-hourly"
+                  aria-label="直近24時間の地震回数"
+                >
+                  {hourly.map((count, i) => (
+                    <span
+                      key={i}
+                      style={{
+                        height: `${Math.max(8, (count / Math.max(1, ...hourly)) * 100)}%`,
+                      }}
+                      title={`${23 - i}時間前: ${count}件`}
+                    />
+                  ))}
+                </div>
+                <div className="display-hourly-label">
+                  地震回数（直近24時間・1時間ごと）
+                </div>
+              </>
+            ) : panelMode === '警戒情報' ? (
+              alerts.length ? (
+                <ul className="display-alert-list">
+                  {alerts.map(e => (
+                    <li key={e.id}>
+                      <b
+                        style={{
+                          color: SEVERITY_COLOR[e.severity] ?? '#fff',
+                        }}
+                      >
+                        {KIND_LABEL[e.kind] ?? e.kind}
+                      </b>{' '}
+                      {e.title}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p>現在、警戒情報はありません。</p>
+              )
+            ) : pointGroups.length ? (
+              <ul className="display-point-list">
+                {pointGroups.map(g => (
+                  <li key={g.scale}>
+                    <span
+                      className="display-point-scale"
+                      style={{background: INTENSITY_COLORS[g.scale]}}
+                    >
+                      震度{g.label}
+                    </span>
+                    <span>{g.places.slice(0, 8).join('、')}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p>観測点別震度の情報はありません。</p>
             )}
             <div className="display-source-dots" aria-label="情報源の状態">
               {sources.map(s => (
@@ -637,7 +932,7 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
           )}
 
           <ol className="display-quake-list" aria-label="最近の地震">
-            {quakes.slice(1, 6).map(q => (
+            {quakes.slice(1, 5).map(q => (
               <li key={q.id}>
                 <div className="display-quake-main">
                   <div className="display-quake-meta">
@@ -662,6 +957,18 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
           </ol>
         </aside>
       </div>
+
+      {telop && (
+        <div className="display-telop" role="status">
+          <span className="display-telop-kind">地震情報</span>
+          <strong>
+            {telop.region ?? telop.title}
+            {telop.maxIntensity ? ` 最大震度${telop.maxIntensity}` : ''}
+            {magnitudeText(telop) ? ` ${magnitudeText(telop)}` : ''}
+          </strong>
+          <span>{displayDateTime(telop.occurredAt)}ごろ</span>
+        </div>
+      )}
 
       <footer className="display-ticker" aria-label="全種別の最新情報">
         <div className="display-ticker-track">

@@ -2,10 +2,13 @@ import {describe, test} from 'node:test';
 import {expect} from 'expect';
 import type {EventDto} from './common.ts';
 import {
+  alertList,
   dedupeQuakes,
   depthText,
   fitRange,
+  hourlyQuakeCounts,
   intensityKey,
+  intensityPointGroups,
   newYearCountdown,
   pickFocus,
   prefIntensity,
@@ -138,6 +141,53 @@ describe('display mode helpers', () => {
     expect(lines[0]).toContain('震度1');
     expect(lines.join('')).toContain('19経路中12経路が正常');
     expect(lines.join('')).toContain('異常5経路');
+  });
+
+  test('hourly counts, point groups and alert list', () => {
+    const now = Date.parse('2026-12-16T13:30:00+09:00');
+    const counts = hourlyQuakeCounts(
+      [
+        ev({occurredAt: '2026-12-16T13:10:00+09:00'}),
+        ev({occurredAt: '2026-12-16T12:10:00+09:00'}),
+        ev({occurredAt: '2026-12-14T12:10:00+09:00'}),
+      ],
+      now,
+    );
+    expect(counts).toHaveLength(24);
+    expect(counts[23]).toBe(1);
+    expect(counts[22]).toBe(1);
+    const groups = intensityPointGroups(
+      ev({
+        intensityPoints: [
+          {pref: '熊本県', addr: '熊本市', scale: '5+', isArea: false},
+          {pref: '福岡県', addr: '大牟田市', scale: '4', isArea: false},
+          {pref: '熊本県', addr: '熊本市', scale: '5+', isArea: false},
+        ],
+      }),
+    );
+    expect(groups[0]).toEqual({
+      scale: '5+',
+      label: '5強',
+      places: ['熊本市'],
+    });
+    const alerts = alertList(
+      [
+        ev({
+          id: 'a',
+          kind: 'warning',
+          severity: 'medium',
+          occurredAt: '2026-12-16T12:00:00+09:00',
+        }),
+        ev({
+          id: 'b',
+          kind: 'quake',
+          severity: 'high',
+          occurredAt: '2026-12-16T12:30:00+09:00',
+        }),
+      ],
+      now,
+    );
+    expect(alerts.map(e => e.id)).toEqual(['a']);
   });
 
   test('countdown and depth text', () => {

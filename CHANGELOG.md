@@ -18,7 +18,11 @@
   speech announcements for new high-severity events. The
   `#/broadcast` variant (`ATLAS.exe --broadcast`) is a 16:9
   OBS browser-source layout for earthquake livestreaming, with
-  alert sounds and a full-screen EEW overlay.
+  alert sounds and a full-screen EEW overlay. Broadcast extras:
+  rotating info panels (summary with an hourly quake chart,
+  alert list, per-point intensities), map zoom rotation, quake
+  telops, hourly time signals, keyboard controls, URL parameters
+  (`voice`/`sound`/`rotate`) and `demo=eew|quake` test displays.
 
 ## 0.1.0
 

@@ -465,3 +465,70 @@ export function displayDateTime(iso: string | null | undefined): string {
     `${pad(d.getHours())}:${pad(d.getMinutes())}`
   );
 }
+
+/**
+ * ------------------------------------------------------------------
+ * 直近24時間の1時間ごとの地震回数（古い順、24要素）。
+ * 配信画面の小さな棒グラフに使う。
+ * ------------------------------------------------------------------
+ */
+export function hourlyQuakeCounts(quakes: EventDto[], nowMs: number): number[] {
+  const counts = new Array<number>(24).fill(0);
+  for (const q of quakes) {
+    const t = eventTime(q);
+    const ageHours = Math.floor((nowMs - t) / 3_600_000);
+    if (ageHours >= 0 && ageHours < 24) {
+      counts[23 - ageHours] = (counts[23 - ageHours] ?? 0) + 1;
+    }
+  }
+  return counts;
+}
+
+/**
+ * ------------------------------------------------------------------
+ * 観測点別震度を震度の強い順に束ねる。同じ震度の地点名を並べ、
+ * 配信画面の情報パネルで読み上げ・表示しやすい形にする。
+ * ------------------------------------------------------------------
+ */
+export function intensityPointGroups(
+  e: EventDto | null,
+): {scale: string; label: string; places: string[]}[] {
+  const byScale = new Map<string, string[]>();
+  for (const point of e?.intensityPoints ?? []) {
+    const key = intensityKey(point.scale);
+    if (!key) continue;
+    const list = byScale.get(key) ?? [];
+    if (!list.includes(point.addr)) list.push(point.addr);
+    byScale.set(key, list);
+  }
+  return [...byScale.entries()]
+    .sort((a, b) => intensityRank(b[0]) - intensityRank(a[0]))
+    .map(([scale, places]) => ({
+      scale,
+      label: INTENSITY_LABELS[scale] ?? scale,
+      places,
+    }));
+}
+
+/**
+ * ------------------------------------------------------------------
+ * 情報パネルに出す警戒情報一覧。直近24時間で有効な中重要度以上を
+ * 重要度順・新しい順に並べる（地震そのものは除く）。
+ * ------------------------------------------------------------------
+ */
+export function alertList(events: EventDto[], nowMs: number): EventDto[] {
+  return events
+    .filter(
+      e =>
+        e.kind !== 'quake' &&
+        e.status === 'active' &&
+        severityRankOf(e.severity) >= 2 &&
+        nowMs - eventTime(e) < 24 * 3_600_000,
+    )
+    .sort(
+      (a, b) =>
+        severityRankOf(b.severity) - severityRankOf(a.severity) ||
+        eventTime(b) - eventTime(a),
+    )
+    .slice(0, 8);
+}

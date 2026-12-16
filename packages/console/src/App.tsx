@@ -70,8 +70,9 @@ function tabFromHash(): Tab {
   /* ------------------
      配信画面はタブには出さず、URL直接指定（OBSブラウザソース）専用。
      ------------------ */
-  if (window.location.hash === '#/broadcast') return 'broadcast';
-  return TABS.find(t => t.hash === window.location.hash)?.id ?? 'overview';
+  const hash = window.location.hash.split('?')[0];
+  if (hash === '#/broadcast') return 'broadcast';
+  return TABS.find(t => t.hash === hash)?.id ?? 'overview';
 }
 
 /**

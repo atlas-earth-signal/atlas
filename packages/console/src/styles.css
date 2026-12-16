@@ -649,3 +649,64 @@ body {
 }
 .display-eew-body { font-size: clamp(15px, 2.4vmin, 32px); margin-top: 0.8vmin; }
 .display-eew-note { font-size: clamp(13px, 2vmin, 26px); margin-top: 1.2vmin; }
+
+/*
+ * ------------------
+ * 配信画面の作り込み（情報パネル・テロップ・地震回数グラフ）
+ * ------------------
+ */
+.display-panel-tabs {
+  display: flex; gap: 0.6vmin; margin-bottom: 0.8vmin;
+}
+.display-panel-tabs button {
+  flex: 1; background: rgba(255,255,255,0.08); color: #b9cbdd;
+  border: 1px solid #2b4d73; border-radius: 0.6vmin;
+  padding: 0.45vmin 0.4vmin; font-size: clamp(11px, 1.55vmin, 19px);
+  font-weight: 700; cursor: pointer;
+}
+.display-panel-tabs button.active {
+  background: #1d4e79; color: #ffffff; border-color: #4da3ff;
+}
+.display-hourly {
+  display: flex; align-items: flex-end; gap: 2px;
+  height: 3.2vmin; min-height: 22px; margin-top: 0.9vmin;
+  border-bottom: 1px solid #2b4d73;
+}
+.display-hourly span {
+  flex: 1; background: linear-gradient(180deg, #ffb74d, #e5534b);
+  border-radius: 2px 2px 0 0; min-height: 3px;
+}
+.display-hourly-label {
+  font-size: clamp(10px, 1.35vmin, 16px); color: #90a9bf; margin-top: 0.35vmin;
+}
+.display-alert-list, .display-point-list {
+  list-style: none; margin: 0; padding: 0;
+  display: flex; flex-direction: column; gap: 0.55vmin;
+  font-size: clamp(12px, 1.8vmin, 22px); line-height: 1.35;
+}
+.display-alert-list li {
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.display-point-list li { display: flex; gap: 1vmin; align-items: baseline; }
+.display-point-scale {
+  flex: none; color: #10222f; font-weight: 800; border-radius: 0.5vmin;
+  padding: 0.15vmin 0.8vmin;
+}
+.display-telop {
+  flex: none; display: flex; align-items: center; gap: 1.6vmin;
+  background: linear-gradient(90deg, #8e1116, #c62828 55%, #8e1116);
+  border-top: 2px solid #ffd60a; padding: 0.9vmin 2vmin;
+  font-size: clamp(15px, 2.4vmin, 30px);
+  animation: display-telop-in 0.45s ease-out;
+}
+.display-telop-kind {
+  flex: none; background: #ffffff; color: #8e1116; font-weight: 900;
+  border-radius: 0.6vmin; padding: 0.25vmin 1.1vmin;
+}
+.display-telop strong {
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+@keyframes display-telop-in {
+  from { transform: translateY(100%); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
