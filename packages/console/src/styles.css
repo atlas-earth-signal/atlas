@@ -809,3 +809,32 @@ body {
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
   overflow: hidden; line-height: 1.3;
 }
+
+/*
+ * ------------------
+ * 配信作り込み第4弾（字幕・案内・県名・チャット欄スペース）
+ * ------------------
+ */
+.display-subtitle {
+  flex: none; text-align: center; background: rgba(0, 0, 0, 0.88);
+  color: #ffffff; font-weight: 700; line-height: 1.35;
+  font-size: clamp(15px, 2.5vmin, 32px); padding: 0.8vmin 3vmin;
+  border-top: 2px solid #4da3ff;
+}
+.display-guide {
+  flex: none; text-align: center; background: rgba(6, 16, 31, 0.92);
+  color: #b9cbdd; font-size: clamp(12px, 1.9vmin, 24px);
+  padding: 0.55vmin 2vmin; border-top: 1px solid #2b4d73;
+}
+.display-pref-name {
+  fill: rgba(238, 244, 250, 0.92); font-size: 17px; font-weight: 700;
+  paint-order: stroke; stroke: rgba(4, 12, 22, 0.85); stroke-width: 4px;
+}
+.display-root.layout-chat .display-main { margin-right: 19%; }
+.display-chat-space {
+  position: absolute; top: 6.5vmin; right: 0; bottom: 5.2vmin; width: 19%;
+  border-left: 2px dashed #4d7396; background: rgba(6, 16, 31, 0.55);
+  color: #90a9bf; display: flex; align-items: flex-start;
+  justify-content: center; padding-top: 1.4vmin;
+  font-size: clamp(12px, 1.8vmin, 22px); font-weight: 700;
+}

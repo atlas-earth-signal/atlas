@@ -303,6 +303,8 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
   const [panel, setPanel] = useState(0);
   const [nationwide, setNationwide] = useState(false);
   const [telop, setTelop] = useState<EventDto | null>(null);
+  const [subtitle, setSubtitle] = useState('');
+  const [guideIndex, setGuideIndex] = useState(0);
   const [alert, setAlert] = useState<EventDto | null>(null);
   const [cursorIdle, setCursorIdle] = useState(false);
   const seenAlertIds = useRef<Set<string> | null>(null);
@@ -314,6 +316,30 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
   soundRef.current = sound;
   const rootRef = useRef<HTMLDivElement>(null);
   const goFullscreenRef = useRef<() => Promise<void>>(async () => undefined);
+
+  /* ------------------
+     読み上げと字幕表示をまとめる。音声が聞き取れない視聴者にも
+     内容が伝わるよう、読み上げ文を画面下部へ字幕として出す。
+     ------------------ */
+  const speak = useCallback(
+    (text: string) => {
+      setSubtitle(text);
+      if ('speechSynthesis' in window) {
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = 'ja-JP';
+        utter.rate = voiceRate;
+        window.speechSynthesis.speak(utter);
+      }
+    },
+    [voiceRate],
+  );
+  const speakRef = useRef(speak);
+  speakRef.current = speak;
+  useEffect(() => {
+    if (!subtitle) return;
+    const timer = setTimeout(() => setSubtitle(''), 8000);
+    return () => clearTimeout(timer);
+  }, [subtitle]);
 
   const reload = useCallback(async () => {
     try {
@@ -377,26 +403,18 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
               setPanel(2);
             }
             if (soundRef.current) playAlertSound(freshQuake);
-            if (voiceRef.current && 'speechSynthesis' in window) {
-              const utter = new SpeechSynthesisUtterance(
-                `地震情報です。${freshQuake.title}。`,
-              );
-              utter.lang = 'ja-JP';
-              utter.rate = voiceRate;
-              window.speechSynthesis.speak(utter);
+            if (voiceRef.current) {
+              speakRef.current(`地震情報です。${freshQuake.title}。`);
             }
           }
         }
         if (fresh) {
           setAlert(fresh);
           if (soundRef.current) playAlertSound(fresh);
-          if (voiceRef.current && 'speechSynthesis' in window) {
-            const utter = new SpeechSynthesisUtterance(
+          if (voiceRef.current) {
+            speakRef.current(
               `ATLASからお知らせです。${fresh.title}。${fresh.body ?? ''}`,
             );
-            utter.lang = 'ja-JP';
-            utter.rate = voiceRate;
-            window.speechSynthesis.speak(utter);
           }
         }
       }
@@ -477,6 +495,11 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
     return () => clearTimeout(timer);
   }, [telop]);
 
+  useEffect(() => {
+    const timer = setInterval(() => setGuideIndex(v => v + 1), 20_000);
+    return () => clearInterval(timer);
+  }, []);
+
   /* ------------------
      時報。正時になった瞬間に一度だけ鳴らし、読み上げもする。
      ------------------ */
@@ -489,13 +512,8 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
     if (hour !== lastHourRef.current && now.getMinutes() === 0) {
       lastHourRef.current = hour;
       if (soundRef.current) playTimeSignal();
-      if (voiceRef.current && 'speechSynthesis' in window) {
-        const utter = new SpeechSynthesisUtterance(
-          `${hour}時をお知らせします。`,
-        );
-        utter.lang = 'ja-JP';
-        utter.rate = voiceRate;
-        window.speechSynthesis.speak(utter);
+      if (voiceRef.current) {
+        speakRef.current(`${hour}時をお知らせします。`);
       }
     }
   }, [now]);
@@ -508,12 +526,7 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 't' || e.key === 'T') {
         playTimeSignal();
-        if ('speechSynthesis' in window) {
-          const utter = new SpeechSynthesisUtterance('ATLAS音声テストです。');
-          utter.lang = 'ja-JP';
-          utter.rate = voiceRate;
-          window.speechSynthesis.speak(utter);
-        }
+        speakRef.current('ATLAS音声テストです。');
       } else if (e.key === 'm' || e.key === 'M') {
         setNationwide(v => !v);
       } else if (e.key === 'f' || e.key === 'F') {
@@ -654,6 +667,26 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
     () => alertLevel(allEvents, quakes, now.getTime()),
     [allEvents, quakes, now],
   );
+  const todayQuakes = useMemo(() => {
+    const start = new Date(now);
+    start.setHours(0, 0, 0, 0);
+    return quakes.filter(
+      q => q.occurredAt && Date.parse(q.occurredAt) >= start.getTime(),
+    );
+  }, [quakes, now]);
+  const todayMax = todayQuakes.reduce<string | null>(
+    (best, q) =>
+      intensityRank(q.maxIntensity) > intensityRank(best)
+        ? q.maxIntensity!
+        : best,
+    null,
+  );
+  const guides = [
+    '避難判断には自治体・気象庁の公式発表を確認してください。',
+    '揺れを感じたら、まず身の安全を確保してください。',
+    'ATLASは全情報源を監視し、重要な情報を自動でお知らせします。',
+    '配信画面の見方は概要欄をご覧ください。',
+  ];
   const panelModes = [
     '状況要約',
     '警戒情報',
@@ -732,6 +765,7 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
         broadcast ? 'broadcast' : '',
         layout === 'map' ? 'layout-map' : '',
         layout === 'info' ? 'layout-info' : '',
+        layout === 'chat' ? 'layout-chat' : '',
       ]
         .filter(Boolean)
         .join(' ')}
@@ -743,6 +777,10 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
           <span className="display-level-label">{level.label}</span>
           <span>
             全情報源 {health.ok}/{health.total} 監視中
+          </span>
+          <span>
+            本日 地震{todayQuakes.length}件
+            {todayMax ? `・最大震度${todayMax}` : ''}
           </span>
           <span className="display-broadcast-clock">{clock}</span>
         </header>
@@ -840,6 +878,24 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
                 </g>
               );
             })}
+            {range.maxLon - range.minLon < 13 &&
+              prefPaths.map(pref => {
+                const pt = project(pref.label[0], pref.label[1]);
+                if (pt.x < 0 || pt.x > MAP_W || pt.y < 0 || pt.y > MAP_H) {
+                  return null;
+                }
+                return (
+                  <text
+                    key={`name-${pref.name}`}
+                    className="display-pref-name"
+                    x={pt.x}
+                    y={pt.y + 30}
+                    textAnchor="middle"
+                  >
+                    {pref.name}
+                  </text>
+                );
+              })}
             {epicenter && (
               <g className="display-epicenter">
                 <circle
@@ -1126,6 +1182,22 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
             {magnitudeText(telop) ? ` ${magnitudeText(telop)}` : ''}
           </strong>
           <span>{displayDateTime(telop.occurredAt)}ごろ</span>
+        </div>
+      )}
+
+      {subtitle && (
+        <div className="display-subtitle" role="status">
+          {subtitle}
+        </div>
+      )}
+      {broadcast && params.get('guide') !== '0' && !subtitle && (
+        <div className="display-guide">
+          {guides[guideIndex % guides.length]}
+        </div>
+      )}
+      {layout === 'chat' && (
+        <div className="display-chat-space" aria-label="コメント欄スペース">
+          コメント欄
         </div>
       )}
 
