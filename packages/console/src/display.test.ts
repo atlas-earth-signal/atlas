@@ -147,6 +147,27 @@ describe('display mode helpers', () => {
     expect(fitRange(ev({}), labels).minLon).toBe(122.5);
   });
 
+  test('fitRange caps the span for far-field epicentres', () => {
+    const labels = new Map<string, [number, number]>([
+      ['北海道', [142.0, 43.5]],
+    ]);
+    const range = fitRange(
+      ev({
+        kind: 'tsunami',
+        latitude: 52.5,
+        longitude: 160.0,
+        intensityPoints: [
+          {pref: '北海道', addr: 'a', scale: '1', isArea: false},
+        ],
+      }),
+      labels,
+    );
+    expect(range.maxLon - range.minLon).toBeLessThanOrEqual(30);
+    expect(range.maxLat - range.minLat).toBeLessThanOrEqual(22);
+    expect(range.minLon).toBeLessThan(160.0);
+    expect(range.maxLon).toBeGreaterThan(160.0);
+  });
+
   test('pickFocus prefers recent high severity, else latest quake', () => {
     const now = Date.parse('2026-12-16T13:00:00+09:00');
     const quake = ev({

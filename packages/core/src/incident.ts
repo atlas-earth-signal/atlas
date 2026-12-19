@@ -343,13 +343,29 @@ const GENERIC_TELEGRAM_REGIONS = new Set([
   '南海トラフ地震臨時情報',
 ]);
 
+function telegramAuthorOf(c: IncidentCandidate): string | null {
+  const author =
+    typeof c.metadata?.author === 'string' && c.metadata.author.trim()
+      ? c.metadata.author.trim()
+      : null;
+  if (!author) return null;
+  // ------------------
+  // 官署名の表記ゆれ（気象庁本庁など）で同一電文照合が
+  // 外れないよう寄せる。
+  // ------------------
+  return author.replace(/（本庁）$/, '').replace(/本庁$/, '');
+}
+
 function telegramRegionOf(c: IncidentCandidate): string | null {
   const region =
     typeof c.region === 'string' && c.region.trim() ? c.region.trim() : null;
   if (!region || GENERIC_TELEGRAM_REGIONS.has(region)) return null;
-  const author =
+  const author = telegramAuthorOf(c);
+  const rawAuthor =
     typeof c.metadata?.author === 'string' ? c.metadata.author.trim() : null;
-  return author && region === author ? null : region;
+  return (author && region === author) || (rawAuthor && region === rawAuthor)
+    ? null
+    : region;
 }
 
 /**
@@ -370,8 +386,8 @@ function matchTelegramIncident(
     typeof v === 'string' && v.trim() ? v.trim() : null;
   const aCode = text(a.metadata?.code) ?? text(a.metadata?.headType);
   const bCode = text(b.metadata?.code) ?? text(b.metadata?.headType);
-  const aAuthor = text(a.metadata?.author);
-  const bAuthor = text(b.metadata?.author);
+  const aAuthor = telegramAuthorOf(a);
+  const bAuthor = telegramAuthorOf(b);
   const aRegion = telegramRegionOf(a);
   const bRegion = telegramRegionOf(b);
   if (
@@ -421,8 +437,8 @@ function matchQuakeTelegramIncident(
     typeof v === 'string' && v.trim() ? v.trim() : null;
   const aCode = text(a.metadata?.code) ?? text(a.metadata?.headType);
   const bCode = text(b.metadata?.code) ?? text(b.metadata?.headType);
-  const aAuthor = text(a.metadata?.author);
-  const bAuthor = text(b.metadata?.author);
+  const aAuthor = telegramAuthorOf(a);
+  const bAuthor = telegramAuthorOf(b);
   if (!aCode || aCode !== bCode || !aAuthor || aAuthor !== bAuthor) {
     return NO_MATCH;
   }

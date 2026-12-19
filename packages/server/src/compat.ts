@@ -912,9 +912,17 @@ export class CompatApi {
     const sinceRaw = url.searchParams.get('since');
     let sinceIso: string | undefined;
     if (sinceRaw) {
+      // ------------------
+      // タイムゾーン無しの日時は日本時間として解釈する。
+      // サーバーのTZで解釈が変わる形にしない。
+      // ------------------
+      const sinceText =
+        /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(sinceRaw)
+          ? `${sinceRaw.replace(' ', 'T')}+09:00`
+          : sinceRaw;
       const ms = /^\d+$/.test(sinceRaw)
         ? Number(sinceRaw)
-        : Date.parse(sinceRaw);
+        : Date.parse(sinceText);
       /* ------------------
          Dateが表現できる範囲（±8.64e15ms）外はtoISOStringが
          RangeErrorを投げるため、ここで400にする。

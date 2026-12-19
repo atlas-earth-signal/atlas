@@ -380,24 +380,34 @@ export function parseJmaXmlFeed(raw: string, feedName: string): EventInput[] {
     const code = codeMatch?.[1] ?? null;
     const areaCode = codeMatch?.[2] ?? null;
     if (code && JMA_DUPLICATE_CODES.has(code)) continue;
+    const content = xmlTagText(block, 'content');
     const kind =
       // ------------------
-      // VYSE（南海トラフ臨時情報・後発地震注意情報）は
-      // コードで種別が決まる。標題判定だけだと後発地震
-      // 注意情報が通常の地震報へ落ちていた。
+      // コードで種別が一意に決まる電文はコードを優先する。
+      // 標題判定だけだと後発地震注意情報が通常の地震報へ、
+      // 熱中症警戒アラートが警報・注意報へ落ちていた。未知標題の
+      // eqvol電文を一律quakeにする前に、火山・津波コードを
+      // 先に拾う。
       // ------------------
       code?.startsWith('VYSE')
         ? 'quake-advisory'
         : code?.startsWith('VPFT')
-          ? // ------------------
-            // 熱中症警戒アラート。標題判定だけだと警報・注意報へ
-            // 落ちるか破棄されていた。
-            // ------------------
-            'heat'
-          : (classifyJmaTitle(title) ??
-            (feedName === 'eqvol' ? 'quake' : null));
+          ? 'heat'
+          : code?.startsWith('VFVO') || code?.startsWith('VFSV')
+            ? 'volcano'
+            : code?.startsWith('VTSE')
+              ? 'tsunami'
+              : code === 'VXSE43' || code === 'VXSE44' || code === 'VXSE45'
+                ? 'eew'
+                : content?.includes('線状降水帯')
+                  ? // ------------------
+                    // 旧形式は標題が全般気象情報で、見出しにだけ
+                    // 線状降水帯発生が出る。
+                    // ------------------
+                    'linear-rain'
+                  : (classifyJmaTitle(title) ??
+                    (feedName === 'eqvol' ? 'quake' : null));
     if (!kind) continue;
-    const content = xmlTagText(block, 'content');
     const author = xmlTagText(block, 'name');
     const isTsunamiPair =
       kind === 'tsunami' &&

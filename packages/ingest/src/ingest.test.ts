@@ -857,6 +857,32 @@ describe('jma-xml telegram classification', () => {
     expect(events[2]?.severity).toBe('critical');
   });
 
+  test('telegram code and headline classify volcano and linear rain', () => {
+    const raw = [
+      '<!-- atlas-feed:extra -->',
+      '<feed>',
+      entry(
+        '火山の状況に関する解説情報',
+        'VFVO50',
+        '010000',
+        '気象庁',
+        '【桜島噴火警戒レベル３】入山規制です。',
+      ),
+      entry(
+        '全般気象情報',
+        'VPFJ50',
+        '010000',
+        '気象庁',
+        '【線状降水帯発生】九州北部で線状降水帯が発生しています。',
+      ),
+      '</feed>',
+    ].join('\n');
+    const events = jmaXmlAdapter.parse(raw);
+    expect(events[0]?.kind).toBe('volcano');
+    expect(events[0]?.region).toBe('桜島');
+    expect(events[1]?.kind).toBe('linear-rain');
+  });
+
   test('bare eqvol feed keeps historical behaviour', () => {
     const events = jmaXmlAdapter.parse(
       '<feed><entry><title>震度速報</title><id>urn:1</id>' +

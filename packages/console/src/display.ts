@@ -330,12 +330,41 @@ export function fitRange(
   }
   const padLon = (maxLon - minLon) * 0.12;
   const padLat = (maxLat - minLat) * 0.12;
-  return {
+  let range = {
     minLon: minLon - padLon,
     maxLon: maxLon + padLon,
     minLat: minLat - padLat,
     maxLat: maxLat + padLat,
   };
+  // ------------------
+  // 遠方震源（カムチャツカ等）と国内観測県を両方入れると
+  // 日本列島が小さくなり過ぎる。広がりに上限を付け、震源を
+  // 中心に寄せる（国内側は全国表示とミニマップで示す）。
+  // ------------------
+  const maxLonSpan = 30;
+  const maxLatSpan = 22;
+  if (
+    range.maxLon - range.minLon > maxLonSpan ||
+    range.maxLat - range.minLat > maxLatSpan
+  ) {
+    const cLon =
+      typeof focus.longitude === 'number'
+        ? focus.longitude
+        : (range.minLon + range.maxLon) / 2;
+    const cLat =
+      typeof focus.latitude === 'number'
+        ? focus.latitude
+        : (range.minLat + range.maxLat) / 2;
+    const lonSpan = Math.min(range.maxLon - range.minLon, maxLonSpan);
+    const latSpan = Math.min(range.maxLat - range.minLat, maxLatSpan);
+    range = {
+      minLon: cLon - lonSpan / 2,
+      maxLon: cLon + lonSpan / 2,
+      minLat: cLat - latSpan / 2,
+      maxLat: cLat + latSpan / 2,
+    };
+  }
+  return range;
 }
 
 /**

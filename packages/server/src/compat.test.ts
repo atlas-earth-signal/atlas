@@ -880,6 +880,19 @@ describe('compat DTO contract', () => {
       AEGIS_TOKEN,
     );
     expect(since.length).toBe(0);
+    // ------------------
+    // タイムゾーン無し since は日本時間として解釈される
+    // （NOW のJST表記でも同じ結果）。
+    // ------------------
+    const naiveJst = new Date(NOW.getTime() + 9 * 3600_000)
+      .toISOString()
+      .slice(0, 19);
+    const sinceNaive = await eventsOf(
+      app,
+      `/v1/events?since=${encodeURIComponent(naiveJst)}`,
+      AEGIS_TOKEN,
+    );
+    expect(sinceNaive.length).toBe(0);
     const bySource = await eventsOf(app, '/v1/events?source=p2p', AEGIS_TOKEN);
     expect(bySource.every(e => e.source === 'p2p')).toBe(true);
     const hiddenSource = await eventsOf(
