@@ -521,6 +521,51 @@ describe('dmdss message conversion', () => {
     expect(e?.metadata?.reviewStatus).toBe('preliminary');
     expect(e?.metadata?.sourceUpdatedAt).toBe('2026-12-12T13:01:00+09:00');
   });
+  test('hypocentre update joins the quake series with headline coords', () => {
+    // ------------------
+    // 震源要素更新（VXSE61）は本報と同じEventID系列として
+    // 更新し、座標要素が無くても見出しの震源表記から補う。
+    // 別行になると震度・津波区分の無い空カードが並行する。
+    // ------------------
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<Report xmlns="http://xml.kishou.go.jp/jmaxml1/">
+  <Control><Title>顕著な地震の震源要素更新のお知らせ</Title></Control>
+  <Head><Title>顕著な地震の震源要素更新のお知らせ</Title>
+    <EventID>20261212130000</EventID>
+    <Headline><Text>令和8年12月19日0時15分をもって、地震の発生場所と規模を更新します。震源: 北海道東方沖(北緯43度41.3分 東経146度58.7分 深さ52km) 規模: M7.4</Text></Headline>
+  </Head>
+  <Body><Earthquake>
+    <OriginTime>2026-12-12T13:00:00+09:00</OriginTime>
+    <Hypocenter><Area><Name>北海道東方沖</Name></Area></Hypocenter>
+    <Magnitude type="Mj">7.4</Magnitude>
+  </Earthquake>
+  <Comments>
+    <ForecastComment><Text>津波に関する情報を発表しています。</Text></ForecastComment>
+    <ForecastComment><Text>津波予報（若干の海面変動）を発表中です。</Text></ForecastComment>
+  </Comments>
+  </Body>
+</Report>`;
+    const [e] = parseDmdssMessage(
+      JSON.stringify(
+        dataMessage({
+          head: {
+            type: 'VXSE61',
+            author: '気象庁',
+            time: '2026-12-19T00:15:00+09:00',
+            eventId: '20261212130000',
+            headline: '震源要素更新',
+          },
+          body: xml,
+        }),
+      ),
+    );
+    expect(e?.externalId).toBe('dmdss-quake-20261212130000');
+    expect(e?.magnitude).toBe(7.4);
+    expect(e?.latitude).toBeCloseTo(43.688, 2);
+    expect(e?.longitude).toBeCloseTo(146.978, 2);
+    expect(e?.depthKm).toBe(52);
+    expect(e?.metadata?.tsunamiStatus).toBe('non-effective');
+  });
   test('municipal station asterisk is normalized out of addr', () => {
     /* ------------------
        自治体震度計の観測点名末尾「＊」（半角*含む）は、p2p経路・

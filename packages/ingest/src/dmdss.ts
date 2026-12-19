@@ -744,7 +744,20 @@ function parseTelegramXml(xml: string): TelegramFields {
       capOrNull(xmlFirstText(xml, 'MaxInt'), 20) ?? forecast.maxFrom,
     ),
     tsunamiComment: capOrNull(
-      xmlAllTexts(xml, 'Text').find(t => t.includes('津波')) ?? null,
+      // ------------------
+      // 「津波」の語を含む最初の文ではなく、区分が判明する
+      // 文を優先する。見出し文だけを拾うと、予報発表済みでも
+      // 区分不明のまま「調査中」表示になっていた。
+      // ------------------
+      xmlAllTexts(xml, 'Text').find(
+        t =>
+          t.includes('津波') &&
+          /大津波警報|津波警報|津波注意報|津波予報|若干の海面変動|心配はありません|心配なし|調査中/.test(
+            t,
+          ),
+      ) ??
+        xmlAllTexts(xml, 'Text').find(t => t.includes('津波')) ??
+        null,
       500,
     ),
     intensityPoints: parseIntensityPoints(xml),
@@ -1182,6 +1195,34 @@ export function dmdssDataMessageToEvent(message: unknown): EventInput | null {
      同一電文の経路横断照合が地域一致で効く。
      ------------------ */
   const region = fields.region ?? dmdssRegion(headlineText, fields.title);
+  // ------------------
+  // 震源要素更新など、座標要素が読めない電文でも見出しに
+  // 「北緯43度41.3分 東経146度58.7分 深さ52km」と明記される。
+  // 座標が無いと本報と同一現象照合できず、震源マーカーも
+  // 出ないため、見出しから補う。
+  // ------------------
+  if (
+    (kind === 'quake' || kind === 'eew' || kind === 'tsunami') &&
+    fields.latitude === null &&
+    headlineText
+  ) {
+    const hypoText = headlineText.match(
+      /(北緯|南緯)(\d+)度([\d.]+)分\s*(東経|西経)(\d+)度([\d.]+)分(?:\s*深さ\s*約?(\d+(?:\.\d+)?)km)?/,
+    );
+    if (hypoText) {
+      const lat =
+        (Number(hypoText[2]) + Number(hypoText[3]) / 60) *
+        (hypoText[1] === '南緯' ? -1 : 1);
+      const lon =
+        (Number(hypoText[5]) + Number(hypoText[6]) / 60) *
+        (hypoText[4] === '西経' ? -1 : 1);
+      fields.latitude = latitudeOrNull(lat);
+      fields.longitude = longitudeOrNull(lon);
+      if (fields.depthKm === null && hypoText[7]) {
+        fields.depthKm = depthOrNull(Number(hypoText[7]));
+      }
+    }
+  }
   const rawMessageId =
     str(msg.id) ?? (num(msg.id) !== null ? String(num(msg.id)) : null);
   const messageId = rawMessageId ? capText(rawMessageId, 128) : null;
@@ -1224,7 +1265,12 @@ export function dmdssDataMessageToEvent(message: unknown): EventInput | null {
       ? `dmdss-eew-${eventId}`
       : eventId &&
           kind === 'quake' &&
-          ['VXSE51', 'VXSE52', 'VXSE53'].includes(headType)
+          // ------------------
+          // VXSE61（震源要素更新）も同じEventIDの系列として
+          // 本報の行を更新する。別行にすると震度点・最大震度・
+          // 津波区分を持たない空のカードが並行投稿されていた。
+          // ------------------
+          ['VXSE51', 'VXSE52', 'VXSE53', 'VXSE61'].includes(headType)
         ? `dmdss-quake-${eventId}`
         : /* ------------------
              集合型種別（警報・予報・気象情報等）は電文コード＋
