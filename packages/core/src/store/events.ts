@@ -52,8 +52,17 @@ function sanitizeEventInput(input: EventInput): EventInput {
     longitude !== null &&
     Math.abs(latitude) <= 90 &&
     Math.abs(longitude) <= 180;
+  // ------------------
+  // 時刻は UTC の正規形へ寄せて保存する。+09:00 表記のまま
+  // Z 表記の行と混在すると、アーカイブ検索・並び順の文字列
+  // 比較が実時刻と食い違う（P2P震度速報が日時検索から
+  // 漏れた実測）。アダプタ側でも正規化するが、保存境界でも
+  // 保証する。
+  // ------------------
   const date = (v: string | null | undefined): string | null =>
-    typeof v === 'string' && Number.isFinite(Date.parse(v)) ? v : null;
+    typeof v === 'string' && Number.isFinite(Date.parse(v))
+      ? new Date(Date.parse(v)).toISOString().replace(/\.000Z$/, 'Z')
+      : null;
   const metadata = input.metadata ?? {};
   if (typeof metadata !== 'object' || Array.isArray(metadata)) {
     throw new TypeError(
@@ -66,6 +75,11 @@ function sanitizeEventInput(input: EventInput): EventInput {
    * ------------------
    */
   JSON.stringify(metadata);
+  const sourceUpdatedAt = date(
+    typeof metadata.sourceUpdatedAt === 'string'
+      ? metadata.sourceUpdatedAt
+      : null,
+  );
   return {
     ...input,
     severity: isSeverity(input.severity) ? input.severity : undefined,
@@ -82,7 +96,8 @@ function sanitizeEventInput(input: EventInput): EventInput {
         : null,
     body: typeof input.body === 'string' ? input.body : null,
     region: typeof input.region === 'string' ? input.region : null,
-    metadata,
+    metadata:
+      sourceUpdatedAt !== null ? {...metadata, sourceUpdatedAt} : metadata,
   };
 }
 
@@ -684,7 +699,7 @@ export abstract class EventStore extends ArchiveStore {
     const limit = clampLimit(filter.limit, 100, 500);
     const offset = clampOffset(filter.offset);
     const sql = `SELECT * FROM events ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
-                 ORDER BY COALESCE(occurred_at, last_seen_at) DESC LIMIT ? OFFSET ?`;
+                 ORDER BY strftime('%Y-%m-%dT%H:%M:%fZ', COALESCE(occurred_at, last_seen_at)) DESC LIMIT ? OFFSET ?`;
     const rows = this.db.query(sql).all(...params, limit, offset) as Row[];
     return this.withSources(rows.map(toEvent));
   }

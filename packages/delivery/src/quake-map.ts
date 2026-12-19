@@ -1,5 +1,4 @@
 import {depthKmOf, magnitudeOf} from './card-content.ts';
-import {JP_BOX} from './card-map.ts';
 import {JP_CITIES, japanPrefectures, worldRings} from './geo-data.ts';
 import {
   DISTRIBUTION_COLORS,
@@ -145,15 +144,15 @@ export function hasIntensityDistribution(event: QuakeMapInput): boolean {
   )
     return false;
   // ------------------
-  // 沖縄・伊豆諸島・小笠原の島嶼区域も対象に含める。
+  // 震源が陸域の外でも、国内の震度観測があれば分布図で描く。
+  // 北海道東方沖・千島海溝・カムチャツカ沖の大地震は震源が
+  // 東経147度以東や北緯47度以北になり、国内地図の範囲で
+  // 切ると最も重要な地震ほど分布図にならなかった。範囲は
+  // 日本周辺の海溝帯まで広げ、それより遠い海外地震は
+  // 通常カードへ戻す（区域対応付けが2区域以上あることも
+  // 下で必須のため、国内観測のない海外地震は描かれない）。
   // ------------------
-  if (
-    lon < JP_BOX.lonMin ||
-    lon > JP_BOX.lonMax ||
-    lat < JP_BOX.latMin ||
-    lat > JP_BOX.latMax
-  )
-    return false;
+  if (lon < 120 || lon > 162 || lat < 18 || lat > 56) return false;
   return regionScalesOf(intensityPointsOf(event)).size >= 2;
 }
 
@@ -303,8 +302,13 @@ export function renderQuakeDistributionSvg(
   const mapW = 908;
   const mapH = 560;
   const cosLat = Math.cos((((minLat + maxLat) / 2) * Math.PI) / 180);
+  // ------------------
+  // 上限は広域震度（北海道〜関東で震度3以上）でも基準範囲が
+  // 切り取られない広さ。狭い上限では南北端の塗り・バッジが
+  // 地図外へ出ていた。
+  // ------------------
   const latSpan = Math.min(
-    8,
+    16,
     Math.max(
       2.4,
       Math.max(
@@ -783,7 +787,15 @@ export function renderQuakeDistributionSvg(
     '<g clip-path="url(#atlas-quake-overview-clip)">',
   );
   parts.push(overviewLandPaths(ovView));
-  const [ovMx, ovMy] = project(ovView, lon, lat);
+  // ------------------
+  // 八重山・カムチャツカ・南鳥島付近の震源は概観図の範囲外に
+  // なる。マーカーと赤枠を端へクランプして方向だけでも示す。
+  // ------------------
+  const clampOvX = (v: number) => Math.min(ovX + ovW - 4, Math.max(ovX + 4, v));
+  const clampOvY = (v: number) => Math.min(ovY + ovH - 4, Math.max(ovY + 4, v));
+  const [rawOvMx, rawOvMy] = project(ovView, lon, lat);
+  const ovMx = clampOvX(rawOvMx);
+  const ovMy = clampOvY(rawOvMy);
   const [ovX0, ovY0] = project(
     ovView,
     view.centerLon - viewLonHalf,
@@ -795,9 +807,9 @@ export function renderQuakeDistributionSvg(
     view.centerLat - viewLatHalf,
   );
   parts.push(
-    `<rect x="${ovX0.toFixed(1)}" y="${ovY0.toFixed(1)}" ` +
-      `width="${Math.max(8, ovX1 - ovX0).toFixed(1)}" ` +
-      `height="${Math.max(8, ovY1 - ovY0).toFixed(1)}" fill="none" ` +
+    `<rect x="${clampOvX(ovX0).toFixed(1)}" y="${clampOvY(ovY0).toFixed(1)}" ` +
+      `width="${Math.max(8, clampOvX(ovX1) - clampOvX(ovX0)).toFixed(1)}" ` +
+      `height="${Math.max(8, clampOvY(ovY1) - clampOvY(ovY0)).toFixed(1)}" fill="none" ` +
       'stroke="#d90429" stroke-width="2.5"/>',
     '<g stroke="#d90429" stroke-width="3" stroke-linecap="round">' +
       `<line x1="${(ovMx - 6).toFixed(1)}" y1="${(ovMy - 6).toFixed(1)}" ` +

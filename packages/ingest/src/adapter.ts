@@ -1,5 +1,5 @@
 import type {EventInput} from '@atlas/core';
-import {capText, jstIsoOrNull} from './shared.ts';
+import {jstIsoOrNull} from './shared.ts';
 
 /**
  * ------------------
@@ -501,6 +501,14 @@ export function str(v: unknown): string | null {
   return t === '' ? null : t;
 }
 
+/* ------------------
+   UTC 正規形。ミリ秒が0のときは付けない（既存の Z 表記行と
+   同じ形にし、公開DTOの見た目を変えない）。
+   ------------------ */
+function canonicalIso(ms: number): string {
+  return new Date(ms).toISOString().replace(/\.000Z$/, 'Z');
+}
+
 /**
  * ------------------------------------------------------------------
  * epoch（秒またはミリ秒）・日時文字列を ISO 8601 へ写す。
@@ -516,7 +524,12 @@ export function epochToIso(v: unknown): string | null {
     const ms = Date.parse(s);
     if (Number.isNaN(ms)) return null;
     const year = new Date(ms).getUTCFullYear();
-    return year >= 1900 && year <= 2100 ? s : null;
+    // ------------------
+    // 表記（+09:00 / Z / 小数秒の桁）が経路ごとに違うと、
+    // 保存後の文字列比較・並び順が実時刻と食い違う。
+    // UTC の正規形へ寄せてから返す。
+    // ------------------
+    return year >= 1900 && year <= 2100 ? canonicalIso(ms) : null;
   }
   const ms = Math.abs(n) > 10_000_000_000 ? n : n * 1000;
   const d = new Date(ms);
@@ -528,11 +541,14 @@ export function epochToIso(v: unknown): string | null {
 /**
  * ----------------------------------------------------------------
  * オフセットなしの JST タイムスタンプ（P2P/Wolfx の
- * "2026/12/12 00:37:24.699" や "2026-12-12 10:00:00"）を、+09:00 付き
- * ISO 8601 へ正規化する。そのまま保存すると利用側に UTC と解釈され、
- * イベントが9時間未来へずれる。既にオフセットを持つタイムスタンプは
- * 実在確認のうえそのまま通し、実在しない日付・解釈できない値は
- * null にする（不正な時刻を保存しない）。
+ * "2026/12/12 00:37:24.699" や "2026-12-12 10:00:00"）を、UTC の
+ * ISO 8601 正規形へ正規化する。そのまま保存すると利用側に UTC と
+ * 解釈され、イベントが9時間未来へずれる。+09:00 付きのまま保存
+ * しても、Z 表記の行と混在すると文字列比較・並び順が実時刻と
+ * 食い違う（アーカイブの日時検索から漏れる実測があった）ため、
+ * オフセット付き入力も含めて全て UTC 正規形へ寄せる。
+ * 実在しない日付・解釈できない値は null にする
+ * （不正な時刻を保存しない）。
  * ----------------------------------------------------------------
  */
 export function normalizeJstTimestamp(
@@ -546,11 +562,15 @@ export function normalizeJstTimestamp(
   if (m) {
     const base = jstIsoOrNull(+m[1]!, +m[2]!, +m[3]!, +m[4]!, +m[5]!, +m[6]!);
     if (!base) return null;
-    return m[7] ? base.replace(/:(\d{2})\+09:00$/, `:$1${m[7]}+09:00`) : base;
+    const withFraction = m[7]
+      ? base.replace(/:(\d{2})\+09:00$/, `:$1${m[7]}+09:00`)
+      : base;
+    return canonicalIso(Date.parse(withFraction));
   }
   const dateOnly = t.match(/^(\d{4})[/-](\d{2})[/-](\d{2})$/);
   if (dateOnly) {
-    return jstIsoOrNull(+dateOnly[1]!, +dateOnly[2]!, +dateOnly[3]!);
+    const base = jstIsoOrNull(+dateOnly[1]!, +dateOnly[2]!, +dateOnly[3]!);
+    return base ? canonicalIso(Date.parse(base)) : null;
   }
   // ------------------
   // オフセット付きでも実在しない日付は通さない。
@@ -574,7 +594,7 @@ export function normalizeJstTimestamp(
   const ms = Date.parse(t);
   if (Number.isNaN(ms)) return null;
   const year = new Date(ms).getUTCFullYear();
-  return year >= 1900 && year <= 2100 ? capText(t, 64) : null;
+  return year >= 1900 && year <= 2100 ? canonicalIso(ms) : null;
 }
 
 /**

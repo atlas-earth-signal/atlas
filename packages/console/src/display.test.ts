@@ -7,6 +7,8 @@ import {
   depthText,
   fitRange,
   hourlyQuakeCounts,
+  isJapanEvent,
+  JAPAN_RANGE,
   intensityKey,
   intensityPointGroups,
   kyoshinCircles,
@@ -38,6 +40,46 @@ function ev(partial: Partial<EventDto>): EventDto {
 }
 
 describe('display mode helpers', () => {
+  test('japan range covers Okinawa to offshore Hokkaido', () => {
+    // ------------------
+    // 与那国島・沖縄本島・北海道東方沖（東経147度）が
+    // 全国表示の範囲内にあること。
+    // ------------------
+    for (const [lon, lat] of [
+      [122.9, 24.5],
+      [127.7, 26.2],
+      [147.0, 43.7],
+    ] as const) {
+      expect(lon).toBeGreaterThanOrEqual(JAPAN_RANGE.minLon);
+      expect(lon).toBeLessThanOrEqual(JAPAN_RANGE.maxLon);
+      expect(lat).toBeGreaterThanOrEqual(JAPAN_RANGE.minLat);
+      expect(lat).toBeLessThanOrEqual(JAPAN_RANGE.maxLat);
+    }
+  });
+
+  test('far-field tsunami stays a domestic alert', () => {
+    // ------------------
+    // カムチャツカ震源の津波報は震度点を持たないが、日本向け
+    // 警報として国内関連に残ること。通常の海外小地震は落ちる。
+    // ------------------
+    expect(
+      isJapanEvent(ev({kind: 'tsunami', latitude: 52.5, longitude: 160.0})),
+    ).toBe(true);
+    expect(
+      isJapanEvent(ev({kind: 'quake', latitude: 52.5, longitude: 160.0})),
+    ).toBe(true);
+    expect(
+      isJapanEvent(
+        ev({
+          kind: 'quake',
+          latitude: -33.4,
+          longitude: -70.6,
+          magnitude: 6.0,
+        }),
+      ),
+    ).toBe(false);
+  });
+
   test('dedupeQuakes bundles the same quake from several routes', () => {
     const base = {
       region: '熊本県熊本地方',
@@ -102,7 +144,7 @@ describe('display mode helpers', () => {
     expect(range.maxLon).toBeGreaterThan(130.7);
     expect(range.maxLon - range.minLon).toBeGreaterThan(5);
     expect(fitRange(null, labels).maxLat).toBeGreaterThan(45);
-    expect(fitRange(ev({}), labels).minLon).toBe(128.5);
+    expect(fitRange(ev({}), labels).minLon).toBe(122.5);
   });
 
   test('pickFocus prefers recent high severity, else latest quake', () => {

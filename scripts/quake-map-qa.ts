@@ -180,10 +180,13 @@ for (let start = 0; start < JP_INTENSITY_REGIONS.length; start += perSheet) {
 {
   const w = 1600,
     h = 1400;
+  // ------------------
+  // 北海道東方・択捉側まで含む全国範囲（カードのJP_BOXと揃える）。
+  // ------------------
   const minLon = 122.5,
-    maxLon = 146.5,
+    maxLon = 150.5,
     minLat = 23.5,
-    maxLat = 46;
+    maxLat = 47.0;
   const cosLat = Math.cos((36 * Math.PI) / 180);
   const scale = Math.min(
     w / ((maxLon - minLon) * cosLat),

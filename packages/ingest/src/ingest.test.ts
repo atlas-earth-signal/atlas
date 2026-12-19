@@ -107,12 +107,12 @@ describe('adapter parsing (fixtures)', () => {
     expect(e?.magnitude).toBe(6.1);
     expect(e?.title).toContain('宮城県沖');
     // ------------------
-    // オフセットなし JST スラッシュ形式タイムスタンプは +09:00 付き ISO 化される。
+    // オフセットなし JST スラッシュ形式タイムスタンプは UTC 正規形へ寄せられる。
     // ------------------
-    expect(e?.occurredAt).toBe('2026-12-12T09:59:00+09:00');
+    expect(e?.occurredAt).toBe('2026-12-12T00:59:00Z');
     expect(e?.metadata?.issueType).toBe('DetailScale');
     expect(e?.metadata?.reviewStatus).toBe('preliminary');
-    expect(e?.metadata?.sourceUpdatedAt).toBe('2026-12-12T10:01:00+09:00');
+    expect(e?.metadata?.sourceUpdatedAt).toBe('2026-12-12T01:01:00Z');
     // ------------------
     // 観測点別震度と津波区分が構造化される（不正コードは落ちる）。
     // ------------------
@@ -138,7 +138,7 @@ describe('adapter parsing (fixtures)', () => {
     );
     expect(e?.kind).toBe('eew');
     expect(e?.magnitude).toBe(5.5);
-    expect(e?.occurredAt).toBe('2026-12-12T10:00:00+09:00');
+    expect(e?.occurredAt).toBe('2026-12-12T01:00:00Z');
     expect(wolfxHttpAdapter.parse('{}').length).toBe(0);
     const [naive] = parseWolfx(
       JSON.stringify({
@@ -149,7 +149,7 @@ describe('adapter parsing (fixtures)', () => {
       }),
       'wolfx-http',
     );
-    expect(naive?.occurredAt).toBe('2026-12-12T00:53:10.123+09:00');
+    expect(naive?.occurredAt).toBe('2026-12-11T15:53:10.123Z');
     expect(e?.metadata?.reviewStatus).toBe('preliminary');
     const [fin] = parseWolfx(
       JSON.stringify({
@@ -162,7 +162,7 @@ describe('adapter parsing (fixtures)', () => {
       'wolfx-ws',
     );
     expect(fin?.metadata?.reviewStatus).toBe('final');
-    expect(fin?.metadata?.sourceUpdatedAt).toBe('2026-12-12T10:02:00+09:00');
+    expect(fin?.metadata?.sourceUpdatedAt).toBe('2026-12-12T01:02:00Z');
   });
   test('jma forecast', () => {
     const [e] = jmaAdapter.parse(
@@ -787,6 +787,74 @@ describe('jma-xml telegram classification', () => {
     expect(events[0]?.severity).toBe('info');
     expect(events[6]?.severity).toBe('medium');
     expect(events[10]?.severity).toBe('high');
+  });
+
+  test('subsequent-earthquake advisory is quake-advisory with high severity', () => {
+    const raw = [
+      '<!-- atlas-feed:eqvol -->',
+      '<feed>',
+      entry(
+        '北海道・三陸沖後発地震注意情報',
+        'VYSE50',
+        '010000',
+        '気象庁',
+        '【北海道・三陸沖後発地震注意情報】新たな大規模地震の発生可能性が相対的に高まっています。',
+      ),
+      entry(
+        '震源・震度情報',
+        'VXSE53',
+        '010000',
+        '気象庁',
+        '【震源・震度情報】',
+      ),
+      '</feed>',
+    ].join('\n');
+    const events = jmaXmlAdapter.parse(raw);
+    expect(events[0]?.kind).toBe('quake-advisory');
+    expect(events[0]?.severity).toBe('high');
+    expect(events[0]?.region).toBe('北海道・三陸沖');
+    // ------------------
+    // 電文種別名は地域にしない。
+    // ------------------
+    expect(events[1]?.kind).toBe('quake');
+    expect(events[1]?.region).toBeNull();
+  });
+
+  test('heat alert, sediment region, and flood stage classify correctly', () => {
+    const raw = [
+      '<!-- atlas-feed:extra -->',
+      '<feed>',
+      entry(
+        '熱中症警戒アラート',
+        'VPFT50',
+        '400000',
+        '気象庁',
+        '【福岡県熱中症警戒アラート】熱中症に警戒してください。',
+      ),
+      entry(
+        '土砂災害警戒情報',
+        'VXWW50',
+        '170000',
+        '金沢地方気象台',
+        '【石川県土砂災害警戒情報】警戒してください。',
+      ),
+      entry(
+        '指定河川洪水予報',
+        'VXKO50',
+        '170000',
+        '金沢地方気象台',
+        '【犀川洪水予報】氾濫発生情報',
+      ),
+      '</feed>',
+    ].join('\n');
+    const events = jmaXmlAdapter.parse(raw);
+    expect(events[0]?.kind).toBe('heat');
+    expect(events[0]?.region).toBe('福岡県');
+    expect(events[1]?.kind).toBe('sediment');
+    expect(events[1]?.region).toBe('石川県');
+    expect(events[2]?.kind).toBe('flood');
+    expect(events[2]?.region).toBe('犀川');
+    expect(events[2]?.severity).toBe('critical');
   });
 
   test('bare eqvol feed keeps historical behaviour', () => {

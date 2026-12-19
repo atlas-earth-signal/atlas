@@ -12,9 +12,22 @@ function sha256(text: string): string {
  * 再ポーリングを重複排除する。
  * ------------------------------------------------------------------
  */
+/* ------------------
+   時刻の正規形（UTC）。+09:00 表記と Z 表記で同一性・
+   内容ハッシュが変わると、表記統一の反映時に既存行が
+   別イベント化・更新扱いになって再配信を誘発する。
+   ------------------ */
+function canonicalTime(v: string | null | undefined): string | null {
+  if (!v) return null;
+  const ms = Date.parse(v);
+  return Number.isFinite(ms)
+    ? new Date(ms).toISOString().replace(/\.000Z$/, 'Z')
+    : v;
+}
+
 export function fingerprint(input: EventInput): string {
   if (input.externalId) return sha256(`${input.sourceId}|${input.externalId}`);
-  const minute = (input.occurredAt ?? '').slice(0, 16);
+  const minute = (canonicalTime(input.occurredAt) ?? '').slice(0, 16);
   return sha256(
     `${input.sourceId}|${input.kind}|${input.region ?? ''}|${minute}|${input.title}`,
   );
@@ -69,8 +82,10 @@ export function contentHash(input: EventInput): string {
       num(input.depthKm),
       num(input.latitude),
       num(input.longitude),
-      STATE_SNAPSHOT_KINDS.has(input.kind) ? null : (input.occurredAt ?? null),
-      input.expiresAt ?? null,
+      STATE_SNAPSHOT_KINDS.has(input.kind)
+        ? null
+        : canonicalTime(input.occurredAt),
+      canonicalTime(input.expiresAt),
       phenomena,
       /*
        * ------------------

@@ -309,7 +309,10 @@ export function parseJapaneseDatetime(text: string): string | null {
 /**
  * ------------------------------------------------------------------
  * 解釈可能な日時文字列だけを通す（表記は元のまま保持する）。
- * 不正な日付や異常な年代は null にし、保存・比較へ進ませない。
+ * externalId に時刻文字列を埋める経路があるため、ここで表記を
+ * 変えると既存行と別行になってしまう。保存境界でUTC正規形へ
+ * 寄せるのは occurredAt / expiresAt / sourceUpdatedAt 側の
+ * 仕事である。不正な日付や異常な年代は null にする。
  * ------------------------------------------------------------------
  */
 export function isoOrNull(raw: string | null | undefined): string | null {
@@ -338,6 +341,66 @@ export function isoOrNull(raw: string | null | undefined): string | null {
   if (Number.isNaN(ms)) return null;
   const year = new Date(ms).getUTCFullYear();
   return year >= 1900 && year <= 2100 ? t : null;
+}
+
+/**
+ * ------------------------------------------------------------------
+ * 気象庁電文の見出し（【...】の中身、または標題）から地域を
+ * 取り出す。jma-xml経路とdmdss経路で共有し、同一電文の地域が
+ * 経路で食い違って照合できない状態を作らない。電文種別名
+ * そのものや発表官署名は地域ではないため null を返す。
+ * ------------------------------------------------------------------
+ */
+export function telegramRegionFromHeadline(
+  rawHead: string | null | undefined,
+): string | null {
+  if (!rawHead) return null;
+  const head0 = rawHead.trim();
+  if (!head0) return null;
+  const volcano = head0.match(/^火山名[　\s]+(\S+?)[　\s]+/);
+  if (volcano) return capText(volcano[1]!, 100);
+  // ------------------
+  // 後発地震注意情報・南海トラフ臨時情報は対象域が地域である。
+  // ------------------
+  const advisoryArea = head0.match(/^(.+?)後発地震注意情報$/)?.[1];
+  if (advisoryArea) return capText(advisoryArea, 100);
+  if (head0.startsWith('南海トラフ')) return '南海トラフ';
+  // ------------------
+  // 電文種別そのものの見出しは地域ではない。
+  // ------------------
+  if (
+    [
+      '地震情報',
+      '震度速報',
+      '震源に関する情報',
+      '震源・震度情報',
+      '震源・震度に関する情報',
+      '長周期地震動に関する観測情報',
+      '顕著な地震の震源要素更新のお知らせ',
+      '地震回数に関する情報',
+      '津波予報',
+      '津波警報・注意報・予報',
+      '竜巻注意情報',
+      '記録的短時間大雨情報',
+      '土砂災害警戒情報',
+      '潮位情報',
+      '台風情報',
+      '噴火警報・予報',
+      '熱中症警戒アラート',
+      '熱中症特別警戒アラート',
+      '天気概況',
+    ].includes(head0)
+  ) {
+    return null;
+  }
+  const head = head0
+    .replace(
+      /(気象特別警報・警報・注意報|気象警報・注意報|府県週間天気予報|府県天気予報|週間天気予報|天気予報|早期注意情報（明後日まで）|早期注意情報（明々後日以降）|早期注意情報|警報級の可能性（明日まで）|警報級の可能性（明後日以降）|警報級の可能性|気象解説情報.*|気象情報|海上気象|全般海上警報|全般海上予報|土砂災害警戒情報|竜巻注意情報|記録的短時間大雨情報|熱中症特別警戒アラート|熱中症警戒アラート|潮位情報|洪水予報|噴火警戒レベル[0-9０-９]+|に関する情報)$/,
+      '',
+    )
+    .replace(/府県$/, '')
+    .trim();
+  return head ? capText(head, 100) : null;
 }
 
 /*

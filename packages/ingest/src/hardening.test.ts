@@ -129,7 +129,7 @@ describe('scalar validation', () => {
     expect(epochToIso('not-a-date')).toBeNull();
     expect(normalizeJstTimestamp('2026-02-31 10:00:00')).toBeNull();
     expect(normalizeJstTimestamp('2026-12-12 10:00:00')).toBe(
-      '2026-12-12T10:00:00+09:00',
+      '2026-12-12T01:00:00Z',
     );
   });
 });

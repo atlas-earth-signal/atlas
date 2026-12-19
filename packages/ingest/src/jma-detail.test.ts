@@ -351,7 +351,7 @@ describe('wolfx eew structure', () => {
       },
     ]);
     expect(e?.metadata?.areaArrivals).toEqual([
-      {pref: '岩手県', arrivalTime: '2026-12-14T01:54:10+09:00'},
+      {pref: '岩手県', arrivalTime: '2026-12-13T16:54:10Z'},
     ]);
   });
 });

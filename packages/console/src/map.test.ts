@@ -10,6 +10,7 @@ import {
   filterMapEvents,
   graticule,
   hasPosition,
+  inRange,
   mapCounts,
   mapFilterOptions,
   project,
@@ -72,6 +73,20 @@ describe('map helpers', () => {
     expect(tokyo.y).toBeGreaterThan(project(141.35, 43.06, japan).y);
   });
 
+  test('presets cover Sakishima and trench-side epicentres', () => {
+    const range = (id: string) => MAP_RANGES.find(r => r.id === id)!;
+    // ------------------
+    // 与那国島は全国・九州沖縄、北海道東方沖は全国・北海道、
+    // 三陸沖は東北、千葉県東方沖は関東の範囲内。
+    // ------------------
+    expect(inRange(122.9, 24.5, range('japan'))).toBe(true);
+    expect(inRange(122.9, 24.5, range('kyushu-okinawa'))).toBe(true);
+    expect(inRange(147.0, 43.7, range('japan'))).toBe(true);
+    expect(inRange(147.0, 43.7, range('hokkaido'))).toBe(true);
+    expect(inRange(143.5, 39.0, range('tohoku'))).toBe(true);
+    expect(inRange(141.8, 35.5, range('kanto'))).toBe(true);
+  });
+
   test('hasPosition rejects null / out-of-earth coordinates', () => {
     expect(hasPosition(ev({latitude: 35, longitude: 139}))).toBe(true);
     expect(hasPosition(ev({latitude: null, longitude: 139}))).toBe(false);
@@ -82,7 +97,7 @@ describe('map helpers', () => {
   test('clusterEvents grid-aggregates near events and keeps max severity', () => {
     const events = [
       ev({id: 'a', latitude: 35.68, longitude: 139.69, severity: 'low'}),
-      ev({id: 'b', latitude: 35.7, longitude: 139.75, severity: 'critical'}),
+      ev({id: 'b', latitude: 35.69, longitude: 139.7, severity: 'critical'}),
       ev({id: 'c', latitude: 43.06, longitude: 141.35, severity: 'medium'}),
       ev({id: 'd', latitude: null, longitude: null}),
       // ------------------

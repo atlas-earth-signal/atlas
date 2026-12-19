@@ -41,6 +41,14 @@ import type {AtlasEvent, Kind, Severity} from './types.ts';
  * jma-xml（Atomフィード）とdmdss（dmdata WebSocket）が同じ気象庁
  * 電文を二重に配信しないための規則で、どれか1つでも欠ければ
  * 照合しない（重複が残る側に倒す）。
+ *
+ * 地震・EEW・津波でも、気象庁電文の別経路コピー同士は電文
+ * 同一性で照合する。jma-xml経路の震度速報・震源情報は見出し
+ * だけで震源・規模・震度を持たず、座標必須の近似照合では
+ * dmdata経路の本報と一生合流できず、空の報が medium で
+ * 並行して残っていた。電文コード・発表官署が一致し、発表
+ * 時刻が3分以内で、地域が矛盾しない場合だけ同一電文とする
+ * （地域が電文種別名のままの旧行も矛盾とはみなさない）。
  * -----------------------------------------------------------------
  */
 export const INCIDENT_KINDS: readonly Kind[] = Object.freeze([
@@ -308,6 +316,42 @@ function sameIntensityPoints(
   return aMax === null || bMax === null || aMax === bMax;
 }
 
+/* ------------------
+   地域として保存されてしまった電文種別名（旧行）。地域の
+   矛盾判定では「地域なし」と同じに扱う。発表官署名が地域に
+   入った旧行も同様に扱う（regionOf）。
+   ------------------ */
+const GENERIC_TELEGRAM_REGIONS = new Set([
+  '地震情報',
+  '震度速報',
+  '震源に関する情報',
+  '震源・震度情報',
+  '震源・震度に関する情報',
+  '長周期地震動に関する観測情報',
+  '顕著な地震の震源要素更新のお知らせ',
+  '地震回数に関する情報',
+  '津波予報',
+  '津波警報・注意報・予報',
+  '竜巻注意情報',
+  '記録的短時間大雨情報',
+  '土砂災害警戒情報',
+  '潮位情報',
+  '台風情報',
+  '噴火警報・予報',
+  '熱中症警戒アラート',
+  '熱中症特別警戒アラート',
+  '南海トラフ地震臨時情報',
+]);
+
+function telegramRegionOf(c: IncidentCandidate): string | null {
+  const region =
+    typeof c.region === 'string' && c.region.trim() ? c.region.trim() : null;
+  if (!region || GENERIC_TELEGRAM_REGIONS.has(region)) return null;
+  const author =
+    typeof c.metadata?.author === 'string' ? c.metadata.author.trim() : null;
+  return author && region === author ? null : region;
+}
+
 /**
  * ----------------------------------------------------------------
  * 気象・火山・定時電文の同一性照合。電文コード・発表官署・地域が
@@ -328,15 +372,14 @@ function matchTelegramIncident(
   const bCode = text(b.metadata?.code) ?? text(b.metadata?.headType);
   const aAuthor = text(a.metadata?.author);
   const bAuthor = text(b.metadata?.author);
-  const aRegion = text(a.region);
-  const bRegion = text(b.region);
+  const aRegion = telegramRegionOf(a);
+  const bRegion = telegramRegionOf(b);
   if (
     !aCode ||
     aCode !== bCode ||
     !aAuthor ||
     aAuthor !== bAuthor ||
-    !aRegion ||
-    aRegion !== bRegion
+    (aRegion && bRegion && aRegion !== bRegion)
   ) {
     return NO_MATCH;
   }
@@ -349,9 +392,55 @@ function matchTelegramIncident(
   if (!Number.isFinite(aMs) || !Number.isFinite(bMs)) return NO_MATCH;
   const deltaSec = Math.abs(aMs - bMs) / 1000;
   if (deltaSec > 900) return NO_MATCH;
+  // ------------------
+  // 地域が片方でも不明な場合は、別地域の同種電文を束ねない
+  // よう発表時刻の近さ（3分以内）で代替する。
+  // ------------------
+  if ((!aRegion || !bRegion) && deltaSec > 180) return NO_MATCH;
   return {
     matched: true,
     reason: `telegram code=${aCode} time=${Math.round(deltaSec)}s`,
+    score: 1 + deltaSec,
+  };
+}
+
+/**
+ * ----------------------------------------------------------------
+ * 地震・EEW・津波の気象庁電文同一性照合。jma-xml と dmdss は
+ * 同じ電文を別経路で運ぶため、電文コード・発表官署・発表時刻
+ * （3分以内）が一致すれば同一電文である。近似照合と違い
+ * 座標・規模は要求しない（見出しだけの報を本報へ合流させる
+ * ため）が、地域が両方判明していて食い違う場合は照合しない。
+ * ----------------------------------------------------------------
+ */
+function matchQuakeTelegramIncident(
+  a: IncidentCandidate,
+  b: IncidentCandidate,
+): IncidentMatch {
+  const text = (v: unknown): string | null =>
+    typeof v === 'string' && v.trim() ? v.trim() : null;
+  const aCode = text(a.metadata?.code) ?? text(a.metadata?.headType);
+  const bCode = text(b.metadata?.code) ?? text(b.metadata?.headType);
+  const aAuthor = text(a.metadata?.author);
+  const bAuthor = text(b.metadata?.author);
+  if (!aCode || aCode !== bCode || !aAuthor || aAuthor !== bAuthor) {
+    return NO_MATCH;
+  }
+  const aRegion = telegramRegionOf(a);
+  const bRegion = telegramRegionOf(b);
+  if (aRegion && bRegion && aRegion !== bRegion) return NO_MATCH;
+  const announcedMs = (c: IncidentCandidate): number => {
+    const raw = text(c.metadata?.sourceUpdatedAt) ?? c.occurredAt;
+    return raw ? Date.parse(raw) : NaN;
+  };
+  const aMs = announcedMs(a);
+  const bMs = announcedMs(b);
+  if (!Number.isFinite(aMs) || !Number.isFinite(bMs)) return NO_MATCH;
+  const deltaSec = Math.abs(aMs - bMs) / 1000;
+  if (deltaSec > 180) return NO_MATCH;
+  return {
+    matched: true,
+    reason: `quake-telegram code=${aCode} time=${Math.round(deltaSec)}s`,
     score: 1 + deltaSec,
   };
 }
@@ -390,6 +479,14 @@ export function matchIncident(
     if (timeDeltaSec !== null && timeDeltaSec > 3600) return NO_MATCH;
     return {matched: true, reason: 'shared-event-id', score: 0};
   }
+
+  // ------------------
+  // 気象庁電文の別経路コピーは電文同一性で照合する。
+  // 見出しだけの報は発生時刻欄に発表時刻が入っており、
+  // 近似照合の時刻窓にも座標条件にも合わないためである。
+  // ------------------
+  const telegram = matchQuakeTelegramIncident(a, b);
+  if (telegram.matched) return telegram;
 
   const t = INCIDENT_THRESHOLDS[a.kind]!;
   if (timeDeltaSec === null || timeDeltaSec > t.timeSec) return NO_MATCH;

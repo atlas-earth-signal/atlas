@@ -91,8 +91,12 @@ describe('config / types validation', () => {
       title: 't',
       magnitude: Number.NaN,
     };
-    expect(inferSeverity(base)).toBe('medium');
-    expect(inferSeverity({...base, magnitude: Infinity})).toBe('medium');
+    // ------------------
+    // 規模不明の地震報は medium に上げない（見出しだけの
+    // 空報と同格にしない）。
+    // ------------------
+    expect(inferSeverity(base)).toBe('low');
+    expect(inferSeverity({...base, magnitude: Infinity})).toBe('low');
   });
 
   test('expiry guards reject nonsense stale windows', () => {

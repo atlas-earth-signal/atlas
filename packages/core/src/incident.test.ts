@@ -798,6 +798,89 @@ describe('telegram incident matching (jma-xml x dmdss)', () => {
     expect(matchIncident(a, b).matched).toBe(true);
   });
 
+  test('headline-only jma-xml quake telegram joins the dmdss main report', () => {
+    // ------------------
+    // 北海道東方沖の実測形: dmdata本報（震源・規模あり）と
+    // 気象庁XMLの見出しだけの震源・震度情報（座標・規模なし、
+    // 発生時刻欄は発表時刻）。近似照合では合流できなかった。
+    // ------------------
+    const main = candidate({
+      sourceId: 'dmdss',
+      externalId: 'dmdss-quake-e1',
+      magnitude: 7.2,
+      latitude: 43.7,
+      longitude: 147.0,
+      region: '北海道東方沖',
+      occurredAt: '2026-12-18T12:54:00Z',
+      metadata: {
+        code: 'VXSE53',
+        author: '気象庁',
+        sourceUpdatedAt: '2026-12-18T13:10:00Z',
+      },
+    });
+    const headlineOnly = candidate({
+      sourceId: 'jma-xml',
+      externalId: 'https://example.invalid/VXSE53.xml',
+      magnitude: null,
+      latitude: null,
+      longitude: null,
+      region: '震源・震度情報',
+      occurredAt: '2026-12-18T13:10:06Z',
+      metadata: {
+        code: 'VXSE53',
+        author: '気象庁',
+        sourceUpdatedAt: '2026-12-18T13:10:06Z',
+      },
+    });
+    expect(matchIncident(main, headlineOnly).matched).toBe(true);
+    // ------------------
+    // 地域が矛盾する、または発表時刻が離れた同コード電文は
+    // 別地震の可能性を残して統合しない。
+    // ------------------
+    expect(
+      matchIncident(main, {...headlineOnly, region: '熊本県熊本地方'}).matched,
+    ).toBe(false);
+    expect(
+      matchIncident(main, {
+        ...headlineOnly,
+        occurredAt: '2026-12-18T13:20:06Z',
+        metadata: {
+          code: 'VXSE53',
+          author: '気象庁',
+          sourceUpdatedAt: '2026-12-18T13:20:06Z',
+        },
+      }).matched,
+    ).toBe(false);
+  });
+
+  test('legacy author-name region still joins the same telegram', () => {
+    // ------------------
+    // 旧行は地域欄に発表官署名や電文種別名が入っている。
+    // 同一電文コピーとして合流できること。
+    // ------------------
+    const a = warningCandidate({
+      region: '気象庁',
+      metadata: {
+        code: 'VPWW53',
+        author: '気象庁',
+        sourceUpdatedAt: T0.toISOString(),
+      },
+    });
+    const b = warningCandidate({
+      sourceId: 'jma-xml',
+      externalId: 'jma-xml:VYSE50:010000',
+      kind: 'quake-advisory',
+      region: '北海道・三陸沖',
+      metadata: {
+        code: 'VPWW53',
+        author: '気象庁',
+        sourceUpdatedAt: at(30).toISOString(),
+      },
+    });
+    const a2 = {...a, kind: 'quake-advisory' as const};
+    expect(matchIncident(a2, b).matched).toBe(true);
+  });
+
   test('different region, code, author, or stale report never merges', () => {
     const a = warningCandidate();
     const base = {

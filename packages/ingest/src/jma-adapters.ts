@@ -18,7 +18,14 @@ import {
   JMA_DETAIL_MAX_PER_POLL,
 } from './jma-detail.ts';
 import type {JmaDetail} from './jma-detail.ts';
-import {arr, isoOrNull, mapLimit, obj, xmlTagText} from './shared.ts';
+import {
+  arr,
+  isoOrNull,
+  mapLimit,
+  obj,
+  telegramRegionFromHeadline,
+  xmlTagText,
+} from './shared.ts';
 import {
   applyTsunamiDetail,
   canonicalTsunamiTelegramUrl,
@@ -244,9 +251,11 @@ function classifyJmaTitle(title: string): Kind | null {
   }
   if (title.includes('気象情報') || title.includes('気象解説情報'))
     return 'weather-info';
+  if (title.includes('熱中症')) return 'heat';
   if (title.includes('潮位')) return 'tide-info';
   if (
     title.includes('南海トラフ') ||
+    title.includes('後発地震注意情報') ||
     title.includes('地震活動の見通し') ||
     title.includes('地震に関する情報')
   )
@@ -274,17 +283,41 @@ function jmaSeverity(
     case 'marine-warning':
       return /警報/.test(body) ? 'medium' : 'low';
     case 'sediment':
+      // ------------------
+      // 解除報は警戒中と同格にしない。
+      // ------------------
+      return body.includes('解除') && !body.includes('警戒中') ? 'low' : 'high';
     case 'record-rain':
     case 'linear-rain':
       return 'high';
     case 'flood':
-      return /警報|危険/.test(text) ? 'high' : 'medium';
+      // ------------------
+      // 洪水予報の段階（氾濫発生＞氾濫危険＞氾濫警戒＞氾濫注意）。
+      // ------------------
+      if (text.includes('氾濫発生')) return 'critical';
+      if (/氾濫危険|警報|危険/.test(text)) return 'high';
+      if (text.includes('氾濫警戒')) return 'medium';
+      return 'low';
     case 'volcano':
+      if (body.includes('解除')) return 'low';
       return /噴火警報|噴火速報/.test(text) ? 'high' : 'medium';
+    case 'heat':
+      return text.includes('特別警戒') ? 'medium' : 'low';
     case 'typhoon':
       return text.includes('暴風') ? 'high' : 'medium';
     case 'quake-advisory':
-      return text.includes('南海トラフ') ? 'high' : 'low';
+      // ------------------
+      // 南海トラフ臨時情報と後発地震注意情報は、防災対応を
+      // 呼びかける情報であり high。見出しだけの地震報より
+      // 下に置かない。
+      // ------------------
+      // ------------------
+      // 調査終了は終端であり、調査中・注意呼びかけと同格にしない。
+      // ------------------
+      if (text.includes('調査終了')) return 'low';
+      return text.includes('南海トラフ') || text.includes('後発地震注意情報')
+        ? 'high'
+        : 'low';
     case 'outlook':
       return title.includes('警報級') ? 'low' : 'info';
     case 'forecast':
@@ -306,20 +339,14 @@ function jmaSeverity(
  * 【...】見出し接頭辞から報告種別接尾辞を除いた地域。
  * ------------------
  */
-function jmaRegion(
-  content: string | null,
-  author: string | null,
-): string | null {
+function jmaRegion(content: string | null): string | null {
   const m = content?.match(/^【([^】]+)】/);
-  if (!m) return author;
-  const head = m[1]!
-    .replace(
-      /(気象特別警報・警報・注意報|気象警報・注意報|府県週間天気予報|府県天気予報|週間天気予報|天気予報|早期注意情報（明後日まで）|早期注意情報（明々後日以降）|早期注意情報|警報級の可能性（明日まで）|警報級の可能性（明後日以降）|警報級の可能性|気象解説情報.*|気象情報|海上気象|全般海上警報|全般海上予報)$/,
-      '',
-    )
-    .replace(/府県$/, '')
-    .trim();
-  return head && head !== '天気概況' ? head : author;
+  if (!m) return null;
+  // ------------------
+  // 地域抽出はdmdss経路と共有する。発表官署名は地域にしない
+  // （経路で地域が食い違い同一電文が合流できなくなっていた）。
+  // ------------------
+  return telegramRegionFromHeadline(m[1]!);
 }
 
 /**
@@ -354,7 +381,21 @@ export function parseJmaXmlFeed(raw: string, feedName: string): EventInput[] {
     const areaCode = codeMatch?.[2] ?? null;
     if (code && JMA_DUPLICATE_CODES.has(code)) continue;
     const kind =
-      classifyJmaTitle(title) ?? (feedName === 'eqvol' ? 'quake' : null);
+      // ------------------
+      // VYSE（南海トラフ臨時情報・後発地震注意情報）は
+      // コードで種別が決まる。標題判定だけだと後発地震
+      // 注意情報が通常の地震報へ落ちていた。
+      // ------------------
+      code?.startsWith('VYSE')
+        ? 'quake-advisory'
+        : code?.startsWith('VPFT')
+          ? // ------------------
+            // 熱中症警戒アラート。標題判定だけだと警報・注意報へ
+            // 落ちるか破棄されていた。
+            // ------------------
+            'heat'
+          : (classifyJmaTitle(title) ??
+            (feedName === 'eqvol' ? 'quake' : null));
     if (!kind) continue;
     const content = xmlTagText(block, 'content');
     const author = xmlTagText(block, 'name');
@@ -398,7 +439,7 @@ export function parseJmaXmlFeed(raw: string, feedName: string): EventInput[] {
     }
     const afterHeadline = content?.replace(/^【[^】]+】/, '') ?? '';
     const allClear =
-      /^(注意報|警報|警報・注意報|特別警報・警報・注意報)を解除/.test(
+      /^(注意報|警報|警報・注意報|特別警報・警報・注意報|土砂災害警戒情報|竜巻注意情報|噴火警報)を解除|調査終了/.test(
         afterHeadline,
       );
     const event: EventInput = {
@@ -419,14 +460,17 @@ export function parseJmaXmlFeed(raw: string, feedName: string): EventInput[] {
       // 何も加わらない。見出しの後のテキストがあれば保持する。
       // ----------------------------------------------------------
       body: afterHeadline.trim() || null,
-      region: volcanoRegion ?? jmaRegion(content, author),
+      region: volcanoRegion ?? jmaRegion(content),
       severity: jmaSeverity(kind, title, content),
       state:
         allClear &&
         (kind === 'warning' ||
           kind === 'marine-warning' ||
           kind === 'sediment' ||
-          kind === 'flood')
+          kind === 'flood' ||
+          kind === 'tornado' ||
+          kind === 'volcano' ||
+          kind === 'quake-advisory')
           ? 'resolved'
           : 'active',
       occurredAt: normalizeJstTimestamp(xmlTagText(block, 'updated')),

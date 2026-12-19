@@ -210,7 +210,7 @@ describe('public policy table (source class x surface)', () => {
     const item = body.items[0]!;
     expect(item.reviewStatus).toBe('reviewed');
     expect(item.magnitudeType).toBe('mb');
-    expect(item.sourceUpdatedAt).toBe('2026-12-12T09:42:45.000Z');
+    expect(item.sourceUpdatedAt).toBe('2026-12-12T09:42:45Z');
     // ------------------
     // 生ソースステータス／メタデータは管理者専用のまま。
     // ------------------

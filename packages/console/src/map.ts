@@ -20,32 +20,36 @@ export interface MapRange {
 }
 
 /**
- * ------------------
- * 概略図の表示範囲一覧（全国と地方別）。
- * ------------------
+ * ------------------------------------------------------------------
+ * 概略図の表示範囲一覧（全国と地方別）。全国は与那国島から
+ * 北海道東方沖まで、地方別も海溝側の震源（北海道東方沖・
+ * 三陸沖・千葉県東方沖・南海トラフ側）を含む範囲にする。
+ * 狭い範囲では、その地方で最も重要な海溝型地震の震源が
+ * 範囲外として落ちていた。
+ * ------------------------------------------------------------------
  */
 export const MAP_RANGES: MapRange[] = [
   {
     id: 'japan',
     label: '全国',
-    minLon: 126.5,
-    maxLon: 146.5,
-    minLat: 23.8,
-    maxLat: 46,
+    minLon: 122.5,
+    maxLon: 150.5,
+    minLat: 23.5,
+    maxLat: 47.0,
   },
   {
     id: 'hokkaido',
     label: '北海道',
     minLon: 139.3,
-    maxLon: 145.9,
+    maxLon: 149.5,
     minLat: 41.3,
-    maxLat: 45.6,
+    maxLat: 47.0,
   },
   {
     id: 'tohoku',
     label: '東北',
     minLon: 139.3,
-    maxLon: 142.1,
+    maxLon: 144.5,
     minLat: 36.7,
     maxLat: 41.6,
   },
@@ -53,7 +57,7 @@ export const MAP_RANGES: MapRange[] = [
     id: 'kanto',
     label: '関東',
     minLon: 138.7,
-    maxLon: 141.0,
+    maxLon: 142.5,
     minLat: 34.5,
     maxLat: 37.0,
   },
@@ -62,7 +66,7 @@ export const MAP_RANGES: MapRange[] = [
     label: '中部',
     minLon: 135.4,
     maxLon: 139.2,
-    minLat: 34.4,
+    minLat: 33.0,
     maxLat: 37.9,
   },
   {
@@ -70,7 +74,7 @@ export const MAP_RANGES: MapRange[] = [
     label: '近畿',
     minLon: 134.2,
     maxLon: 136.9,
-    minLat: 33.3,
+    minLat: 32.0,
     maxLat: 35.9,
   },
   {
@@ -78,15 +82,15 @@ export const MAP_RANGES: MapRange[] = [
     label: '中国・四国',
     minLon: 130.7,
     maxLon: 134.9,
-    minLat: 32.9,
+    minLat: 32.5,
     maxLat: 35.7,
   },
   {
     id: 'kyushu-okinawa',
     label: '九州・沖縄',
-    minLon: 126.2,
+    minLon: 122.5,
     maxLon: 132.4,
-    minLat: 23.8,
+    minLat: 23.5,
     maxLat: 34.2,
   },
 ];

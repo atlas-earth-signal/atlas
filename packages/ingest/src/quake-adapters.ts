@@ -982,6 +982,19 @@ export const ptwcAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
       const isFinalBulletin = /final statement|final bulletin/i.test(
         summaryText,
       );
+      // ------------------
+      // 発生時刻があればそれを occurredAt にする。発表時刻の
+      // ままだと国内津波報との照合窓（10分）から外れて別行に
+      // 残っていた。
+      // ------------------
+      const originRaw = field('Origin Time') ?? field('Earthquake Origin Time');
+      const originIso = originRaw
+        ? isoOrNull(
+            originRaw
+              .replace(/^(\d{4})\.(\d{2})\.(\d{2})\s+/, '$1-$2-$3T')
+              .replace(/\s*UTC$/, 'Z'),
+          )
+        : null;
       const issueRaw = field('Bulletin Issue Time');
       const issueIso = issueRaw
         ? isoOrNull(
@@ -1021,7 +1034,7 @@ export const ptwcAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
         magnitude,
         latitude: latitudeOrNull(num(xmlTagText(block, 'geo:lat'))),
         longitude: longitudeOrNull(num(xmlTagText(block, 'geo:long'))),
-        occurredAt: isoOrNull(xmlTagText(block, 'updated')),
+        occurredAt: originIso ?? isoOrNull(xmlTagText(block, 'updated')),
         metadata: {
           // ---------------------------------------------------
           // PTWC のマグニチュードは明示的に暫定値。最終声明が
@@ -1034,6 +1047,23 @@ export const ptwcAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
               : null,
           bulletinNumber,
           magType,
+          // ------------------
+          // 区分から津波ステータスを持たせ、深刻度判定と表示が
+          // 国内報と同じ語彙で扱えるようにする。
+          // ------------------
+          tsunamiStatus:
+            categoryJa === '津波警報'
+              ? 'warning'
+              : categoryJa === '津波注意報'
+                ? 'watch'
+                : categoryJa === '津波監視情報'
+                  ? 'checking'
+                  : categoryJa === '津波警報解除' ||
+                      /no tsunami (danger|threat)/i.test(summaryText)
+                    ? 'none'
+                    : categoryJa === '津波情報' || categoryJa === '津波最終報'
+                      ? 'checking'
+                      : null,
           sourceUpdatedAt: issueIso ?? isoOrNull(xmlTagText(block, 'updated')),
           ...localizationMeta(
             {feedTitle, title: rawTitle, summary: summaryText || rawSummary},

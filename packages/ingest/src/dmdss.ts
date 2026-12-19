@@ -18,6 +18,7 @@ import {
   longitudeOrNull,
   magnitudeOrNull,
   obj,
+  telegramRegionFromHeadline,
 } from './shared.ts';
 import type {Obj} from './shared.ts';
 import {
@@ -894,6 +895,7 @@ const KIND_BY_TITLE: readonly [string, Kind][] = [
   ['熱中症', 'heat'],
   ['潮位', 'tide-info'],
   ['南海トラフ', 'quake-advisory'],
+  ['後発地震注意情報', 'quake-advisory'],
   ['地震活動の見通し', 'quake-advisory'],
   ['地震に関する情報', 'quake-advisory'],
   ['警報', 'warning'],
@@ -1001,25 +1003,13 @@ const DMDSS_SET_KINDS = new Set<Kind>([
 function dmdssRegion(
   headline: string | null,
   title: string | null,
-  author: string | null,
 ): string | null {
   const bracket = headline?.match(/^【([^】]+)】/)?.[1] ?? null;
-  const source = bracket ?? title;
-  if (source) {
-    const volcano = source.match(/^火山名[　\s]+(\S+?)[　\s]+/);
-    if (volcano) return capText(volcano[1]!, 100);
-    const head = source
-      .replace(
-        /(気象特別警報・警報・注意報|気象警報・注意報|府県週間天気予報|府県天気予報|週間天気予報|天気予報|早期注意情報（明後日まで）|早期注意情報（明々後日以降）|早期注意情報|警報級の可能性（明日まで）|警報級の可能性（明後日以降）|警報級の可能性|気象解説情報.*|気象情報|海上気象|全般海上警報|全般海上予報)$/,
-        '',
-      )
-      .replace(/府県$/, '')
-      .trim();
-    if (head && head !== source && head !== '天気概況') {
-      return capText(head, 100);
-    }
-  }
-  return author;
+  // ------------------
+  // 地域抽出はjma-xml経路と共有する。発表官署名は地域にしない
+  // （経路で地域が食い違い同一電文が合流できなくなっていた）。
+  // ------------------
+  return telegramRegionFromHeadline(bracket ?? title);
 }
 
 /**
@@ -1038,13 +1028,18 @@ function dmdssSeverityState(
   const body = (headline ?? '').replace(/^【[^】]+】/, '');
   const text = `${title ?? ''} ${body}`;
   const allClear =
-    /^(注意報|警報|警報・注意報|特別警報・警報・注意報)を解除/.test(body);
+    /^(注意報|警報|警報・注意報|特別警報・警報・注意報|土砂災害警戒情報|竜巻注意情報|噴火警報)を解除|調査終了/.test(
+      body,
+    );
   const state: EventInput['state'] =
     allClear &&
     (kind === 'warning' ||
       kind === 'marine-warning' ||
       kind === 'sediment' ||
-      kind === 'flood')
+      kind === 'flood' ||
+      kind === 'tornado' ||
+      kind === 'volcano' ||
+      kind === 'quake-advisory')
       ? 'resolved'
       : undefined;
   switch (kind) {
@@ -1059,20 +1054,53 @@ function dmdssSeverityState(
     case 'marine-warning':
       return {severity: /警報/.test(body) ? 'medium' : 'low', state};
     case 'sediment':
+      return {
+        severity:
+          body.includes('解除') && !body.includes('警戒中') ? 'low' : 'high',
+        state,
+      };
     case 'record-rain':
     case 'linear-rain':
       return {severity: 'high', state};
     case 'flood':
-      return {severity: /警報|危険/.test(text) ? 'high' : 'medium', state};
+      // ------------------
+      // 洪水予報の段階（氾濫発生＞氾濫危険＞氾濫警戒＞氾濫注意）。
+      // ------------------
+      return {
+        severity: text.includes('氾濫発生')
+          ? 'critical'
+          : /氾濫危険|警報|危険/.test(text)
+            ? 'high'
+            : text.includes('氾濫警戒')
+              ? 'medium'
+              : 'low',
+        state,
+      };
     case 'volcano':
       return {
-        severity: /噴火警報|噴火速報/.test(text) ? 'high' : 'medium',
+        severity: body.includes('解除')
+          ? 'low'
+          : /噴火警報|噴火速報/.test(text)
+            ? 'high'
+            : 'medium',
+        state,
+      };
+    case 'heat':
+      return {
+        severity: text.includes('特別警戒') ? 'medium' : 'low',
         state,
       };
     case 'typhoon':
       return {severity: text.includes('暴風') ? 'high' : 'medium', state};
     case 'quake-advisory':
-      return {severity: text.includes('南海トラフ') ? 'high' : 'low', state};
+      return {
+        severity: text.includes('調査終了')
+          ? 'low'
+          : text.includes('南海トラフ') || text.includes('後発地震注意情報')
+            ? 'high'
+            : 'low',
+        state,
+      };
     case 'outlook':
       return {severity: title?.includes('警報級') ? 'low' : 'info', state};
     case 'forecast':
@@ -1153,8 +1181,7 @@ export function dmdssDataMessageToEvent(message: unknown): EventInput | null {
      （気象・火山・定時電文）。jma-xml経路と同じ規則のため、
      同一電文の経路横断照合が地域一致で効く。
      ------------------ */
-  const region =
-    fields.region ?? dmdssRegion(headlineText, fields.title, author);
+  const region = fields.region ?? dmdssRegion(headlineText, fields.title);
   const rawMessageId =
     str(msg.id) ?? (num(msg.id) !== null ? String(num(msg.id)) : null);
   const messageId = rawMessageId ? capText(rawMessageId, 128) : null;

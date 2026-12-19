@@ -196,23 +196,38 @@ export function dedupeQuakes(events: EventDto[]): EventDto[] {
  * ------------------------------------------------------------------
  * 日本周辺の事象か。常時表示・配信画面は日本の地震を主役にするため、
  * 海外地震（USGS等）は震度情報があるか大規模な場合だけ扱い、
- * 通常は日本周辺の地震を最新・リストに使う。位置が無いものは
- * 震度情報の有無で判断する。
+ * 通常は日本周辺の地震を最新・リストに使う。津波・EEW・地震
+ * 関連情報は日本向け警報なので、震源が遠方（カムチャツカ・
+ * チリ等）でも国内関連として扱う。位置が無いものは国内情報と
+ * みなす。
  * ------------------------------------------------------------------
  */
 export function isJapanEvent(e: EventDto): boolean {
   if (e.intensityPoints?.length || e.maxIntensity) return true;
+  // ------------------
+  // 日本向け警報は震源位置によらず国内関連。遠方津波は震度点を
+  // 持たず震源座標だけのため、座標箱だけで判定すると大バナー・
+  // 焦点・警報音から落ちていた。
+  // ------------------
+  if (e.kind === 'tsunami' || e.kind === 'eew' || e.kind === 'quake-advisory') {
+    return true;
+  }
+  if (typeof e.magnitude === 'number' && e.magnitude >= 7) return true;
   if (
     typeof e.latitude === 'number' &&
     typeof e.longitude === 'number' &&
     Number.isFinite(e.latitude) &&
     Number.isFinite(e.longitude)
   ) {
+    // ------------------
+    // 千島・カムチャツカ沖、南鳥島、台湾東部まで含む日本周辺の
+    // 海溝帯。狭い箱では国内向け情報の震源が海外扱いになっていた。
+    // ------------------
     return (
-      e.latitude >= 20 &&
-      e.latitude <= 50 &&
-      e.longitude >= 122 &&
-      e.longitude <= 152
+      e.latitude >= 18 &&
+      e.latitude <= 56 &&
+      e.longitude >= 120 &&
+      e.longitude <= 162
     );
   }
   /* ------------------
@@ -257,10 +272,15 @@ export interface DisplayRange {
  * ------------------
  */
 export const JAPAN_RANGE: DisplayRange = {
-  minLon: 128.5,
-  maxLon: 146.5,
-  minLat: 30.5,
-  maxLat: 45.8,
+  // ------------------
+  // 与那国島（東経122.9度・北緯24.5度）から北海道東方沖
+  // （東経147度超）まで。狭い範囲では沖縄・奄美と海溝側の
+  // 震源が全国表示・ミニマップから切り落とされていた。
+  // ------------------
+  minLon: 122.5,
+  maxLon: 150.5,
+  minLat: 23.5,
+  maxLat: 47.0,
 };
 
 /**

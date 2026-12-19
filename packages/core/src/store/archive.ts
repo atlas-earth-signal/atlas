@@ -7,6 +7,24 @@ import {decodeArchiveCursor, encodeArchiveCursor, toEvent} from './rows.ts';
 import type {ArchiveFilter, Row} from './rows.ts';
 import {clampLimit, clampOffset, placeholders, StoreBase} from './base.ts';
 
+/* ------------------
+   発生時刻の比較キー。既存行には +09:00 表記の occurred_at が
+   残っており、文字列のまま比較すると Z 表記の検索範囲から
+   漏れたり範囲外に混入したりする。SQLite の strftime で
+   UTC 正規形へ寄せてから比較・並べる。
+   ------------------ */
+const OCCURRED_KEY =
+  "strftime('%Y-%m-%dT%H:%M:%fZ', COALESCE(occurred_at, last_seen_at))";
+
+function canonicalIso(v: string): string {
+  const ms = Date.parse(v);
+  // ------------------
+  // OCCURRED_KEY（strftime %f）と同じミリ秒付き表記に揃える。
+  // 桁が違うと境界ちょうどの行が文字列比較で漏れる。
+  // ------------------
+  return Number.isFinite(ms) ? new Date(ms).toISOString() : v;
+}
+
 export abstract class ArchiveStore extends StoreBase {
   /**
    * --------------------------------------------------------------
@@ -23,16 +41,16 @@ export abstract class ArchiveStore extends StoreBase {
     const where: string[] = [];
     const params: (string | number)[] = [];
     if (filter.from) {
-      where.push('COALESCE(occurred_at, last_seen_at) >= ?');
-      params.push(filter.from);
+      where.push(`${OCCURRED_KEY} >= ?`);
+      params.push(canonicalIso(filter.from));
     }
     if (filter.to) {
-      where.push('COALESCE(occurred_at, last_seen_at) <= ?');
-      params.push(filter.to);
+      where.push(`${OCCURRED_KEY} <= ?`);
+      params.push(canonicalIso(filter.to));
     }
     if (filter.updatedSince) {
       where.push('last_seen_at >= ?');
-      params.push(filter.updatedSince);
+      params.push(canonicalIso(filter.updatedSince));
     }
     if (filter.sourceId) {
       where.push('source_id = ?');
@@ -100,10 +118,10 @@ export abstract class ArchiveStore extends StoreBase {
     const cursor = filter.cursor ? decodeArchiveCursor(filter.cursor) : null;
     if (cursor) {
       pageWhere.push(
-        '(COALESCE(occurred_at, last_seen_at) < ? OR ' +
-          '(COALESCE(occurred_at, last_seen_at) = ? AND rowid < ?))',
+        `(${OCCURRED_KEY} < ? OR ` + `(${OCCURRED_KEY} = ? AND rowid < ?))`,
       );
-      pageParams.push(cursor.time, cursor.time, cursor.rowid);
+      const cursorTime = canonicalIso(cursor.time);
+      pageParams.push(cursorTime, cursorTime, cursor.rowid);
     }
     const pageWhereSql = pageWhere.length
       ? `WHERE ${pageWhere.join(' AND ')}`
@@ -114,7 +132,7 @@ export abstract class ArchiveStore extends StoreBase {
     const rows = this.db
       .query(
         `SELECT *, rowid AS _rowid FROM events ${pageWhereSql}
-       ORDER BY COALESCE(occurred_at, last_seen_at) DESC, rowid DESC LIMIT ? OFFSET ?`,
+       ORDER BY ${OCCURRED_KEY} DESC, rowid DESC LIMIT ? OFFSET ?`,
       )
       .all(...pageParams, limit + 1, offset) as Row[];
     const hasMore = rows.length > limit;
@@ -123,8 +141,10 @@ export abstract class ArchiveStore extends StoreBase {
     const nextCursor =
       hasMore && last
         ? encodeArchiveCursor(
-            (last.occurred_at as string | null) ??
-              (last.last_seen_at as string),
+            canonicalIso(
+              (last.occurred_at as string | null) ??
+                (last.last_seen_at as string),
+            ),
             last._rowid as number,
           )
         : null;
@@ -196,14 +216,17 @@ export abstract class ArchiveStore extends StoreBase {
           `kind IN (${placeholders(Math.min(filter.resolvedKinds.length, 64))}) AND ` +
           'COALESCE(updated_at, last_seen_at) >= ?))',
       );
-      params.push(...filter.resolvedKinds.slice(0, 64), filter.listSinceIso);
+      params.push(
+        ...filter.resolvedKinds.slice(0, 64),
+        canonicalIso(filter.listSinceIso),
+      );
     } else {
       where.push("status = 'active'");
     }
     where.push('(incident_id IS NULL OR incident_representative = 1)');
     if (filter.updatedSinceIso) {
       where.push('COALESCE(updated_at, last_seen_at) >= ?');
-      params.push(filter.updatedSinceIso);
+      params.push(canonicalIso(filter.updatedSinceIso));
     }
     const cursor = filter.cursor ? decodeArchiveCursor(filter.cursor) : null;
     if (cursor) {
@@ -211,7 +234,11 @@ export abstract class ArchiveStore extends StoreBase {
         '(COALESCE(updated_at, last_seen_at) < ? OR ' +
           '(COALESCE(updated_at, last_seen_at) = ? AND rowid < ?))',
       );
-      params.push(cursor.time, cursor.time, cursor.rowid);
+      params.push(
+        canonicalIso(cursor.time),
+        canonicalIso(cursor.time),
+        cursor.rowid,
+      );
     }
     const limit = clampLimit(filter.limit, 1, 25_000);
     const rows = this.db
@@ -300,7 +327,10 @@ export abstract class ArchiveStore extends StoreBase {
           `kind IN (${placeholders(Math.min(filter.resolvedKinds.length, 64))}) AND ` +
           'COALESCE(updated_at, last_seen_at) >= ?))',
       );
-      params.push(...filter.resolvedKinds.slice(0, 64), filter.listSinceIso);
+      params.push(
+        ...filter.resolvedKinds.slice(0, 64),
+        canonicalIso(filter.listSinceIso),
+      );
     } else {
       where.push("status = 'active'");
     }

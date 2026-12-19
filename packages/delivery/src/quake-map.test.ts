@@ -271,6 +271,31 @@ describe('quake intensity distribution map', () => {
     expect(renderEventCardSvg(noPoints)).not.toContain('各地域の震度情報');
     const overseas = {...quake, latitude: 5.5, longitude: 125.5};
     expect(renderQuakeDistributionSvg(overseas)).toBeNull();
+    // ------------------
+    // 北海道東方沖（東経147度）のように震源が陸域の東でも、
+    // 国内の震度観測があれば分布図で描く。国内地図の範囲で
+    // 切ると千島海溝側の大地震ほど通常カードへ落ちていた。
+    // ------------------
+    const offshoreHokkaido = {
+      ...quake,
+      title: '震源・震度に関する情報',
+      region: '北海道東方沖',
+      magnitude: 7.2,
+      latitude: 43.7,
+      longitude: 147.0,
+      metadata: {
+        maxScale: 50,
+        tsunamiStatus: 'non-effective',
+        intensityPoints: [
+          {pref: '北海道', addr: '別海町常盤', scale: 50, isArea: false},
+          {pref: '北海道', addr: '根室市厚床', scale: 45, isArea: false},
+          {pref: '北海道', addr: '釧路市幸町', scale: 40, isArea: false},
+          {pref: '青森県', addr: '八戸市内丸', scale: 40, isArea: false},
+        ],
+      },
+    };
+    expect(hasIntensityDistribution(offshoreHokkaido)).toBe(true);
+    expect(renderEventCardSvg(offshoreHokkaido)).toContain('各地域の震度情報');
     const noTsunami = {
       ...quake,
       metadata: {...quake.metadata, tsunamiStatus: undefined},

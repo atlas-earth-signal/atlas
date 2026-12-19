@@ -499,13 +499,22 @@ async function main(): Promise<void> {
           seenLiveIds.add(event.id);
           if (liveFirst) continue;
           const occurred = Date.parse(event.occurredAt ?? event.firstSeenAt);
+          // ------------------
+          // 配信画面の国内関連判定（console display.ts）と揃える。
+          // 津波・EEW・地震関連情報は震源が遠方でも日本向け警報
+          // として読み上げ対象にする。
+          // ------------------
           const domestic =
             event.kind !== 'global-alert' &&
-            (event.latitude === null ||
-              (event.latitude >= 20 &&
-                event.latitude <= 50 &&
-                (event.longitude ?? 0) >= 122 &&
-                (event.longitude ?? 0) <= 152));
+            (event.kind === 'tsunami' ||
+              event.kind === 'eew' ||
+              event.kind === 'quake-advisory' ||
+              (typeof event.magnitude === 'number' && event.magnitude >= 7) ||
+              event.latitude === null ||
+              (event.latitude >= 18 &&
+                event.latitude <= 56 &&
+                (event.longitude ?? 0) >= 120 &&
+                (event.longitude ?? 0) <= 162));
           if (
             event.status === 'active' &&
             (event.severity === 'high' || event.severity === 'critical') &&

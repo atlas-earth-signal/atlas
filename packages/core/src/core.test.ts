@@ -46,6 +46,53 @@ describe('severity', () => {
     expect(inferSeverity({...base, magnitude: 4.5})).toBe('low');
     expect(inferSeverity({...base, magnitude: 3.0})).toBe('info');
   });
+  test('headline-only quake without magnitude or scale stays low', () => {
+    expect(
+      inferSeverity({
+        sourceId: 'jma-xml',
+        kind: 'quake',
+        title: '震源・震度情報',
+        magnitude: null,
+      }),
+    ).toBe('low');
+    expect(
+      inferSeverity({
+        sourceId: 'p2p',
+        kind: 'quake',
+        title: '地震情報',
+        magnitude: null,
+        metadata: {maxScale: 50},
+      }),
+    ).toBe('high');
+  });
+  test('tsunami severity follows its grade, heat follows special alert', () => {
+    const tsunami = (over: Record<string, unknown>) =>
+      inferSeverity({
+        sourceId: 'dmdss',
+        kind: 'tsunami',
+        title: '津波警報・注意報・予報',
+        ...over,
+      } as never);
+    expect(tsunami({metadata: {tsunamiStatus: 'non-effective'}})).toBe('low');
+    expect(tsunami({metadata: {tsunamiStatus: 'checking'}})).toBe('medium');
+    expect(tsunami({metadata: {tsunamiStatus: 'watch'}})).toBe('high');
+    expect(tsunami({metadata: {tsunamiStatus: 'none'}})).toBe('info');
+    expect(tsunami({title: '大津波警報'})).toBe('critical');
+    expect(
+      inferSeverity({
+        sourceId: 'jma-xml',
+        kind: 'heat',
+        title: '福岡県熱中症特別警戒アラート',
+      }),
+    ).toBe('medium');
+    expect(
+      inferSeverity({
+        sourceId: 'jma-xml',
+        kind: 'heat',
+        title: '福岡県熱中症警戒アラート',
+      }),
+    ).toBe('low');
+  });
   test('explicit severity wins; forecast stays info', () => {
     expect(inferSeverity({...base, severity: 'low'})).toBe('low');
     expect(inferSeverity({sourceId: 'jma', kind: 'forecast', title: 'x'})).toBe(
@@ -572,6 +619,57 @@ describe('store archive search', () => {
     expect(page.total).toBe(3);
     expect(page.items.length).toBe(1);
     store.close();
+  });
+
+  test('offset timestamps are stored canonical and legacy rows still search by real time', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'atlas-archive-'));
+    const dbPath = join(dir, 'atlas.db');
+    try {
+      const store = new Store(dbPath);
+      const {event} = store.upsertEvent(
+        {
+          sourceId: 'p2p',
+          externalId: 'p1',
+          kind: 'quake',
+          title: '地震情報',
+          occurredAt: '2026-12-18T21:55:00+09:00',
+          metadata: {sourceUpdatedAt: '2026-12-18T21:57:52+09:00'},
+        },
+        new Date('2026-12-18T12:58:00Z'),
+      );
+      // ------------------
+      // 保存境界で UTC 正規形へ寄せる。
+      // ------------------
+      expect(event.occurredAt).toBe('2026-12-18T12:55:00Z');
+      expect(event.metadata.sourceUpdatedAt).toBe('2026-12-18T12:57:52Z');
+      store.close();
+      // ------------------
+      // 旧版が +09:00 表記のまま保存した既存行を再現する。
+      // 文字列比較のままだと21〜23時（JST）の検索から漏れ、
+      // 23時以降の検索へ混入していた。
+      // ------------------
+      const raw = new SqliteDatabase(dbPath);
+      raw
+        .query("UPDATE events SET occurred_at = '2026-12-18T21:55:00+09:00'")
+        .run();
+      raw.close();
+      const reopened = new Store(dbPath);
+      expect(
+        reopened.searchArchive({
+          from: '2026-12-18T21:00:00+09:00',
+          to: '2026-12-18T23:00:00+09:00',
+        }).total,
+      ).toBe(1);
+      expect(
+        reopened.searchArchive({
+          from: '2026-12-18T23:00:00+09:00',
+          to: '2026-12-19T12:00:00+09:00',
+        }).total,
+      ).toBe(0);
+      reopened.close();
+    } finally {
+      rmSync(dir, {recursive: true, force: true});
+    }
   });
 });
 

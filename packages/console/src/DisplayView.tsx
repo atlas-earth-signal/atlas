@@ -1721,9 +1721,18 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
               if (native) {
                 void native.setLandscape().catch(() => undefined);
               } else {
-                void screen.orientation
-                  ?.lock('landscape')
-                  .catch(() => undefined);
+                // ------------------
+                // screen は demo パラメータの文字列変数。
+                // ブラウザ側は window.screen を使う。
+                // lock は型定義に無いため、対応ブラウザだけ
+                // 任意プロパティとして読む。
+                // ------------------
+                const orientation = window.screen.orientation as
+                  | (ScreenOrientation & {
+                      lock?: (orientation: string) => Promise<void>;
+                    })
+                  | undefined;
+                void orientation?.lock?.('landscape').catch(() => undefined);
               }
             }}
           >
@@ -1736,7 +1745,7 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
               if (native) {
                 void native.setOrientationAuto().catch(() => undefined);
               } else {
-                screen.orientation?.unlock();
+                window.screen.orientation?.unlock();
               }
             }}
           >
