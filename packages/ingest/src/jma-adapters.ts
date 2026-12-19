@@ -278,7 +278,8 @@ function jmaSeverity(
   const text = `${title} ${body}`;
   switch (kind) {
     case 'warning':
-      if (body.includes('特別警報') && !body.includes('解除')) return 'high';
+      if (body.includes('特別警報') && !body.includes('解除'))
+        return 'critical';
       return /警報/.test(body) && !/警報級/.test(body) ? 'medium' : 'low';
     case 'marine-warning':
       return /警報/.test(body) ? 'medium' : 'low';

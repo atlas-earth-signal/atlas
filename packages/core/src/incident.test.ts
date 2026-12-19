@@ -984,3 +984,46 @@ describe('telegram incident matching (jma-xml x dmdss)', () => {
     store.close();
   });
 });
+
+describe('gdacs earthquake alert merging', () => {
+  test('EQ global-alert joins the matching quake report', () => {
+    const quake = {
+      sourceId: 'usgs',
+      externalId: 'us7000abcd',
+      kind: 'quake' as const,
+      magnitude: 7.1,
+      latitude: 43.8,
+      longitude: 147.7,
+      occurredAt: '2026-12-18T12:54:00Z',
+      metadata: {},
+    };
+    const alert = {
+      sourceId: 'gdacs',
+      externalId: 'gdacs:EQ:123',
+      kind: 'global-alert' as const,
+      magnitude: 7.2,
+      latitude: 43.7,
+      longitude: 147.0,
+      occurredAt: '2026-12-18T12:58:00Z',
+      metadata: {eventType: 'EQ', alertLevel: 'Orange'},
+    };
+    expect(matchIncident(quake, alert).matched).toBe(true);
+    expect(matchIncident(alert, quake).matched).toBe(true);
+    // ------------------
+    // 地震以外のGDACS警報は地震報と合流しない。
+    // ------------------
+    expect(
+      matchIncident(quake, {
+        ...alert,
+        metadata: {eventType: 'TC', alertLevel: 'Orange'},
+      }).matched,
+    ).toBe(false);
+    // ------------------
+    // 遠い・古い警報は合流しない。
+    // ------------------
+    expect(
+      matchIncident(quake, {...alert, latitude: 35.0, longitude: 140.0})
+        .matched,
+    ).toBe(false);
+  });
+});

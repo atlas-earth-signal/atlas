@@ -83,7 +83,14 @@ function sanitizeEventInput(input: EventInput): EventInput {
   return {
     ...input,
     severity: isSeverity(input.severity) ? input.severity : undefined,
-    state: input.state === 'resolved' ? 'resolved' : 'active',
+    // ------------------
+    // 取消EEWは終端であり、アクティブな警報として残さない。
+    // ------------------
+    state:
+      input.state === 'resolved' ||
+      (input.kind === 'eew' && metadata.isCancel === true)
+        ? 'resolved'
+        : 'active',
     magnitude: num(input.magnitude),
     depthKm: num(input.depthKm),
     latitude: inEarth ? latitude : null,
@@ -516,13 +523,19 @@ export abstract class EventStore extends ArchiveStore {
        ------------------ */
     const adoptOrphans = (incidentId: string, members: AtlasEvent[]): void => {
       const sinceOrphan = new Date(now.getTime() - 7 * 86400_000).toISOString();
+      const orphanKinds =
+        event.kind === 'quake' || event.kind === 'global-alert'
+          ? ['quake', 'global-alert']
+          : [event.kind];
       const orphanRows = this.db
         .query(
-          `SELECT * FROM events WHERE kind = ? AND status = 'active'
+          `SELECT * FROM events WHERE kind IN (${orphanKinds
+            .map(() => '?')
+            .join(',')}) AND status = 'active'
            AND incident_id IS NULL AND last_seen_at >= ?
          ORDER BY last_seen_at DESC LIMIT 200`,
         )
-        .all(event.kind, sinceOrphan) as Row[];
+        .all(...orphanKinds, sinceOrphan) as Row[];
       const memberIds = new Set(members.map(m => m.id));
       const stmt = this.db.query(
         `UPDATE events SET incident_id = ?, incident_primary = 0,
@@ -596,14 +609,24 @@ export abstract class EventStore extends ArchiveStore {
       event.kind !== 'eew' && event.magnitude !== null
         ? ' AND (magnitude IS NULL OR ABS(magnitude - ?) <= 1.0)'
         : '';
+    // ------------------
+    // GDACSの地震警報（global-alert）と地震報は種別を跨いで
+    // 候補にする。同一現象かどうかは matchIncident が決める。
+    // ------------------
+    const candidateKinds =
+      event.kind === 'quake' || event.kind === 'global-alert'
+        ? ['quake', 'global-alert']
+        : [event.kind];
     const rows = this.db
       .query(
-        `SELECT * FROM events WHERE kind = ? AND status = 'active'
+        `SELECT * FROM events WHERE kind IN (${candidateKinds
+          .map(() => '?')
+          .join(',')}) AND status = 'active'
          AND source_id != ? AND id != ? AND last_seen_at >= ?${magnitudeFilter}
        ORDER BY last_seen_at DESC LIMIT 200`,
       )
       .all(
-        event.kind,
+        ...candidateKinds,
         event.sourceId,
         event.id,
         since,

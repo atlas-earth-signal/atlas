@@ -561,7 +561,7 @@ describe('jma-xml telegram classification', () => {
     expect(events.find(e => e.kind === 'sediment')?.severity).toBe('high');
   });
 
-  test('warning all-clear resolves; special warning is high', () => {
+  test('warning all-clear resolves; special warning is critical', () => {
     const clear = jmaXmlAdapter.parse(
       feed('extra', [
         entry(
@@ -585,7 +585,7 @@ describe('jma-xml telegram classification', () => {
         ),
       ]),
     );
-    expect(special[0]?.severity).toBe('high');
+    expect(special[0]?.severity).toBe('critical');
     expect(special[0]?.state).toBe('active');
   });
 

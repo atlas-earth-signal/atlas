@@ -1045,7 +1045,7 @@ function dmdssSeverityState(
   switch (kind) {
     case 'warning':
       if (body.includes('特別警報') && !body.includes('解除')) {
-        return {severity: 'high', state};
+        return {severity: 'critical', state};
       }
       return {
         severity: /警報/.test(body) && !/警報級/.test(body) ? 'medium' : 'low',

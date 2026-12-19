@@ -546,10 +546,25 @@ export const gdacsAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
         severityText ? `規模・影響：${gdacsSeverityJa(severityText)}` : null,
         'GDACSの自動推定です。公式発表の代替ではありません。',
       ].filter(Boolean);
+      // ------------------
+      // 地震警報は規模を構造化し、地震報との同一現象照合に
+      // 使えるようにする（本文の自動推定文から読む）。
+      // ------------------
+      const gdacsMagnitude =
+        eventType === 'EQ'
+          ? magnitudeOrNull(
+              num(
+                (severityText ?? rawTitle).match(
+                  /magnitude\s*([\d.]+)\s*M/i,
+                )?.[1],
+              ),
+            )
+          : null;
       out.push({
         sourceId: 'gdacs',
         externalId: `gdacs:${capText(eventType, 20)}:${capText(eventId, 100)}`,
         kind: 'global-alert',
+        magnitude: gdacsMagnitude,
         title:
           `世界災害警報 ${typeJa}${country ? ` ${country}` : ''}` +
           `【警戒レベル ${GDACS_LEVEL_JA[level] ?? level}】`,

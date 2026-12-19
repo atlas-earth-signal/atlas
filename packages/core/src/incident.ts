@@ -11,8 +11,10 @@ import type {AtlasEvent, Kind, Severity} from './types.ts';
  *
  *
  *
- * - 種別は決して跨がない（同一発生に対するEEWと後の地震報告は別
- *   プロダクトであり両方配信される）。
+ * - 種別は跨がない（同一発生に対するEEWと後の地震報告は別
+ *   プロダクトであり両方配信される）。例外はGDACSの地震警報
+ *   （global-alert、eventType EQ）と地震報で、同一地震の
+ *   影響推定と震源報告として合流させる。
  * - 同一ソースの報告は決して統合しない（一機関の別報告はその機関の
  *   領分。電文バリアントの重複排除はアダプタにある）。
  * - 正確に共有されるイベントid（wolfx-ws/wolfx-http/dmdataを跨ぐ
@@ -71,6 +73,7 @@ export const INCIDENT_KINDS: readonly Kind[] = Object.freeze([
   'heat',
   'tide-info',
   'quake-advisory',
+  'global-alert',
 ]);
 
 /*
@@ -140,6 +143,10 @@ const SOURCE_PRIORITY: Record<string, number> = {
   // --------------------------------------------------------------
   bmkg: 90,
   ptwc: 100,
+  // ------------------
+  // GDACSは自動推定のため、震源報告より代表にしない。
+  // ------------------
+  gdacs: 110,
 };
 
 /**
@@ -470,7 +477,18 @@ export function matchIncident(
   a: IncidentCandidate,
   b: IncidentCandidate,
 ): IncidentMatch {
-  if (!INCIDENT_KINDS.includes(a.kind) || a.kind !== b.kind) return NO_MATCH;
+  if (!INCIDENT_KINDS.includes(a.kind)) return NO_MATCH;
+  // ------------------
+  // 種別を跨ぐのはGDACS地震警報と地震報の組だけである。
+  // ------------------
+  const crossQuakeAlert =
+    (a.kind === 'quake' && b.kind === 'global-alert') ||
+    (a.kind === 'global-alert' && b.kind === 'quake');
+  if (a.kind !== b.kind && !crossQuakeAlert) return NO_MATCH;
+  if (crossQuakeAlert) {
+    const alert = a.kind === 'global-alert' ? a : b;
+    if (alert.metadata?.eventType !== 'EQ') return NO_MATCH;
+  }
   if (a.sourceId === b.sourceId) return NO_MATCH;
   // ------------------
   // 気象・火山・定時電文は電文同一性で照合する（近似照合しない）。
@@ -504,7 +522,13 @@ export function matchIncident(
   const telegram = matchQuakeTelegramIncident(a, b);
   if (telegram.matched) return telegram;
 
-  const t = INCIDENT_THRESHOLDS[a.kind]!;
+  // ------------------
+  // GDACSの発生時刻・震央は自動推定で粗いため、地震報同士
+  // より広い窓で照合する（代わりに座標と規模を要求する）。
+  // ------------------
+  const t = crossQuakeAlert
+    ? {timeSec: 900, distanceKm: 300, magnitudeDelta: 1.0}
+    : INCIDENT_THRESHOLDS[a.kind]!;
   if (timeDeltaSec === null || timeDeltaSec > t.timeSec) return NO_MATCH;
   /* ------------------
      震度速報段階（VXSE51 / p2p ScalePrompt）は震源座標も
@@ -515,7 +539,7 @@ export function matchIncident(
      場合に限り、発生時刻の近さ（上限内）と最大震度の一致を
      条件に同一現象とする。点集合が少しでも違えば照合しない。
      ------------------ */
-  if (a.kind === 'quake' && sameIntensityPoints(a, b)) {
+  if (!crossQuakeAlert && a.kind === 'quake' && sameIntensityPoints(a, b)) {
     return {
       matched: true,
       reason: `intensity-points time=${Math.round(timeDeltaSec)}s`,

@@ -93,6 +93,49 @@ describe('severity', () => {
       }),
     ).toBe('low');
   });
+  test('eew, special warning, and outage severity are staged', () => {
+    const eew = (metadata: Record<string, unknown>, magnitude?: number) =>
+      inferSeverity({
+        sourceId: 'dmdss',
+        kind: 'eew',
+        title: '緊急地震速報',
+        magnitude: magnitude ?? null,
+        metadata,
+      } as never);
+    expect(eew({isCancel: true, isWarn: true, estScale: 55})).toBe('info');
+    expect(eew({isWarn: true, estScale: 55})).toBe('high');
+    expect(eew({isWarn: true, estScale: 60})).toBe('critical');
+    expect(eew({isWarn: false, estScale: 45})).toBe('medium');
+    expect(eew({isWarn: false, estScale: 40})).toBe('low');
+    expect(eew({}, 7.2)).toBe('critical');
+    expect(eew({})).toBe('high');
+    expect(
+      inferSeverity({
+        sourceId: 'jma-xml',
+        kind: 'warning',
+        title: '大雨特別警報',
+        body: '特別警報を発表しました。',
+      }),
+    ).toBe('critical');
+    expect(
+      inferSeverity({
+        sourceId: 'jma-xml',
+        kind: 'warning',
+        title: '大雨警報',
+        body: '警報を発表しました。',
+      }),
+    ).toBe('medium');
+    const outage = (households: number) =>
+      inferSeverity({
+        sourceId: 'power-outage',
+        kind: 'power-outage',
+        title: '停電情報',
+        metadata: {households},
+      } as never);
+    expect(outage(150_000)).toBe('high');
+    expect(outage(12_000)).toBe('medium');
+    expect(outage(300)).toBe('low');
+  });
   test('explicit severity wins; forecast stays info', () => {
     expect(inferSeverity({...base, severity: 'low'})).toBe('low');
     expect(inferSeverity({sourceId: 'jma', kind: 'forecast', title: 'x'})).toBe(

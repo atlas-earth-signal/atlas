@@ -19,8 +19,34 @@ export function inferSeverity(input: EventInput): Severity {
       ? input.magnitude
       : null;
   switch (input.kind) {
-    case 'eew':
-      return mag !== null && mag >= 7 ? 'critical' : 'high';
+    case 'eew': {
+      // ------------------
+      // EEWは警報（予想震度5弱以上で一般向け）と予報で
+      // 意味が違う。取消は終端、予報は予想震度で段階付けし、
+      // 警報級だけを high 以上に置く。情報が無い報は
+      // 警報の可能性を残して high のままにする。
+      // ------------------
+      const meta = input.metadata ?? {};
+      if (meta.isCancel === true) return 'info';
+      const est =
+        typeof meta.estScale === 'number' && Number.isFinite(meta.estScale)
+          ? meta.estScale
+          : null;
+      if ((est !== null && est >= 60) || (mag !== null && mag >= 7.5)) {
+        return 'critical';
+      }
+      if (meta.isWarn === true || (est !== null && est >= 50)) {
+        return 'high';
+      }
+      if (est !== null) return est >= 45 ? 'medium' : 'low';
+      if (mag !== null) {
+        if (mag >= 7) return 'critical';
+        if (mag >= 6) return 'medium';
+        if (mag >= 5) return 'low';
+        return 'info';
+      }
+      return 'high';
+    }
     case 'quake': {
       /*
        * ------------------
@@ -86,7 +112,20 @@ export function inferSeverity(input: EventInput): Severity {
     }
     case 'evacuation':
       return 'high';
-    case 'warning':
+    case 'warning': {
+      // ------------------
+      // 特別警報は気象警報の最上位で、数十年に一度級の
+      // 生命の危険を指す。EEW警報・津波警報（high）より
+      // 上の critical に置き、警報 medium・注意報 low と
+      // 段階を揃える。
+      // ------------------
+      const text = `${input.title} ${input.body ?? ''}`;
+      if (text.includes('特別警報') && !text.includes('解除')) {
+        return 'critical';
+      }
+      if (/警報/.test(text) && !/警報級/.test(text)) return 'medium';
+      return 'low';
+    }
     case 'volcano':
     case 'typhoon':
     case 'flood':
@@ -103,7 +142,19 @@ export function inferSeverity(input: EventInput): Severity {
         (input.body ?? '').includes('特別警戒')
         ? 'medium'
         : 'low';
-    case 'power-outage':
+    case 'power-outage': {
+      // ------------------
+      // 停電は戸数で規模が決まる。1万戸以上は配信閾値
+      // （medium）に乗せ、10万戸以上は大規模停電として
+      // high にする。戸数不明は従来どおり low。
+      // ------------------
+      const households = input.metadata?.households;
+      if (typeof households === 'number' && Number.isFinite(households)) {
+        if (households >= 100_000) return 'high';
+        if (households >= 10_000) return 'medium';
+      }
+      return 'low';
+    }
     case 'telecom-outage':
     case 'river':
     case 'road-closure':
