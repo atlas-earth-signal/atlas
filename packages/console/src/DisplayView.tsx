@@ -301,7 +301,12 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
   const params = useMemo(displayParams, []);
   const demo = useMemo(() => demoEvent(params.get('demo') ?? ''), [params]);
   const rotate = params.get('rotate') !== '0';
-  const layout = params.get('layout') ?? 'standard';
+  // ------------------
+  // 配信画面の既定は地震ライブ形式（左リスト＋天気図重ね
+  // 地図＋下部バナー）。従来形式は layout=standard で開く。
+  // ------------------
+  const layout = params.get('layout') ?? (broadcast ? 'live' : 'standard');
+  const liveLayout = layout === 'live';
   const note = params.get('note') ?? '';
   const streamUrl = params.get('url') ?? '';
   const voiceRate = Number(params.get('rate') ?? '1') || 1;
@@ -325,6 +330,8 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
       : 'quake',
   );
   const [rainTime, setRainTime] = useState<string | null>(null);
+  const [weatherChart, setWeatherChart] = useState<string | null>(null);
+  const [weatherChartTime, setWeatherChartTime] = useState<string | null>(null);
   const seenAlertIds = useRef<Set<string> | null>(null);
   const seenQuakeIds = useRef<Set<string> | null>(null);
   const lastHourRef = useRef<number | null>(null);
@@ -644,10 +651,16 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
     () =>
       mapLayer === 'world'
         ? {minLon: -180, maxLon: 180, minLat: -60, maxLat: 75}
-        : nationwide
-          ? JAPAN_RANGE
+        : nationwide ||
+            // ------------------
+            // 地震ライブ形式は平常時全国表示。速報中だけ寄る。
+            // ------------------
+            (liveLayout && !alert && !telop)
+          ? liveLayout
+            ? {minLon: 128.5, maxLon: 150.5, minLat: 30.0, maxLat: 47.0}
+            : JAPAN_RANGE
           : fitRange(focus, prefLabels),
-    [mapLayer, nationwide, focus, prefLabels],
+    [mapLayer, nationwide, focus, prefLabels, liveLayout, alert, telop],
   );
   /*
    * ------------------
@@ -655,6 +668,47 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
    * 最新時刻を取得する（5分ごとに更新）。
    * ------------------
    */
+  // ------------------
+  // 気象庁の実況天気図（等圧線・前線・高低気圧）を地図へ
+  // 重ねる。地震ライブ形式でのみ取得し、10分ごとに更新する。
+  // 取得できない場合は天気図なしで通常表示を続ける。
+  // ------------------
+  useEffect(() => {
+    if (!liveLayout) return;
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const r = await fetch(
+          'https://www.jma.go.jp/bosai/weather_map/data/list.json',
+        );
+        if (!r.ok) return;
+        const data = (await r.json()) as {
+          near?: {now?: string[]};
+        };
+        const files = data.near?.now ?? [];
+        const file = files[files.length - 1];
+        if (!file || cancelled) return;
+        setWeatherChart(
+          `https://www.jma.go.jp/bosai/weather_map/data/png/${file}`,
+        );
+        const m = file.match(/_(\d{4})(\d{2})(\d{2})(\d{2})\d{4}_MET_CHT/);
+        setWeatherChartTime(
+          m ? `${Number(m[2])}月${Number(m[3])}日 ${Number(m[4])}時` : null,
+        );
+      } catch {
+        // ------------------
+        // 天気図は補助表示であり、失敗しても配信を止めない。
+        // ------------------
+      }
+    };
+    void load();
+    const timer = setInterval(load, 10 * 60_000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [liveLayout]);
+
   useEffect(() => {
     if (mapLayer !== 'rain') return;
     let cancelled = false;
@@ -947,6 +1001,7 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
         layout === 'info' ? 'layout-info' : '',
         layout === 'chat' ? 'layout-chat' : '',
         layout === 'vertical' ? 'layout-vertical' : '',
+        liveLayout ? 'layout-live' : '',
         alert || telop || eew ? 'alerting' : '',
       ]
         .filter(Boolean)
@@ -977,7 +1032,64 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
         </header>
       )}
       <div className="display-main">
+        {liveLayout && (
+          <aside className="display-live-rail" aria-label="地震リスト">
+            <div className="display-live-clock">
+              <span>
+                {now.getMonth() + 1}月{now.getDate()}日
+                {['日', '月', '火', '水', '木', '金', '土'][now.getDay()]}曜日
+              </span>
+              <strong>
+                {String(now.getHours()).padStart(2, '0')}:
+                {String(now.getMinutes()).padStart(2, '0')}:
+                {String(now.getSeconds()).padStart(2, '0')}
+              </strong>
+              <span>
+                {weatherChartTime
+                  ? `天気図 ${weatherChartTime}実況`
+                  : '天気図 取得中'}
+                {' ／ '}全情報源 {health.ok}/{health.total}
+              </span>
+            </div>
+            <ol className="display-live-quakes">
+              {quakes.slice(0, 14).map(q => (
+                <li key={q.id}>
+                  <span className="display-live-quake-time">
+                    {displayDateTime(q.occurredAt).slice(5)}
+                  </span>
+                  <span className="display-live-quake-region">
+                    {q.region ?? q.title}
+                  </span>
+                  <span
+                    className="display-live-quake-scale"
+                    style={{
+                      background:
+                        INTENSITY_COLORS[intensityKey(q.maxIntensity) ?? '1'],
+                    }}
+                  >
+                    {q.maxIntensity ?? '-'}
+                  </span>
+                  <span>{(magnitudeText(q) ?? '').replace(/・.*$/, '')}</span>
+                </li>
+              ))}
+            </ol>
+            <div className="display-live-note">
+              本日 地震{todayQuakes.length}件
+              {todayMax ? `・最大震度${todayMax}` : ''}
+              <br />
+              地図: Natural Earth／天気図: 気象庁
+            </div>
+          </aside>
+        )}
         <section className="display-map" aria-label="震度分布図">
+          {liveLayout && weatherChart && (
+            <img
+              className="display-weather-chart"
+              src={weatherChart}
+              alt=""
+              aria-hidden
+            />
+          )}
           <svg
             viewBox={`0 0 ${MAP_W} ${MAP_H}`}
             preserveAspectRatio="xMidYMid meet"
@@ -1607,6 +1719,34 @@ export function DisplayView({broadcast = false}: {broadcast?: boolean}) {
           </div>
         );
       })()}
+
+      {liveLayout &&
+        (() => {
+          // ------------------
+          // 下部バナー: 後発地震注意情報・南海トラフ臨時情報・
+          // 津波警報級を常時表示する（地震ライブ形式）。
+          // ------------------
+          const banner =
+            allEvents.find(
+              e =>
+                e.status === 'active' &&
+                e.kind === 'quake-advisory' &&
+                severityRankOf(e.severity) >= 3,
+            ) ??
+            alerts.find(e => severityRankOf(e.severity) >= 4) ??
+            null;
+          if (!banner) return null;
+          return (
+            <div className="display-live-banner" role="alert">
+              <strong>{banner.title}</strong>
+              <span>
+                {banner.body
+                  ? banner.body.slice(0, 120)
+                  : '公式発表を確認してください。'}
+              </span>
+            </div>
+          );
+        })()}
 
       {telop && (
         <div className="display-telop" role="status">
